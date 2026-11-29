@@ -370,6 +370,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); box-sh
 .notice.ok { background: var(--en-soft); border-color: #CFE3D6; color: #33573F; }
 .notice.warn { background: #FBE7E1; border-color: #EFCFC5; color: #8E3A26; }
 .sync-status { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; background: var(--bg-soft); color: var(--muted); }
+.sync-badge { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--en-soft); color: #3F6B53; white-space: nowrap; vertical-align: 1px; }
+.sync-badge[hidden] { display: none; }
+.sync-badge.busy { background: #FBF0D6; color: #8A6414; }
+.sync-badge.error { background: #FBE7E1; color: #A8402C; }
 .sync-status.on { background: var(--en-soft); color: #3F6B53; }
 .sync-status.busy { background: #FBF0D6; color: #8A6414; }
 .sync-status.error { background: #FBE7E1; color: #A8402C; }

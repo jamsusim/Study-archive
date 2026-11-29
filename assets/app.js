@@ -11,6 +11,11 @@
 
   var CROSS_LINK = 'https://jamsusim.github.io/reading-portfolio/';
 
+  /* ── 동기화 상태 (화면 표시용) ──────────── */
+  var syncState = { busy: false, applying: false, status: 'off', lastError: '', lastSyncAt: '', timer: 0 };
+  var SYNC_DEBOUNCE = 800;
+  var hasTimer = (typeof setTimeout === 'function');
+
   /* ── 도우미 ───────────────────────────── */
   function toast(msg) {
     var wrap = $('#toastWrap');
@@ -26,12 +31,20 @@
     }, 2200);
   }
 
+  // 화면에서 무언가 바뀌면 이 기기에 저장하고, 드라이브가 연결돼 있으면 잠깐 모았다가 한 번 올린다
   function saveOrWarn() {
+    if (!syncState.applying) state.updatedAt = R.nowStamp();
     if (!R.save(state)) {
       toast('저장 공간이 부족해 저장하지 못했어요. 사파리 일반 모드에서 다시 열어 주세요.');
       return false;
     }
+    schedulePush();
     return true;
+  }
+
+  // 드라이브에서 받은 내용을 그대로 저장만 한다 (시각을 새로 찍거나 되돌려 올리지 않음)
+  function persist() {
+    return R.save(state);
   }
 
   function download(filename, text, mime) {
@@ -283,41 +296,44 @@
   function viewSettings() {
     var st = R.stats(state.items);
     var s = state.sync;
-    var statusText = s.lastSync ? '마지막 불러오기 ' + R.shortDate(s.lastSync) + ' ' + String(s.lastSync).slice(11, 16) : '아직 불러온 적 없음';
+    var statusText = s.lastSync ? '마지막 동기화 ' + fmtSyncTime(s.lastSync) : '아직 드라이브와 맞춘 적 없음';
     var html = '<div class="page-head"><div><h2>설정·백업</h2><p>드라이브 연결과 자료 백업을 관리합니다.</p></div></div>';
 
-    /* 1. 드라이브 자동 불러오기 */
+    /* 1. 드라이브 양방향 동기화 */
     html += '<section class="card">' +
-      '<div class="card-title"><h3>구글 드라이브에서 자동으로 불러오기</h3>' +
-        '<span class="sync-status' + (s.url ? ' on' : '') + '">' + (s.url ? '연결됨' : '연결 안 함') + '</span></div>' +
-      '<p class="small muted">내 드라이브의 자료실 폴더를 읽어서, 폴더 이름에 맞는 과목·소분류에 자동으로 넣어 줍니다. 파일은 드라이브에 그대로 있고, 앱은 목록만 받아 옵니다.</p>' +
+      '<div class="card-title"><h3>구글 드라이브 양방향 동기화</h3>' +
+        '<span class="sync-status' + (syncReady() ? ' on' : '') + '" id="syncStatus">' + R.esc(syncStatusText()) + '</span></div>' +
+      '<p class="small muted">콘텐츠 폴더의 PDF 목록을 받아 오고, 여기서 적은 <b>노트·체크리스트·완료/인쇄/즐겨찾기 표시·최근에 연 시각</b>을 같은 폴더의 <code>_study_archive_state.json</code> 파일에 담아 둡니다. 폰에서 표시한 것이 PC에도 그대로 보입니다. PDF 원본은 드라이브에만 있습니다.</p>' +
 
       '<div class="form-grid" style="margin-top:12px">' +
-        '<div class="field"><label for="sFolder">자료실 폴더 주소</label>' +
+        '<div class="field"><label for="sUrl">웹 앱 주소 (…/exec)</label>' +
+          '<input type="text" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" value="' + R.esc(s.url) + '">' +
+          '<span class="help">아래 순서로 한 번만 만들어 두면 됩니다.</span></div>' +
+        '<div class="field"><label for="sFolder">콘텐츠 폴더 주소</label>' +
           '<input type="text" id="sFolder" placeholder="https://drive.google.com/drive/folders/…" value="' + R.esc(s.folder) + '">' +
-          '<span class="help">드라이브에서 폴더를 열고 주소창의 주소를 그대로 붙여넣으세요.</span></div>' +
-        '<div class="field"><label for="sUrl">웹 앱 주소 (아래 순서로 한 번만 만들어 두면 됩니다)</label>' +
-          '<input type="text" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" value="' + R.esc(s.url) + '"></div>' +
-        '<div class="field"><label for="sToken">비밀 단어 (선택)</label>' +
-          '<input type="text" id="sToken" placeholder="스크립트에 넣은 단어와 같게" value="' + R.esc(s.token) + '">' +
-          '<span class="help">스크립트의 ACCESS_WORD에 적은 글자를 여기에도 넣으면, 그 글자를 아는 요청만 응답합니다.</span></div>' +
-        '<label class="switch-row"><input type="checkbox" id="sAuto"' + (s.auto ? ' checked' : '') + '> 앱을 열 때 자동으로 새로 불러오기</label>' +
+          '<span class="help">드라이브에서 콘텐츠 폴더를 열고 주소창의 주소를 그대로 붙여넣으세요.</span></div>' +
+        '<div class="field"><label for="sToken">비밀 암호</label>' +
+          '<input type="text" id="sToken" placeholder="스크립트의 ACCESS_WORD 와 같게" value="' + R.esc(s.token) + '">' +
+          '<span class="help">스크립트의 ACCESS_WORD 에 적은 단어를 그대로. 노트·표시를 저장하려면 이 단어가 맞아야 합니다.</span></div>' +
+        '<label class="switch-row"><input type="checkbox" id="sAuto"' + (s.auto ? ' checked' : '') + '> 자동 동기화 — 앱을 열 때 불러오고, 바뀌면 바로 저장</label>' +
       '</div>' +
 
       '<div class="row" style="margin-top:12px">' +
-        '<button type="button" class="btn small primary" data-act="sync-save">설정 저장</button>' +
-        '<button type="button" class="btn small" data-act="sync-test">연결 확인</button>' +
-        '<button type="button" class="btn small" data-act="sync-now"' + (ui.busy ? ' disabled' : '') + '>지금 불러오기</button>' +
+        '<button type="button" class="btn small primary" data-act="sync-connect">연결 시험 및 불러오기</button>' +
+        '<button type="button" class="btn small" data-act="sync-push">지금 드라이브에 저장</button>' +
+        '<button type="button" class="btn small danger" data-act="sync-off">연결 해제</button>' +
       '</div>' +
       '<p class="tiny muted" style="margin-top:8px">' + R.esc(statusText) + '</p>' +
       '<div id="syncOut" style="margin-top:10px"></div>' +
 
       '<details class="howto"><summary>웹 앱 만드는 순서 (5분, 한 번만)</summary><ol>' +
         '<li>브라우저에서 <code>script.google.com</code>을 열고 <b>새 프로젝트</b>를 만듭니다. (자료가 있는 구글 계정으로 로그인)</li>' +
-        '<li>편집기의 내용을 모두 지우고, <a href="https://github.com/jamsusim/Study-archive/blob/main/apps-script/drive-index.gs" target="_blank" rel="noopener">apps-script/drive-index.gs</a> 내용을 붙여넣고 저장합니다.</li>' +
-        '<li>오른쪽 위 <b>배포 → 새 배포</b>, 유형은 <b>웹 앱</b>. 실행 계정은 <b>나</b>, 액세스는 <b>모든 사용자</b>로 두고 배포합니다.</li>' +
-        '<li>나오는 <b>웹 앱 주소(…/exec)</b>를 위 칸에 붙여넣고, 폴더 주소도 함께 넣은 뒤 <b>지금 불러오기</b>를 누릅니다.</li>' +
-        '<li>파일을 새로 올렸을 때는 다시 <b>지금 불러오기</b>만 누르면 됩니다.</li>' +
+        '<li>편집기의 내용을 모두 지우고 <a href="https://github.com/jamsusim/Study-archive/blob/main/apps-script/drive-index.gs" target="_blank" rel="noopener">apps-script/drive-index.gs</a> 내용을 붙여넣습니다. ' +
+          '<button type="button" class="link-btn" data-act="copy-script" data-copy="https://raw.githubusercontent.com/jamsusim/Study-archive/main/apps-script/drive-index.gs">주소 복사</button></li>' +
+        '<li>맨 위 <code>ACCESS_WORD</code> 의 <code>&#39;여기에_비밀번호_입력&#39;</code>을 나만 아는 단어로 바꾸고 저장합니다.</li>' +
+        '<li>오른쪽 위 <b>배포 → 새 배포</b>, 유형은 <b>웹 앱</b>. 실행 계정은 <b>나</b>, 액세스는 <b>모든 사용자</b>로 두고 배포한 뒤 나오는 <b>웹 앱 주소(…/exec)</b>를 위 칸에 붙여넣습니다.</li>' +
+        '<li>콘텐츠 폴더 주소와 같은 비밀 암호를 넣고 <b>연결 시험 및 불러오기</b>를 누릅니다. 처음 한 번은 이 기기 기록이 드라이브에 올라갑니다.</li>' +
+        '<li>스크립트 코드를 고쳤을 때는 <b>배포 → 배포 관리 → 연필 → 버전: 새 버전</b>으로 다시 배포해야 반영됩니다.</li>' +
       '</ol></details>' +
     '</section>';
 
@@ -329,7 +345,7 @@
         '<div class="dc"><div class="k">완료</div><div class="v">' + st.done + '</div></div>' +
         '<div class="dc"><div class="k">인쇄함</div><div class="v">' + st.printed + '</div></div>' +
       '</div>' +
-      '<p class="small muted">노트·체크리스트·완료 표시는 이 기기 브라우저에만 저장됩니다. 가끔 파일로 내려받아 두세요.</p>' +
+      '<p class="small muted">노트·체크리스트·완료 표시는 이 기기 브라우저에 저장되고, 드라이브를 연결하면 내 드라이브의 <code>_study_archive_state.json</code> 에도 함께 보관됩니다. 가끔 파일로도 내려받아 두세요.</p>' +
       '<div class="row" style="margin-top:10px">' +
         '<button type="button" class="btn small" data-act="export">파일로 내려받기</button>' +
         '<button type="button" class="btn small" data-act="import-pick">파일에서 가져오기</button>' +
@@ -364,9 +380,9 @@
     html += '<section class="card">' +
       '<div class="card-title"><h3>이 앱에 대하여</h3></div>' +
       '<div class="notice soft">이 페이지에는 어떤 자료도 들어 있지 않습니다. <b>PDF 원본은 내 구글 드라이브에만</b> 있고, 페이지는 그 목록과 화면만 보여 줍니다. 드라이브에 로그인한 사람만 파일을 열 수 있어요.</div>' +
-      '<p class="small muted" style="margin-top:10px">노트·체크리스트·완료 표시는 이 기기 브라우저(localStorage)에만 저장되며 바깥으로 보내지 않습니다. 드라이브 연동 주소와 비밀 단어도 이 기기에만 남습니다.</p>' +
+      '<p class="small muted" style="margin-top:10px">노트·체크리스트·완료 표시는 이 기기 브라우저(localStorage)에 저장됩니다. 드라이브를 연결한 경우에는 내 드라이브의 <code>_study_archive_state.json</code> 에도 같은 내용이 보관되고, 그 밖으로는 보내지 않습니다. 드라이브 연동 주소와 비밀 암호도 이 기기에만 남습니다.</p>' +
       '<div class="row" style="margin-top:12px"><a class="btn small" href="' + CROSS_LINK + '">← 독서·학습 포트폴리오로</a></div>' +
-      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 1단계</p>' +
+      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 2단계</p>' +
     '</section>';
 
     return html;
@@ -611,7 +627,7 @@
       it.driveId = d && d.provider === 'drive' ? d.id : '';
       it.text = text;
       it.tags = R.normTags(tags);
-      it.updated = R.nowIso();
+      it.updated = R.nowStamp();
       R.ensureChecks(it);
       if (!saveOrWarn()) return;
       closeSheet();
@@ -632,7 +648,11 @@
     render();
   }
 
-  /* ── 드라이브 불러오기 ─────────────────── */
+  /* ── 구글 드라이브 양방향 동기화 ─────────
+     콘텐츠 폴더의 PDF 목록은 받아 오고, 노트·체크리스트·완료·인쇄·즐겨찾기 표시·최근에 연 시각은
+     같은 폴더에 저장되는 _study_archive_state.json 과 주고받는다.
+     주소와 비밀 암호는 이 기기 브라우저에만 있고, 드라이브에는 기록만 간다. */
+
   function readSyncInputs() {
     var s = state.sync;
     if ($('#sFolder')) s.folder = $('#sFolder').value.trim();
@@ -642,31 +662,89 @@
     return s;
   }
 
-  // 웹 앱 주소 만들기 (callback 이름은 JSONP 쪽에서 붙인다)
-  function syncEndpoint() {
+  function syncReady() {
     var s = state.sync;
-    var base = s.url;
-    if (!base) return '';
-    var ps = [];
-    if (s.folder) ps.push('folder=' + encodeURIComponent(s.folder));
-    if (s.token) ps.push('token=' + encodeURIComponent(s.token));
-    ps.push('_=' + Date.now());
-    return base + (base.indexOf('?') < 0 ? '?' : '&') + ps.join('&');
+    return !!(s.url && s.folder);
+  }
+
+  function fmtSyncTime(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) return '';
+    if (R.todayStr() === m[1] + '-' + m[2] + '-' + m[3]) return '오늘 ' + m[4] + ':' + m[5];
+    return Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] + ':' + m[5];
+  }
+
+  function syncStatusText() {
+    var s = state.sync;
+    if (!syncReady()) return '연결 안 됨';
+    if (syncState.busy) return '동기화 중…';
+    if (syncState.status === 'error') return '오프라인/오류';
+    if (!s.token) return '연결됨 · 비밀 암호 필요';
+    var t = syncState.lastSyncAt || s.lastSync;
+    return '연결됨' + (t ? ' · 마지막 저장 ' + fmtSyncTime(t) : '');
+  }
+
+  function updateSyncBadge() {
+    var el = $('#syncBadge');
+    if (!el) return;
+    if (!syncReady()) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.className = 'sync-badge ' + (syncState.busy ? 'busy' : (syncState.status === 'error' ? 'error' : 'on'));
+    el.textContent = '☁️ ' + (syncState.busy ? '동기화 중' : (syncState.status === 'error' ? '드라이브 오류' : '드라이브 저장'));
+    el.title = syncStatusText();
+  }
+
+  function refreshSyncPanel() {
+    var pill = $('#syncStatus');
+    if (pill) {
+      pill.className = 'sync-status ' + (!syncReady() ? '' : syncState.busy ? 'busy' : syncState.status === 'error' ? 'error' : 'on');
+      pill.textContent = syncStatusText();
+    }
+    updateSyncBadge();
+  }
+
+  function syncStart() { syncState.busy = true; refreshSyncPanel(); }
+  function syncEnd() { syncState.busy = false; refreshSyncPanel(); }
+
+  function syncMarkOk() {
+    syncState.status = 'ok';
+    syncState.lastError = '';
+    syncState.lastSyncAt = R.nowStamp();
+    state.sync.lastSync = syncState.lastSyncAt;
+    refreshSyncPanel();
+  }
+
+  function failText(code, message) {
+    if (code === 'pin') return '비밀 암호가 맞지 않아요. 스크립트의 ACCESS_WORD 와 똑같이 적어 주세요.';
+    if (code === 'setup') return "스크립트 맨 위 ACCESS_WORD 의 '여기에_비밀번호_입력'을 나만 아는 단어로 바꾸고, 같은 단어를 비밀 암호에 넣어 주세요.";
+    if (code === 'folder') return message || '콘텐츠 폴더 주소를 확인해 주세요.';
+    if (code === 'busy') return message || '잠시 뒤 다시 저장해 주세요.';
+    return message || '드라이브와 연결하지 못했어요.';
+  }
+
+  function syncFail(code, message, silent) {
+    syncState.status = 'error';
+    syncState.lastError = message || '';
+    refreshSyncPanel();
+    if (!silent) {
+      syncOut('⚠️ ' + R.esc(failText(code, message)), 'warn');
+      toast(code === 'pin' ? '비밀 암호가 맞지 않아요' : '동기화하지 못했어요');
+    }
   }
 
   function jsonp(url) {
     return new Promise(function (resolve, reject) {
       var name = 'sa_cb_' + Math.random().toString(36).slice(2);
       var script = document.createElement('script');
-      var timer = setTimeout(function () { done(); reject(new Error('시간이 너무 오래 걸려요')); }, 25000);
+      var timer = hasTimer ? setTimeout(function () { done(); reject(new Error('시간이 너무 오래 걸려요')); }, 25000) : 0;
       function done() {
-        clearTimeout(timer);
+        if (timer) clearTimeout(timer);
         try { delete window[name]; } catch (e) { window[name] = undefined; }
         if (script.parentNode) script.parentNode.removeChild(script);
       }
       window[name] = function (data) { done(); resolve(data); };
       script.onerror = function () { done(); reject(new Error('주소를 열 수 없어요')); };
-      script.src = url + '&callback=' + name;
+      script.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + name;
       document.body.appendChild(script);
     });
   }
@@ -679,77 +757,177 @@
     });
   }
 
+  // text/plain 으로 보내면 사전 요청(preflight)이 없어 앱스 스크립트로 바로 간다
+  function postJson(url, body) {
+    if (typeof fetch !== 'function') return Promise.reject(new Error('보낼 수 없어요'));
+    var opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body };
+    return fetch(url, opts).then(function (res) {
+      return res.text();
+    }).then(function (text) {
+      try { return JSON.parse(String(text || '')); }
+      catch (e) { return { ok: true, unreadable: true }; }
+    }).catch(function (err) {
+      // 답을 읽지 못하는 경우(no-cors)라도 드라이브에는 저장됐을 수 있다.
+      // 같은 내용을 통째로 덮어쓰는 방식이라 두 번 저장돼도 결과는 같다.
+      return fetch(url, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body
+      }).then(function () {
+        return { ok: true, unreadable: true };
+      }).catch(function () { throw err; });
+    });
+  }
+
   function syncOut(html, cls) {
     var el = $('#syncOut');
     if (el) el.innerHTML = '<div class="notice ' + (cls || 'soft') + '">' + html + '</div>';
   }
 
-  function runSync(opts) {
-    opts = opts || {};
-    readSyncInputs();
-    if (!state.sync.url) {
-      if (opts.silent) return;
-      syncOut('웹 앱 주소를 먼저 넣어 주세요. 아래 순서를 펼쳐 보시면 5분이면 만들 수 있어요.', 'warn');
-      return;
+  // 드라이브에서 파일 목록과 저장된 상태를 한 번에 받아 이 기기 기록과 맞춘다
+  function syncPull(silent) {
+    if (!syncReady()) {
+      if (!silent) syncOut('웹 앱 주소와 콘텐츠 폴더 주소를 먼저 넣어 주세요.', 'warn');
+      return Promise.resolve(false);
     }
-    if (!state.sync.folder) {
-      if (opts.silent) return;
-      syncOut('자료실 폴더 주소를 넣어 주세요.', 'warn');
-      return;
-    }
-    saveOrWarn();
-    if (opts.silent !== true) toast('드라이브에서 목록을 불러오는 중…');
-    ui.busy = true;
+    if (syncState.busy) return Promise.resolve(false);
+    var s = state.sync;
+    var url = R.syncPullUrl(s, Date.now());
+    var before = { localUpdatedAt: String(state.updatedAt || ''), localCount: state.items.length };
+    syncStart();
+    if (!silent) toast('드라이브와 맞추는 중…');
 
-    var url = syncEndpoint();
-    fetchIndex(url, false).catch(function () {
+    return fetchIndex(url, false).catch(function () {
       // 브라우저가 막으면(cors) 스크립트 방식으로 한 번 더
-      return fetchIndex(syncEndpoint(), true);
-    }).then(function (data) {
-      ui.busy = false;
-      if (!data || data.ok === false) {
-        throw new Error((data && data.error) || '응답을 이해하지 못했어요');
+      return fetchIndex(url, true);
+    }).then(function (raw) {
+      syncEnd();
+      var res = R.parseSyncResponse(raw);
+      if (!res.ok) { syncFail(res.code, res.message, silent); return false; }
+
+      var merged = R.mergeSync(state.items, res.items, res.driveItems, {
+        localUpdatedAt: before.localUpdatedAt,
+        remoteUpdatedAt: res.updatedAt,
+        rootName: res.folder ? res.folder.name : ''
+      });
+      syncState.applying = true;
+      state.items = merged.items;
+      if (merged.remoteNewer && res.updatedAt) state.updatedAt = res.updatedAt;
+      persist();
+      syncState.applying = false;
+      syncMarkOk();
+      persist();
+      render(true);
+
+      var bits = [];
+      if (merged.added) bits.push('새 자료 ' + merged.added);
+      if (merged.kept) bits.push('그대로 ' + merged.kept);
+      if (merged.removed) bits.push('정리 ' + merged.removed);
+      if (merged.unmapped) bits.push('기타로 둔 자료 ' + merged.unmapped);
+      var name = res.folder ? res.folder.name : '콘텐츠';
+      if (!silent) {
+        syncOut('<b>' + R.esc(name) + '</b> 폴더에서 파일 ' + res.driveItems.length + '개를 맞췄어요' +
+          (bits.length ? '<br>' + R.esc(bits.join(' · ')) : '') +
+          (res.hasState ? '' : '<br>드라이브에 저장된 노트가 아직 없어요. 이 기기 기록을 올려 둘게요.'), 'ok');
+        toast(res.hasState ? '드라이브와 맞췄어요' : '연결됐어요. 이 기기 기록을 드라이브에 올려 둘게요');
       }
-      var files = data.files || [];
-      if (!files.length) {
-        syncOut('연결은 됐지만 폴더에 파일이 아직 없어요. PDF를 올린 뒤 다시 불러와 주세요.', 'soft');
-        toast('연결됐어요. 폴더가 비어 있어요');
-        return;
+
+      var remoteEmpty = !res.hasState;
+      var localNewer = !!before.localUpdatedAt && String(before.localUpdatedAt) > String(res.updatedAt || '');
+      var needPush = remoteEmpty ? state.items.length > 0 : (localNewer || merged.changed > 0);
+      if (needPush && state.sync.auto && state.sync.token) {
+        syncPush(true);
+      } else {
+        refreshSyncPanel();
+        if (!silent && !state.sync.token) syncOut('읽기는 됐어요. 노트·표시를 저장하려면 <b>비밀 암호</b>를 넣어 주세요.', 'warn');
       }
-      var res = R.mergeDrive(state.items, files);
-      state.items = res.items;
-      state.sync.lastSync = R.nowIso();
-      saveOrWarn();
-      var msg = files.length + '개를 불러왔어요 (새로 ' + res.added + ', 그대로 ' + res.kept + ')';
-      if (res.removed) msg += ' · 사라진 자료 ' + res.removed + '개 정리';
-      syncOut('<b>' + R.esc(data.folder ? data.folder.name : '자료실') + '</b>에서 ' + R.esc(msg) +
-        (res.unmapped ? '<br>폴더 이름을 몰라 <b>기타</b>로 둔 자료 ' + res.unmapped + '개' : ''), 'ok');
-      toast(msg);
-      render();
+      return true;
     }).catch(function (err) {
-      ui.busy = false;
-      var msg = err && err.message ? err.message : '알 수 없는 오류';
-      syncOut('불러오지 못했어요: ' + R.esc(msg) +
-        '<br><span class="tiny">웹 앱을 <b>새 배포</b>로 만들었는지, 액세스가 <b>모든 사용자</b>인지 확인해 주세요.</span>', 'warn');
-      toast('불러오지 못했어요');
+      syncEnd();
+      var msg = err && err.message ? err.message : '';
+      syncFail('', msg === '시간이 너무 오래 걸려요' ? '응답이 너무 늦어요. 잠시 뒤 다시 시도해 주세요.'
+        : '드라이브에 연결하지 못했어요. 웹 앱 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.', silent);
+      return false;
     });
   }
 
-  function testSync() {
-    readSyncInputs();
-    if (!state.sync.url) { syncOut('웹 앱 주소를 먼저 넣어 주세요.', 'warn'); return; }
-    saveOrWarn();
-    syncOut('연결을 확인하는 중…', 'soft');
-    var url = syncEndpoint();
-    fetchIndex(url, false).catch(function () {
-      return fetchIndex(syncEndpoint(), true);
-    }).then(function (data) {
-      if (!data || data.ok === false) throw new Error((data && data.error) || '응답을 이해하지 못했어요');
-      var files = data.files || [];
-      syncOut('연결됐어요! ' + (data.folder ? '<b>' + R.esc(data.folder.name) + '</b> ' : '') + '파일 ' + files.length + '개를 찾았어요. “지금 불러오기”를 누르면 목록에 넣습니다.', 'ok');
-    }).catch(function (err) {
-      syncOut('연결하지 못했어요: ' + R.esc(err && err.message ? err.message : '오류'), 'warn');
+  // 이 기기의 기록을 드라이브의 _study_archive_state.json 에 저장한다
+  function syncPush(silent) {
+    if (!syncReady()) {
+      if (!silent) syncOut('웹 앱 주소와 콘텐츠 폴더 주소를 먼저 넣어 주세요.', 'warn');
+      return Promise.resolve(false);
+    }
+    if (!state.sync.token) {
+      syncFail('setup', '', silent);
+      return Promise.resolve(false);
+    }
+    if (syncState.busy) {
+      // 방금 저장이 끝나기 전에 또 바뀌었으면 조금 뒤 다시 보낸다
+      if (silent && hasTimer) {
+        if (syncState.timer) clearTimeout(syncState.timer);
+        syncState.timer = setTimeout(function () { syncState.timer = 0; syncPush(true); }, SYNC_DEBOUNCE);
+      }
+      return Promise.resolve(false);
+    }
+    var body = R.syncPushBody(state.sync, R.buildSyncState(state));
+    syncStart();
+    return postJson(state.sync.url, body).then(function (raw) {
+      syncEnd();
+      var res = R.parseSyncResponse(raw);
+      if (!res.ok) { syncFail(res.code, res.message, silent); return false; }
+      syncMarkOk();
+      persist();
+      if (!silent) {
+        var unreadable = !!(raw && raw.unreadable);
+        syncOut('✅ 드라이브에 저장했어요 · 자료 ' + state.items.length + '개' +
+          (unreadable ? '<br><span class="tiny">답은 읽지 못했지만 저장됐을 거예요. 잠시 뒤 다시 열어 확인해 주세요.</span>' : ''), 'ok');
+        toast('드라이브에 저장했어요');
+      }
+      return true;
+    }).catch(function () {
+      syncEnd();
+      syncFail('', '드라이브에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.', silent);
+      return false;
     });
+  }
+
+  // 기록이 바뀌면 잠깐(0.8초) 모았다가 한 번만 보낸다
+  function schedulePush() {
+    if (syncState.applying) return;
+    var s = state.sync;
+    if (!s.auto || !syncReady() || !s.token) return;
+    if (!hasTimer) return;
+    if (syncState.timer) clearTimeout(syncState.timer);
+    syncState.timer = setTimeout(function () {
+      syncState.timer = 0;
+      syncPush(true);
+    }, SYNC_DEBOUNCE);
+  }
+
+  function syncConnect() {
+    readSyncInputs();
+    if (!state.sync.url) {
+      syncOut('웹 앱 주소를 먼저 넣어 주세요. 아래 순서를 펼쳐 보시면 5분이면 만들 수 있어요.', 'warn');
+      return;
+    }
+    if (!state.sync.folder) { syncOut('콘텐츠 폴더 주소를 넣어 주세요.', 'warn'); return; }
+    if (!state.sync.token) {
+      syncOut('스크립트의 ACCESS_WORD 와 같은 <b>비밀 암호</b>를 넣어야 노트·표시를 저장할 수 있어요.', 'warn');
+      return;
+    }
+    persist();
+    syncOut('연결을 확인하는 중…', 'soft');
+    syncPull(false);
+  }
+
+  function syncDisconnect() {
+    if (!window.confirm('이 기기에서 드라이브 연결을 끊을까요? 드라이브에 저장된 노트는 그대로 남아 있어요.')) return;
+    var s = state.sync;
+    s.url = ''; s.folder = ''; s.token = ''; s.auto = false; s.lastSync = ''; s.status = '';
+    syncState.status = 'off';
+    syncState.lastSyncAt = '';
+    persist();
+    render();
+    toast('연결을 해제했어요');
   }
 
   /* ── 화면 그리기 ───────────────────────── */
@@ -781,6 +959,7 @@
       if (si && document.activeElement !== si) si.value = ui.q;
     }
     if (keepScroll) window.scrollTo(0, top); else window.scrollTo(0, 0);
+    refreshSyncPanel();
   }
 
   /* ── 사건 처리 ────────────────────────── */
@@ -788,7 +967,7 @@
     var it = findItem(id);
     if (!it) return;
     it[flag] = !it[flag];
-    it.updated = R.nowIso();
+    it.updated = R.nowStamp();
     saveOrWarn();
     if (ui.sheetItem === id && !$('#sheetBackdrop').hidden) {
       openSheet(it.title, detailHtml(it));
@@ -836,14 +1015,19 @@
     if (act === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
     if (act === 'save-form') { e.preventDefault(); saveForm(); return; }
     if (act === 'go') { e.preventDefault(); closeSheet(); navigate(btn.getAttribute('data-href')); return; }
-    if (act === 'sync-save') {
+    if (act === 'sync-connect') { e.preventDefault(); syncConnect(); return; }
+    if (act === 'sync-push') { e.preventDefault(); readSyncInputs(); persist(); syncPush(false); return; }
+    if (act === 'sync-off') { e.preventDefault(); syncDisconnect(); return; }
+    if (act === 'copy-script') {
       e.preventDefault();
-      readSyncInputs();
-      if (saveOrWarn()) { toast('설정을 저장했어요'); render(); }
+      var link = btn.getAttribute('data-copy') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () { toast('주소를 복사했어요'); }, function () { toast(link); });
+      } else {
+        toast(link);
+      }
       return;
     }
-    if (act === 'sync-test') { e.preventDefault(); testSync(); return; }
-    if (act === 'sync-now') { e.preventDefault(); runSync({}); return; }
     if (act === 'export') {
       e.preventDefault();
       var data = R.exportObject(state);
@@ -988,9 +1172,15 @@
 
     render();
 
-    if (state.sync.auto && state.sync.url && state.sync.folder) {
-      setTimeout(function () { runSync({ silent: true }); }, 800);
+    if (state.sync.auto && syncReady() && hasTimer) {
+      // 앱을 열면 조용히 드라이브와 맞춘다 (알림 없이)
+      setTimeout(function () { syncPull(true); }, 800);
+    } else {
+      refreshSyncPanel();
     }
+    window.addEventListener('online', function () {
+      if (state.sync.auto && state.sync.token && syncReady()) syncPull(true);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

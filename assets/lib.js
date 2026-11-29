@@ -104,6 +104,12 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' +
       pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
+  // 폰과 PC의 기록을 견줄 때는 분 단위로는 모자라 초까지 붙인다
+  function nowStamp() {
+    var d = new Date();
+    return nowIso() + ':' + pad(d.getSeconds());
+  }
+  function isArr(v) { return Object.prototype.toString.call(v) === '[object Array]'; }
   function todayStr() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -332,8 +338,8 @@
       folder: String(o.folder == null ? '' : o.folder),
       mime: String(o.mime == null ? '' : o.mime),
       checks: Object.prototype.toString.call(o.checks) === '[object Array]' ? o.checks.map(Boolean) : [],
-      created: o.created || nowIso(),
-      updated: o.updated || nowIso(),
+      created: o.created || nowStamp(),
+      updated: o.updated || nowStamp(),
       openedAt: String(o.openedAt || '')
     };
   }
@@ -359,7 +365,7 @@
     ensureChecks(item);
     if (idx < 0 || idx >= item.checks.length) return item;
     item.checks[idx] = !item.checks[idx];
-    item.updated = nowIso();
+    item.updated = nowStamp();
     return item;
   }
   function checkStats(item) {
@@ -373,21 +379,24 @@
   function emptyState() {
     return {
       v: SCHEMA,
+      updatedAt: '',
       items: [],
-      sync: { url: '', folder: '', token: '', auto: false, lastSync: '', status: '' }
+      sync: { url: '', folder: '', token: '', auto: true, lastSync: '', status: '' }
     };
   }
 
   function migrate(s) {
     var st = emptyState();
     if (!s || typeof s !== 'object') return st;
-    var items = Object.prototype.toString.call(s.items) === '[object Array]' ? s.items : [];
+    var items = isArr(s.items) ? s.items : [];
     for (var i = 0; i < items.length; i++) st.items.push(normItem(items[i]));
+    st.updatedAt = String(s.updatedAt || '');
     if (s.sync && typeof s.sync === 'object') {
       st.sync.url = String(s.sync.url || '');
       st.sync.folder = String(s.sync.folder || '');
       st.sync.token = String(s.sync.token || '');
-      st.sync.auto = !!s.sync.auto;
+      // 예전 저장값에 auto 가 없으면 켜 둔 것으로 본다(연결했을 때 바로 맞춰지게)
+      st.sync.auto = s.sync.auto === false ? false : true;
       st.sync.lastSync = String(s.sync.lastSync || '');
       st.sync.status = String(s.sync.status || '');
     }
@@ -467,6 +476,159 @@
       items: keep.concat(out),
       added: added, kept: kept, removed: removed, unmapped: unmapped,
       total: out.length, rootName: opts.rootName || ''
+    };
+  }
+
+  /* ── 드라이브 양방향 동기화 ────────────────
+     이 기기의 기록, 드라이브에 저장된 상태 파일(_study_archive_state.json),
+     그리고 콘텐츠 폴더의 파일 목록을 한 번에 맞춘다.
+     · 노트·체크·완료·인쇄·즐겨찾기·최근에 연 시각은 더 최근에 고친 쪽을 쓴다
+     · 드라이브 파일은 폴더 목록을 따르고, 사용자가 남긴 표시는 그대로 이어받는다 */
+
+  // 드라이브에 저장할 모양 — 주소·비밀 암호 같은 이 기기 설정은 넣지 않는다
+  function buildSyncState(st) {
+    st = st || {};
+    var list = isArr(st.items) ? st.items : [];
+    var items = [];
+    for (var i = 0; i < list.length; i++) items.push(normItem(list[i]));
+    return {
+      app: APP_ID,
+      version: SCHEMA,
+      updatedAt: String(st.updatedAt || nowStamp()),
+      items: items
+    };
+  }
+
+  function syncPullUrl(cfg, stamp) {
+    var base = String((cfg && cfg.url) || '').trim();
+    if (!base) return '';
+    var ps = ['action=pull'];
+    if (cfg.folder) ps.push('folder=' + encodeURIComponent(cfg.folder));
+    if (cfg.token) ps.push('pin=' + encodeURIComponent(cfg.token));
+    if (stamp) ps.push('_=' + encodeURIComponent(String(stamp)));
+    return base + (base.indexOf('?') < 0 ? '?' : '&') + ps.join('&');
+  }
+
+  // 앱스 스크립트는 Content-Type: text/plain 으로 받는다 (브라우저의 사전 요청을 피하려고)
+  function syncPushBody(cfg, syncStateObj) {
+    cfg = cfg || {};
+    return JSON.stringify({
+      action: 'push',
+      folder: String(cfg.folder || ''),
+      pin: String(cfg.token || ''),
+      state: syncStateObj || buildSyncState(null)
+    });
+  }
+
+  // 웹 앱 응답 풀기 — { ok, files/driveItems, state:{items, updatedAt} } 또는 { ok:false, code, error }
+  function parseSyncResponse(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false, code: 'shape', message: '드라이브에서 답을 읽지 못했어요.' };
+    }
+    if (raw.ok === false) {
+      return {
+        ok: false,
+        code: String(raw.code || 'error'),
+        message: String(raw.error || raw.message || '드라이브와 연결하지 못했어요.').slice(0, 220)
+      };
+    }
+    var st = raw.state && typeof raw.state === 'object' ? raw.state : null;
+    var remoteItems = st && isArr(st.items) ? st.items : [];
+    var driveItems = isArr(raw.driveItems) ? raw.driveItems : (isArr(raw.files) ? raw.files : []);
+    var updatedAt = String((st && st.updatedAt) || raw.stateUpdatedAt || '');
+    return {
+      ok: true,
+      state: st,
+      items: remoteItems,
+      updatedAt: updatedAt,
+      hasState: !!st,
+      driveItems: driveItems,
+      folder: raw.folder || null,
+      truncated: !!raw.truncated
+    };
+  }
+
+  function mergeSync(items, remoteItems, files, opts) {
+    opts = opts || {};
+    var local = isArr(items) ? items : [];
+    var remote = isArr(remoteItems) ? remoteItems : [];
+    var remoteNewer = !!opts.remoteUpdatedAt && String(opts.remoteUpdatedAt) > String(opts.localUpdatedAt || '');
+
+    // 1) 같은 id 는 더 최근에 고친 쪽을 쓴다 (같은 시각이면 드라이브가 더 새로울 때만 드라이브 것)
+    var order = [], map = {}, changed = 0;
+    function put(list) {
+      for (var i = 0; i < list.length; i++) {
+        var src = list[i];
+        if (!src || !src.id) continue;
+        var it = normItem(src);
+        var prev = map[it.id];
+        if (!prev) { map[it.id] = it; order.push(it.id); continue; }
+        if (String(it.updated || '') > String(prev.updated || '')) { map[it.id] = it; changed++; }
+      }
+    }
+    put(remoteNewer ? remote : local);
+    put(remoteNewer ? local : remote);
+
+    // 2) 드라이브에서 온 자료는 파일 ID 로 묶고, 손으로 넣은 자료는 그대로 둔다
+    var driveByFile = {}, manual = [];
+    for (var o = 0; o < order.length; o++) {
+      var item = map[order[o]];
+      if (!item) continue;
+      if (item.source !== 'drive') { manual.push(item); continue; }
+      if (!item.driveId) { manual.push(item); continue; }
+      if (driveByFile[item.driveId]) { changed++; continue; }
+      driveByFile[item.driveId] = item;
+    }
+
+    var out = [], seen = {}, added = 0, kept = 0, unmapped = 0;
+    var list = isArr(files) ? files : [];
+    for (var j = 0; j < list.length; j++) {
+      var f = list[j] || {};
+      if (!f.id || seen[f.id]) continue;
+      seen[f.id] = true;
+      var loc = normFolderPath(f.path || f.folder || '');
+      if (loc.cat === 'etc') unmapped++;
+      var prev = driveByFile[f.id];
+      var name = cleanText(f.name) || '자료';
+      var base = {
+        id: prev ? prev.id : 'drv_' + f.id,
+        cat: loc.cat, sub: loc.sub,
+        kind: driveKindOf(f.mimeType || f.mime, name),
+        title: name.replace(/\.(pdf|png|jpe?g|gif|webp|mp4|mov|m4v|hwp|hwpx|docx?|xlsx?|pptx?)$/i, ''),
+        url: f.url || ('https://drive.google.com/file/d/' + f.id + '/view'),
+        driveId: f.id,
+        mime: f.mimeType || f.mime || '',
+        folder: loc.label,
+        source: 'drive'
+      };
+      if (prev) {
+        kept++;
+        // 사용자가 남긴 표시·메모·체크·연 시각은 그대로 이어받는다
+        base.done = prev.done; base.printed = prev.printed; base.fav = prev.fav;
+        base.memo = prev.memo; base.text = prev.text; base.tags = prev.tags;
+        base.checks = prev.checks; base.openedAt = prev.openedAt;
+        base.created = prev.created; base.updated = prev.updated;
+        if (prev.title && prev.title !== base.title) changed++;
+      } else {
+        added++;
+        base.created = f.modifiedTime || nowStamp();
+        base.updated = f.modifiedTime || nowStamp();
+      }
+      out.push(normItem(base));
+    }
+
+    var removed = 0;
+    for (var d in driveByFile) {
+      if (Object.prototype.hasOwnProperty.call(driveByFile, d) && !seen[d]) removed++;
+    }
+
+    return {
+      items: manual.concat(out),
+      added: added, kept: kept, removed: removed, unmapped: unmapped,
+      changed: changed + added + removed,
+      total: out.length,
+      remoteNewer: remoteNewer,
+      rootName: opts.rootName || ''
     };
   }
 
@@ -643,6 +805,7 @@
     visibleCats: visibleCats,
     uid: uid,
     nowIso: nowIso,
+    nowStamp: nowStamp,
     todayStr: todayStr,
     shortDate: shortDate,
     esc: esc,
@@ -667,6 +830,11 @@
     load: load,
     save: function (state) { return saveState(state); },
     mergeDrive: mergeDrive,
+    buildSyncState: buildSyncState,
+    syncPullUrl: syncPullUrl,
+    syncPushBody: syncPushBody,
+    parseSyncResponse: parseSyncResponse,
+    mergeSync: mergeSync,
     matches: matches,
     filterItems: filterItems,
     sortItems: sortItems,
