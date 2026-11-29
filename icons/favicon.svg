@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="학습 자료실">
+  <rect width="64" height="64" rx="14" fill="#D9704F"/>
+  <path d="M9 20.5A3.5 3.5 0 0 1 12.5 17h8.9l4 4.6h21.1A3.5 3.5 0 0 1 50 25.1v19.4A3.5 3.5 0 0 1 46.5 48h-34A3.5 3.5 0 0 1 9 44.5z" fill="#FFFDFA"/>
+  <rect x="9" y="20.5" width="41" height="5" fill="#FCF4EC"/>
+  <path d="M21 22.4V17l4 3.7 4-3.7v5.4z" fill="#D9A441"/>
+  <g stroke="#F0DCCE" stroke-width="2.6" stroke-linecap="round">
+    <path d="M17 32h22"/>
+    <path d="M17 38h22"/>
+    <path d="M17 44h13"/>
+  </g>
+  <circle cx="45" cy="44" r="7" fill="#5E8C74"/>
+  <path d="M41.8 44.2l2.2 2.3 4.3-4.6" fill="none" stroke="#FFFDFA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
