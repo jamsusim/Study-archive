@@ -7,7 +7,12 @@
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
   var state = R.load();
-  var ui = { q: '', sort: 'recent', editing: null, sheetItem: null, busy: false };
+  var ui = { q: '', sort: 'recent', editing: null, sheetItem: null, busy: false, pending: [], talkEdit: null };
+
+  /* ── 소감 사진 줄이기 설정 ────────────────
+     가로 1000px·JPEG 0.78 을 시작으로, 결과가 너무 크면 한 단계씩 더 줄여
+     localStorage 와 _study_archive_state.json 에 무리가 가지 않게 한다. */
+  var TALK_IMG = { cap: 220000, tries: [[1000, 0.78], [820, 0.7], [680, 0.6]] };
 
   var CROSS_LINK = 'https://jamsusim.github.io/reading-portfolio/';
 
@@ -35,7 +40,7 @@
   function saveOrWarn() {
     if (!syncState.applying) state.updatedAt = R.nowStamp();
     if (!R.save(state)) {
-      toast('저장 공간이 부족해 저장하지 못했어요. 사파리 일반 모드에서 다시 열어 주세요.');
+      toast('저장 공간이 부족해 저장하지 못했어요. 사진 몇 장을 지우거나 사파리 일반 모드에서 다시 열어 주세요.');
       return false;
     }
     schedulePush();
@@ -94,7 +99,7 @@
     return R.KIND_ICO[it.kind] || '자료';
   }
 
-  function itemRow(it, showCat) {
+  function itemRow(it, showCat, q) {
     var parts = [];
     if (showCat !== false) parts.push(R.catName(it.cat));
     parts.push(R.subName(it.cat, it.sub));
@@ -106,9 +111,19 @@
       var cs = R.checkStats(it);
       if (cs.total) extra = '<span class="tag">체크 ' + cs.done + '/' + cs.total + '</span>';
     }
+    var cm = R.commentCount(it);
+    if (cm) extra += '<span class="tag cm">💬 ' + cm + '</span>';
     var tags = (it.tags || []).slice(0, 3).map(function (t) {
       return '<span class="tag">#' + R.esc(t) + '</span>';
     }).join('');
+    var hit = '';
+    if (q) {
+      var note = R.matchNote(it, q);
+      if (note && note.where !== 'title' && (note.label || note.snippet)) {
+        hit = '<span class="item-hit"><b>' + R.esc(note.label) + '</b>' +
+          (note.snippet ? '<span class="snip">' + R.esc(note.snippet) + '</span>' : '') + '</span>';
+      }
+    }
     return '' +
       '<article class="item' + (it.done ? ' done' : '') + '" data-id="' + R.esc(it.id) + '">' +
         '<button type="button" class="item-main" data-act="open" data-id="' + R.esc(it.id) + '">' +
@@ -117,6 +132,7 @@
             '<span class="item-title">' + R.esc(it.title) + '</span>' +
             '<span class="item-meta">' + R.esc(meta) + '</span>' +
             '<span class="item-tags">' + extra + tags + '</span>' +
+            hit +
           '</span>' +
         '</button>' +
         '<span class="item-flags">' +
@@ -127,10 +143,10 @@
       '</article>';
   }
 
-  function itemList(items, showCat) {
+  function itemList(items, showCat, q) {
     if (!items.length) return '';
     var out = [];
-    for (var i = 0; i < items.length; i++) out.push(itemRow(items[i], showCat));
+    for (var i = 0; i < items.length; i++) out.push(itemRow(items[i], showCat, q));
     return '<div class="item-list">' + out.join('') + '</div>';
   }
 
@@ -190,13 +206,12 @@
 
     html += '<div class="search-wrap" style="margin-bottom:14px">' +
       '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
-      '<input type="search" id="homeSearch" placeholder="자료 이름·태그로 찾기 (예: 실천편, 연산)" value="' + R.esc(ui.q) + '" aria-label="자료 찾기">' +
+      '<input type="search" id="homeSearch" placeholder="자료 이름·본문·소감에서 찾기 (예: 실천편, 연산)" value="' + R.esc(ui.q) + '" aria-label="자료 찾기">' +
     '</div>';
 
     if (recent.length) {
       html += '<div class="list-head"><span class="count">최근에 연 자료</span></div>' + itemList(recent, true);
     }
-
     html += '<div class="list-head" style="margin-top:16px"><span class="count">과목별 자료실</span>' +
       '<button type="button" class="link-btn" data-act="add" data-cat="' + (cats[0] ? cats[0].id : 'en') + '">＋ 자료 추가</button></div>';
 
@@ -265,20 +280,20 @@
     var items = R.filterItems(state.items, { q: ui.q, sort: ui.sort });
     var html = '<div class="list-head"><span class="count">' + items.length + '개 찾음</span>' + sortSelect() + '</div>';
     if (!ui.q) {
-      html += emptyBox('🔍', '자료 이름이나 태그를 쳐 보세요. 예: 실천편, 사고력, 인쇄');
+      html += emptyBox('🔍', '자료 이름뿐 아니라 구글독스 본문·소감 글자로도 찾습니다. 예: 실천편, 사고력, 인쇄');
     } else if (!items.length) {
       html += emptyBox('🤔', '“' + R.esc(ui.q) + '”에 맞는 자료가 없어요. 짧게 다시 쳐 보세요.');
     } else {
-      html += itemList(items, true);
+      html += itemList(items, true, ui.q);
     }
     return html;
   }
 
   function viewSearch() {
-    return '<div class="page-head"><div><h2>자료 찾기</h2><p>모든 과목의 자료를 한 번에 찾습니다.</p></div></div>' +
+    return '<div class="page-head"><div><h2>자료 찾기</h2><p>제목·분류·내용은 물론 구글독스 본문과 소감까지 한 번에 찾습니다.</p></div></div>' +
       '<div class="search-wrap" style="margin-bottom:12px">' +
         '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>' +
-        '<input type="search" id="searchInput" placeholder="자료 이름·태그로 찾기" value="' + R.esc(ui.q) + '" aria-label="자료 찾기">' +
+        '<input type="search" id="searchInput" placeholder="자료 이름·본문·소감에서 찾기" value="' + R.esc(ui.q) + '" aria-label="자료 찾기">' +
       '</div>' +
       '<div id="searchResults">' + searchResultsHtml() + '</div>';
   }
@@ -303,7 +318,9 @@
     html += '<section class="card">' +
       '<div class="card-title"><h3>구글 드라이브 양방향 동기화</h3>' +
         '<span class="sync-status' + (syncReady() ? ' on' : '') + '" id="syncStatus">' + R.esc(syncStatusText()) + '</span></div>' +
-      '<p class="small muted">콘텐츠 폴더의 PDF 목록을 받아 오고, 여기서 적은 <b>노트·체크리스트·완료/인쇄/즐겨찾기 표시·최근에 연 시각</b>을 같은 폴더의 <code>_study_archive_state.json</code> 파일에 담아 둡니다. 폰에서 표시한 것이 PC에도 그대로 보입니다. PDF 원본은 드라이브에만 있습니다.</p>' +
+      '<p class="small muted">콘텐츠 폴더의 PDF·구글독스 목록을 받아 오고, 여기서 적은 <b>노트·체크리스트·내 소감(사진 포함)·완료/인쇄/즐겨찾기 표시·최근에 연 시각</b>을 같은 폴더의 <code>_study_archive_state.json</code> 파일에 담아 둡니다. 폰에서 표시한 것이 PC에도 그대로 보입니다. PDF 원본은 드라이브에만 있습니다.</p>' +
+
+      '<p class="small muted" style="margin-top:8px">구글독스 문서는 목록에만 올리지 않고, 스크립트가 <b>본문(제목·문단·목록·표)을 읽어</b> 앱 화면에 바로 펼쳐 보여 줍니다. 본문을 보려면 스크립트를 새 버전으로 다시 배포해 주세요.</p>' +
 
       '<div class="form-grid" style="margin-top:12px">' +
         '<div class="field"><label for="sUrl">웹 앱 주소 (…/exec)</label>' +
@@ -380,9 +397,9 @@
     html += '<section class="card">' +
       '<div class="card-title"><h3>이 앱에 대하여</h3></div>' +
       '<div class="notice soft">이 페이지에는 어떤 자료도 들어 있지 않습니다. <b>PDF 원본은 내 구글 드라이브에만</b> 있고, 페이지는 그 목록과 화면만 보여 줍니다. 드라이브에 로그인한 사람만 파일을 열 수 있어요.</div>' +
-      '<p class="small muted" style="margin-top:10px">노트·체크리스트·완료 표시는 이 기기 브라우저(localStorage)에 저장됩니다. 드라이브를 연결한 경우에는 내 드라이브의 <code>_study_archive_state.json</code> 에도 같은 내용이 보관되고, 그 밖으로는 보내지 않습니다. 드라이브 연동 주소와 비밀 암호도 이 기기에만 남습니다.</p>' +
+      '<p class="small muted" style="margin-top:10px">노트·체크리스트·소감(사진)·완료 표시는 이 기기 브라우저(localStorage)에 저장됩니다. 드라이브를 연결한 경우에는 내 드라이브의 <code>_study_archive_state.json</code> 에도 같은 내용이 보관되고, 그 밖으로는 보내지 않습니다. 드라이브 연동 주소와 비밀 암호도 이 기기에만 남습니다.</p>' +
       '<div class="row" style="margin-top:12px"><a class="btn small" href="' + CROSS_LINK + '">← 독서·학습 포트폴리오로</a></div>' +
-      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 2단계</p>' +
+      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 3단계</p>' +
     '</section>';
 
     return html;
@@ -395,8 +412,8 @@
   }
 
   function detailHtml(it) {
-    var embed = R.embedFor(it);
     var open = R.openFor(it);
+    var hasBody = (it.docBody && it.docBody.length) || !!it.docText;
     var html = '<div class="detail-head-tags">' +
       '<span class="tag cat">' + R.esc(R.catName(it.cat)) + '</span>' +
       '<span class="tag">' + R.esc(R.subName(it.cat, it.sub)) + '</span>' +
@@ -405,13 +422,22 @@
       (it.printed ? '<span class="tag print">인쇄함</span>' : '') +
     '</div>';
 
-    if (embed) {
-      html += '<div class="pdf-frame' + (it.kind === 'pdf' ? '' : ' folder') + '">' +
-        '<iframe src="' + R.esc(embed) + '" title="' + R.esc(it.title) + ' 미리보기" loading="lazy" referrerpolicy="no-referrer"></iframe>' +
-      '</div>' +
-      '<div class="frame-note"><p>화면이 안 보이면 새 창에서 열어 주세요.</p>' +
-        (open ? '<a class="btn small" href="' + R.esc(open) + '" target="_blank" rel="noopener">새 창에서 열기</a>' : '') +
-      '</div>';
+    if (hasBody) {
+      html += docViewHtml(it, open);
+    } else {
+      var embed = R.embedFor(it);
+      if (embed) {
+        html += '<div class="pdf-frame' + (it.kind === 'pdf' ? '' : ' folder') + '">' +
+          '<iframe src="' + R.esc(embed) + '" title="' + R.esc(it.title) + ' 미리보기" loading="lazy" referrerpolicy="no-referrer"></iframe>' +
+        '</div>' +
+        '<div class="frame-note"><p>화면이 안 보이면 새 창에서 열어 주세요.</p>' +
+          (open ? '<a class="btn small" href="' + R.esc(open) + '" target="_blank" rel="noopener">새 창에서 열기</a>' : '') +
+        '</div>';
+      } else if (it.kind === 'gdoc') {
+        html += '<div class="notice soft">' + (it.docStatus === 'error'
+          ? '이 문서의 본문을 읽지 못했어요. 원본에서 직접 열어 주세요.'
+          : '드라이브 연결 스크립트를 새 버전으로 배포하면 이 문서의 본문이 여기에 바로 펼쳐집니다. 그 전에는 원본에서 볼 수 있어요.') + '</div>';
+      }
     }
 
     if (it.kind === 'checklist') {
@@ -436,6 +462,9 @@
       html += '<div class="notice soft" style="margin-top:12px;word-break:break-all">' + R.esc(open) + '</div>';
     }
 
+    // 본문 아래 소감·사진 타임라인
+    html += talkHtml(it);
+
     html += '<div class="detail-meta">' +
       '<span>넣은 날 ' + R.esc(R.shortDate(it.created)) + '</span>' +
       '<span>고친 날 ' + R.esc(R.shortDate(it.updated)) + '</span>' +
@@ -457,6 +486,150 @@
       '<button type="button" class="btn small danger" data-act="del" data-id="' + R.esc(it.id) + '">삭제</button>' +
     '</div>';
     return html;
+  }
+
+  /* ── 구글독스 본문을 웹글처럼 ──────────────── */
+  function docViewHtml(it, open) {
+    var blocks = it.docBody || [];
+    var when = it.docAt ? fmtSyncTime(it.docAt) : '';
+    var html = '<div class="doc-toolbar">' +
+      '<span class="doc-src">📄 ' + (blocks.length ? '본문' : '구글독스') +
+        (when ? ' <span class="tiny muted">· ' + R.esc(when) + ' 불러옴</span>' : '') + '</span>' +
+      (open ? '<a class="btn small" href="' + R.esc(open) + '" target="_blank" rel="noopener">원본 열기 ↗</a>' : '') +
+    '</div>';
+    if (blocks.length) return html + '<article class="doc-article">' + docArticleHtml(blocks) + '</article>';
+    return html + '<div class="notice soft">' +
+      (it.docStatus === 'error'
+        ? '이 문서의 본문을 읽지 못했어요. 원본에서 직접 열어 주세요.'
+        : '드라이브 연결 스크립트를 새 버전으로 배포하면 이 문서의 본문이 여기에 바로 펼쳐집니다. 그 전에는 원본에서 볼 수 있어요.') +
+      '</div>';
+  }
+
+  function docArticleHtml(blocks) {
+    var out = [], inList = false;
+    function closeList() { if (inList) { out.push('</ul>'); inList = false; } }
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i] || {};
+      var txt = linkify(b.text || '');
+      if (b.t === 'li') {
+        if (!inList) { out.push('<ul class="doc-list">'); inList = true; }
+        out.push('<li' + (b.level ? ' style="margin-left:' + (b.level * 14) + 'px"' : '') + '>' + txt + '</li>');
+        continue;
+      }
+      closeList();
+      if (b.t === 'title') out.push('<h3 class="doc-title">' + txt + '</h3>');
+      else if (b.t === 'subtitle') out.push('<p class="doc-sub">' + txt + '</p>');
+      else if (b.t === 'h1') out.push('<h3 class="doc-h1">' + txt + '</h3>');
+      else if (b.t === 'h2') out.push('<h4 class="doc-h2">' + txt + '</h4>');
+      else if (b.t === 'h3' || b.t === 'h4') out.push('<h5 class="doc-h3">' + txt + '</h5>');
+      else if (b.t === 'quote') out.push('<blockquote class="doc-quote">' + txt + '</blockquote>');
+      else if (b.t === 'hr') out.push('<hr class="doc-hr">');
+      else if (b.t === 'table') out.push(docTableHtml(b));
+      else out.push('<p>' + txt + '</p>');
+    }
+    closeList();
+    return out.join('');
+  }
+
+  function docTableHtml(b) {
+    var rows = b.rows || [];
+    if (!rows.length) return '';
+    var h = '<div class="doc-table-wrap"><table class="doc-table">';
+    var start = 0;
+    if (rows.length > 1) {
+      h += '<thead><tr>';
+      for (var c = 0; c < rows[0].length; c++) h += '<th>' + R.esc(rows[0][c]) + '</th>';
+      h += '</tr></thead>';
+      start = 1;
+    }
+    h += '<tbody>';
+    for (var r = start; r < rows.length; r++) {
+      h += '<tr>';
+      var row = rows[r] || [];
+      for (var k = 0; k < row.length; k++) h += '<td>' + R.esc(row[k]) + '</td>';
+      h += '</tr>';
+    }
+    return h + '</tbody></table></div>';
+  }
+
+  /* ── 소감(댓글) 타임라인 ───────────────────── */
+  function findComment(it, cid) {
+    var list = (it && it.comments) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === cid) return list[i];
+    return null;
+  }
+
+  function talkWhen(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) return '';
+    if (R.todayStr() === m[1] + '-' + m[2] + '-' + m[3]) return '오늘 ' + m[4] + ':' + m[5];
+    return Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] + ':' + m[5];
+  }
+
+  function talkItemHtml(it, c) {
+    var imgs = c.images || [];
+    var h = '<article class="talk-item" data-cid="' + R.esc(c.id) + '">' +
+      '<div class="talk-meta"><span class="when">' + R.esc(talkWhen(c.at)) + (c.editedAt ? ' · 고침' : '') + '</span>' +
+        '<span class="talk-tools">' +
+          '<button type="button" class="link-btn" data-act="talk-edit" data-id="' + R.esc(it.id) + '" data-cid="' + R.esc(c.id) + '">수정</button>' +
+          '<button type="button" class="link-btn danger" data-act="talk-del" data-id="' + R.esc(it.id) + '" data-cid="' + R.esc(c.id) + '">삭제</button>' +
+        '</span></div>';
+    if (c.text) h += '<p class="talk-text">' + linkify(c.text) + '</p>';
+    if (imgs.length) {
+      h += '<div class="talk-imgs">';
+      for (var i = 0; i < imgs.length; i++) {
+        h += '<button type="button" class="talk-img" data-act="zoom" data-id="' + R.esc(it.id) + '" data-cid="' + R.esc(c.id) + '" data-idx="' + i + '" aria-label="사진 크게 보기">' +
+          '<img src="' + R.esc(imgs[i]) + '" alt="소감 사진 ' + (i + 1) + '" loading="lazy"></button>';
+      }
+      h += '</div>';
+    }
+    return h + '</article>';
+  }
+
+  function pendingThumbsHtml() {
+    var h = '';
+    for (var i = 0; i < ui.pending.length; i++) {
+      h += '<span class="thumb"><img src="' + R.esc(ui.pending[i]) + '" alt="붙일 사진 ' + (i + 1) + '">' +
+        '<button type="button" data-act="talk-img-del" data-idx="' + i + '" aria-label="사진 빼기">✕</button></span>';
+    }
+    return h;
+  }
+
+  function talkFormHtml(it) {
+    var editing = ui.talkEdit;
+    var val = '';
+    if (editing) {
+      var c = findComment(it, editing);
+      if (c) val = c.text || '';
+    }
+    var h = '<div class="talk-form">';
+    if (editing) {
+      h += '<div class="talk-editing">소감을 고치는 중이에요. <button type="button" class="link-btn" data-act="talk-cancel">그만 고치기</button></div>';
+    }
+    h += '<textarea id="talkText" rows="3" placeholder="이 자료를 보며 든 생각을 남겨 보세요. 사진도 함께 붙일 수 있어요.">' + R.esc(val) + '</textarea>' +
+      '<div class="talk-thumbs" id="talkThumbs">' + pendingThumbsHtml() + '</div>' +
+      '<div class="talk-actions">' +
+        '<input type="file" id="talkFile" accept="image/*" multiple hidden>' +
+        (editing ? '' : '<button type="button" class="btn small" data-act="talk-pick">📷 사진 추가</button>') +
+        '<button type="button" class="btn small primary" data-act="talk-add" data-id="' + R.esc(it.id) + '">' + (editing ? '고쳐서 저장' : '소감 남기기') + '</button>' +
+      '</div>' +
+      '<p class="tiny muted">사진은 이 기기에서 줄여 담고, 드라이브를 연결하면 소감과 함께 <code>_study_archive_state.json</code> 에 보관됩니다.</p>' +
+    '</div>';
+    return h;
+  }
+
+  function talkHtml(it) {
+    var list = it.comments || [];
+    var h = '<section class="talk" id="talk">' +
+      '<div class="talk-head"><h3>내 소감</h3><span class="talk-cnt">' + (list.length ? list.length + '개' : '아직 없음') + '</span></div>';
+    if (list.length) {
+      h += '<div class="talk-list">';
+      for (var i = 0; i < list.length; i++) h += talkItemHtml(it, list[i]);
+      h += '</div>';
+    } else {
+      h += '<p class="talk-empty">이 자료를 보며 든 생각을 첫 소감으로 남겨 보세요.</p>';
+    }
+    return h + talkFormHtml(it) + '</section>';
   }
 
   function linkify(text) {
@@ -483,6 +656,9 @@
     document.body.style.overflow = '';
     ui.sheetItem = null;
     ui.editing = null;
+    ui.talkEdit = null;
+    ui.pending = [];
+    closeLightbox();
   }
 
   function openDetail(id) {
@@ -491,7 +667,91 @@
     it.openedAt = R.nowIso();
     saveOrWarn();
     ui.sheetItem = id;
+    ui.talkEdit = null;
+    ui.pending = [];
     openSheet(it.title, detailHtml(it));
+  }
+
+  /* ── 소감 다루기 ──────────────────────── */
+  function refreshTalkThumbs() {
+    var box = $('#talkThumbs');
+    if (box) box.innerHTML = pendingThumbsHtml();
+  }
+
+  // 사진을 이 기기에서 줄여 data URL 로 — 가로 1000px·JPEG 0.78 부터 시작, 너무 크면 더 줄인다
+  function shrinkImage(file, done) {
+    if (typeof FileReader !== 'function' || !file) { done(''); return; }
+    var reader = new FileReader();
+    reader.onerror = function () { done(''); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { done(''); };
+      img.onload = function () {
+        var url = '';
+        for (var i = 0; i < TALK_IMG.tries.length; i++) {
+          var t = R.imageTarget(img.width, img.height, TALK_IMG.tries[i][0]);
+          var cv = document.createElement('canvas');
+          cv.width = t.w; cv.height = t.h;
+          var ctx = cv.getContext ? cv.getContext('2d') : null;
+          if (!ctx) { done(''); return; }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, t.w, t.h);
+          ctx.drawImage(img, 0, 0, t.w, t.h);
+          var made = '';
+          try { made = cv.toDataURL('image/jpeg', TALK_IMG.tries[i][1]); } catch (e) { made = ''; }
+          if (!made) { done(''); return; }
+          url = made;
+          if (url.length <= TALK_IMG.cap) break;
+        }
+        done(url);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function addTalk(id) {
+    var it = findItem(id);
+    if (!it) return;
+    var ta = $('#talkText');
+    var text = ta ? ta.value : '';
+    if (ui.talkEdit) {
+      var c = findComment(it, ui.talkEdit);
+      if (!c) { ui.talkEdit = null; return; }
+      if (!text.trim() && !(c.images || []).length) { toast('소감을 한 줄 적어 주세요.'); return; }
+      R.updateComment(it, ui.talkEdit, text, null);
+      ui.talkEdit = null;
+      saveOrWarn();
+      openSheet(it.title, detailHtml(it), true);
+      toast('고쳐서 저장했어요');
+      return;
+    }
+    if (!text.trim() && !ui.pending.length) { toast('소감이나 사진을 넣어 주세요.'); return; }
+    if (!R.addComment(it, text, ui.pending)) { toast('소감을 저장하지 못했어요. 사진 수를 줄여 보세요.'); return; }
+    ui.pending = [];
+    saveOrWarn();
+    openSheet(it.title, detailHtml(it), true);
+    render(true);
+    toast('소감을 남겼어요');
+  }
+
+  function openLightbox(id, cid, idx) {
+    var it = findItem(id);
+    var c = findComment(it, cid);
+    var src = c ? (c.images || [])[Number(idx)] : '';
+    var box = $('#lightbox');
+    if (!src || !box) return;
+    var img = $('#lightboxImg');
+    if (img) { img.src = src; img.alt = '소감 사진'; }
+    box.hidden = false;
+  }
+
+  function closeLightbox() {
+    var box = $('#lightbox');
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    var img = $('#lightboxImg');
+    if (img) img.removeAttribute('src');
   }
 
   /* ── 입력 시트 ────────────────────────── */
@@ -719,6 +979,7 @@
     if (code === 'setup') return "스크립트 맨 위 ACCESS_WORD 의 '여기에_비밀번호_입력'을 나만 아는 단어로 바꾸고, 같은 단어를 비밀 암호에 넣어 주세요.";
     if (code === 'folder') return message || '콘텐츠 폴더 주소를 확인해 주세요.';
     if (code === 'busy') return message || '잠시 뒤 다시 저장해 주세요.';
+    if (code === 'size') return '소감 사진이 많아 저장할 내용이 커요. 사진 몇 장을 지우고 다시 저장해 주세요.';
     return message || '드라이브와 연결하지 못했어요.';
   }
 
@@ -869,6 +1130,11 @@
       return Promise.resolve(false);
     }
     var body = R.syncPushBody(state.sync, R.buildSyncState(state));
+    if (body.length > R.LIMITS.MAX_SYNC_CHARS) {
+      syncFail('size', '', silent);
+      if (!silent) toast('사진이 많아 저장할 내용이 너무 커요');
+      return Promise.resolve(false);
+    }
     syncStart();
     return postJson(state.sync.url, body).then(function (raw) {
       syncEnd();
@@ -1013,6 +1279,56 @@
       return;
     }
     if (act === 'close-sheet') { e.preventDefault(); closeSheet(); return; }
+    if (act === 'talk-add') { e.preventDefault(); addTalk(id); return; }
+    if (act === 'talk-pick') {
+      e.preventDefault();
+      var fi = $('#talkFile');
+      if (fi) fi.click();
+      return;
+    }
+    if (act === 'talk-img-del') {
+      e.preventDefault();
+      ui.pending.splice(Number(btn.getAttribute('data-idx')), 1);
+      refreshTalkThumbs();
+      return;
+    }
+    if (act === 'talk-edit') {
+      e.preventDefault();
+      ui.talkEdit = btn.getAttribute('data-cid');
+      ui.pending = [];
+      var cur = findItem(id);
+      if (cur) openSheet(cur.title, detailHtml(cur), true);
+      var ta = $('#talkText');
+      if (ta) ta.focus();
+      return;
+    }
+    if (act === 'talk-cancel') {
+      e.preventDefault();
+      ui.talkEdit = null;
+      var cur2 = findItem(id || ui.sheetItem);
+      if (cur2) openSheet(cur2.title, detailHtml(cur2), true);
+      return;
+    }
+    if (act === 'talk-del') {
+      e.preventDefault();
+      var item3 = findItem(id);
+      var cid = btn.getAttribute('data-cid');
+      if (!item3) return;
+      if (!window.confirm('이 소감을 지울까요? 붙인 사진도 함께 사라집니다.')) return;
+      R.delComment(item3, cid);
+      if (ui.talkEdit === cid) ui.talkEdit = null;
+      saveOrWarn();
+      openSheet(item3.title, detailHtml(item3), true);
+      render(true);
+      toast('지웠어요');
+      return;
+    }
+    if (act === 'zoom') {
+      e.preventDefault();
+      openLightbox(id, btn.getAttribute('data-cid'), btn.getAttribute('data-idx'));
+      return;
+    }
+    if (act === 'lightbox-close') { e.preventDefault(); closeLightbox(); return; }
     if (act === 'save-form') { e.preventDefault(); saveForm(); return; }
     if (act === 'go') { e.preventDefault(); closeSheet(); navigate(btn.getAttribute('data-href')); return; }
     if (act === 'sync-connect') { e.preventDefault(); syncConnect(); return; }
@@ -1067,6 +1383,24 @@
   function onChange(e) {
     var t = e.target;
     if (!t) return;
+    if (t.id === 'talkFile') {
+      var files = t.files ? Array.prototype.slice.call(t.files) : [];
+      if (!files.length) return;
+      var left = files.length, ok = 0, room = R.LIMITS.MAX_IMAGES_PER_COMMENT - ui.pending.length;
+      toast('사진을 줄이는 중…');
+      for (var fi = 0; fi < files.length; fi++) {
+        (function (file) {
+          shrinkImage(file, function (url) {
+            if (url && ui.pending.length < R.LIMITS.MAX_IMAGES_PER_COMMENT) { ui.pending.push(url); ok++; }
+            left--;
+            if (left > 0) return;
+            refreshTalkThumbs();
+            toast(ok ? '사진 ' + ok + '장을 넣었어요' : (room <= 0 ? '사진은 소감 하나에 ' + R.LIMITS.MAX_IMAGES_PER_COMMENT + '장까지 넣을 수 있어요' : '사진을 넣지 못했어요'));
+          });
+        })(files[fi]);
+      }
+      return;
+    }
     if (t.id === 'sortSel') {
       ui.sort = t.value;
       var rt = route();
@@ -1149,7 +1483,11 @@
       if (ui.q.trim()) navigate('#/search?q=' + encodeURIComponent(ui.q));
       return;
     }
-    if (e.key === 'Escape' && !$('#sheetBackdrop').hidden) closeSheet();
+    if (e.key === 'Escape') {
+      var lb = $('#lightbox');
+      if (lb && !lb.hidden) { closeLightbox(); return; }
+      if (!$('#sheetBackdrop').hidden) closeSheet();
+    }
   }
 
   function boot() {
@@ -1162,6 +1500,8 @@
     if (close) close.addEventListener('click', closeSheet);
     var backdrop = $('#sheetBackdrop');
     if (backdrop) backdrop.addEventListener('click', function (e) { if (e.target === backdrop) closeSheet(); });
+    var lb = $('#lightbox');
+    if (lb) lb.addEventListener('click', function () { closeLightbox(); });
 
     window.addEventListener('hashchange', function () {
       var h = String(location.hash || '');

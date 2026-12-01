@@ -6,8 +6,9 @@
  *
  * ── 무엇을 하나요? ────────────────────────────────────────
  *  · 읽기  : 콘텐츠 폴더에 있는 PDF·이미지 목록을 앱에 돌려줍니다.
- *  · 저장  : 앱에서 적은 노트·체크리스트·완료/인쇄/즐겨찾기 표시·최근에 연 시각을
- *            같은 폴더 안의 '_study_archive_state.json' 파일 하나에 담아 둡니다.
+ *            구글독스 문서는 본문(제목·문단·목록·표)까지 읽어 함께 보냅니다.
+ *  · 저장  : 앱에서 적은 노트·체크리스트·내 소감(사진 포함)·완료/인쇄/즐겨찾기 표시·
+ *            최근에 연 시각을 같은 폴더 안의 '_study_archive_state.json' 파일 하나에 담아 둡니다.
  *            (이 파일은 목록에 나오지 않게 걸러 냅니다.)
  *  그래서 폰에서 표시한 완료가 PC에도, PC에서 적은 노트가 폰에도 그대로 보입니다.
  *
@@ -39,7 +40,16 @@ var APP_NAME = 'study-archive';
 var SCHEMA = 1;
 var MAX_FILES = 3000;          // 한 번에 돌려줄 파일 수 상한
 var MAX_DEPTH = 6;             // 폴더를 파고들 최대 깊이
-var MAX_STATE_CHARS = 2000000; // 저장할 수 있는 글자 수 상한(약 2MB)
+var MAX_STATE_CHARS = 3000000; // 저장할 수 있는 글자 수 상한(약 3MB — 소감 사진까지 담는다)
+
+/* ── 구글독스 본문 ────────────────────────────────────────
+   목록의 문서마다 본문(제목·문단·목록·표)을 읽어 앱에 같이 보낸다.
+   앱은 이 본문을 iframe 대신 웹글처럼 화면에 펼쳐 보여 준다. */
+var DOC_MIME = 'application/vnd.google-apps.document';
+var MAX_DOC_CHARS = 12000;        // 문서 한 개에서 읽는 글자 수 상한
+var MAX_DOC_TOTAL_CHARS = 300000; // 한 번에 돌려줄 전체 본문 글자 수 상한
+var MAX_DOC_BLOCKS = 600;         // 문서 한 개의 블록(문단) 수 상한
+var DOC_CACHE_SEC = 21600;        // 6시간 — 같은 수정본은 다시 읽지 않는다
 
 /* ── 앱이 부르는 곳 (읽기) ─────────────────────────────────
    GET  …/exec?action=pull&folder=폴더주소&pin=암호
@@ -60,7 +70,7 @@ function doGet(e) {
     if (!wordOk_(pin_(p))) throw fail_('pin', '비밀 단어가 맞지 않습니다.');
 
     if (action === 'ping') {
-      out = { ok: true, app: APP_NAME, version: 2, action: 'ping', time: now_(), folder: null };
+      out = { ok: true, app: APP_NAME, version: 3, action: 'ping', time: now_(), folder: null };
       if (p.folder) {
         try {
           var f0 = openFolder_(p.folder);
@@ -73,21 +83,27 @@ function doGet(e) {
     if (!p.folder) throw fail_('folder', 'folder(콘텐츠 폴더 주소나 ID)를 넣어 주세요.');
     var folder = openFolder_(p.folder);
 
+    // docs=0 으로 부르면 본문 읽기를 건너뛴다(목록이 많을 때 빠르게)
+    var wantDocs = String(p.docs == null ? '1' : p.docs) !== '0';
+
     var files = [];
-    var counters = { folders: 0, truncated: false };
-    walk_(folder, [folder.getName()], files, 0, counters);
+    var counters = { folders: 0, truncated: false, docs: 0, docsFailed: 0, docsTruncated: false, docChars: { left: MAX_DOC_TOTAL_CHARS } };
+    walk_(folder, [folder.getName()], files, 0, counters, wantDocs);
 
     var saved = readState_(folder);
     out = {
       ok: true,
       app: APP_NAME,
-      version: 2,
+      version: 3,
       action: 'pull',
       folder: { id: folder.getId(), name: folder.getName() },
       files: files,                 // 예전 앱과의 호환을 위해 같은 목록을 한 번 더
       driveItems: files,
       folders: counters.folders,
       truncated: counters.truncated,
+      docs: counters.docs,
+      docsFailed: counters.docsFailed,
+      docsTruncated: counters.docsTruncated,
       hasState: !!saved,
       stateUpdatedAt: saved ? saved.updatedAt : '',
       state: saved ? { items: saved.items, updatedAt: saved.updatedAt } : null,
@@ -142,7 +158,7 @@ function doPost(e) {
     out = {
       ok: true,
       app: APP_NAME,
-      version: 2,
+      version: 3,
       action: 'push',
       updatedAt: updatedAt,
       counts: { items: items.length },
@@ -247,7 +263,7 @@ function openFolder_(ref) {
 /* ── 목록 (읽기) ──────────────────────────────────────── */
 
 /** 폴더를 따라 내려가며 파일 목록을 모은다 (첫 칸은 사용자가 고른 폴더 이름이라 뺀다) */
-function walk_(folder, path, files, depth, counters) {
+function walk_(folder, path, files, depth, counters, wantDocs) {
   if (files.length >= MAX_FILES) { counters.truncated = true; return; }
 
   var it = folder.getFiles();
@@ -256,15 +272,28 @@ function walk_(folder, path, files, depth, counters) {
     var f = it.next();
     var name = String(f.getName() || '');
     if (name === STATE_FILE) continue;   // 앱이 쓰는 상태 파일은 자료로 세지 않는다
-    files.push({
+    var mime = String(f.getMimeType() || '');
+    var entry = {
       id: f.getId(),
       name: name,
-      mimeType: f.getMimeType(),
+      mimeType: mime,
       modifiedTime: timeStr_(f.getLastUpdated()),
       size: safeSize_(f),
       url: safeUrl_(f),
       path: path.slice(1).join('/')
-    });
+    };
+    // 구글독스는 본문을 같이 읽어 보낸다 (읽지 못해도 목록은 그대로 돌려준다)
+    if (wantDocs && mime === DOC_MIME) {
+      var doc = docMeta_(f, counters);
+      entry.docBody = doc.blocks;
+      entry.docText = doc.text;
+      entry.docAt = doc.at;
+      entry.docStatus = doc.status;
+      counters.docs++;
+      if (doc.status === 'error') counters.docsFailed++;
+      if (doc.truncated) counters.docsTruncated = true;
+    }
+    files.push(entry);
   }
 
   if (depth >= MAX_DEPTH) return;
@@ -272,8 +301,153 @@ function walk_(folder, path, files, depth, counters) {
   while (subs.hasNext()) {
     var sub = subs.next();
     counters.folders++;
-    walk_(sub, path.concat([sub.getName()]), files, depth + 1, counters);
+    walk_(sub, path.concat([sub.getName()]), files, depth + 1, counters, wantDocs);
   }
+}
+
+/* ── 구글독스 본문 읽기 ─────────────────────────────────── */
+
+/** 문서 하나의 본문 블록을 읽는다. 실패해도 목록 전체가 깨지지 않게 감싼다. */
+function docMeta_(file, counters) {
+  var id = String(file.getId());
+  var at = timeStr_(file.getLastUpdated());
+  var left = (counters && counters.docChars) ? counters.docChars.left : MAX_DOC_TOTAL_CHARS;
+  if (left <= 0) return { blocks: [], text: '', at: at, status: 'skipped', truncated: true };
+
+  var key = 'sa_doc_' + id;
+  var cached = cacheGet_(key);
+  if (cached && String(cached.at || '') === String(at || '')) {
+    counters.docChars.left -= String(cached.text || '').length;
+    return { blocks: cached.blocks || [], text: String(cached.text || ''), at: at, status: 'ok', truncated: !!cached.truncated };
+  }
+
+  var read;
+  try {
+    var doc = DocumentApp.openById(id);
+    read = readDoc_(doc, Math.min(MAX_DOC_CHARS, left));
+  } catch (err) {
+    return { blocks: [], text: '', at: at, status: 'error', truncated: false };
+  }
+  counters.docChars.left -= String(read.text || '').length;
+  cachePut_(key, { at: at, blocks: read.blocks, text: read.text, truncated: read.truncated });
+  return { blocks: read.blocks, text: read.text, at: at, status: 'ok', truncated: read.truncated };
+}
+
+/** 본문을 앱이 그리기 쉬운 블록으로 — {t:'h1'|'p'|'li'|'quote'|'table'|'hr', text, rows} */
+function readDoc_(doc, limit) {
+  var blocks = [], texts = [], chars = 0, truncated = false;
+  var body = doc.getBody();
+  var n = 0;
+  try { n = body.getNumChildren(); } catch (e0) { n = 0; }
+
+  for (var i = 0; i < n; i++) {
+    if (chars >= limit || blocks.length >= MAX_DOC_BLOCKS) { truncated = true; break; }
+    var child = body.getChild(i);
+    var type = '';
+    try { type = child.getType(); } catch (e1) { continue; }
+
+    if (typeIs_(type, 'TABLE')) {
+      var table = tableBlocks_(child, limit - chars);
+      chars += table.chars;
+      if (table.rows.length) { blocks.push({ t: 'table', rows: table.rows }); texts.push(table.text); }
+      if (table.truncated) truncated = true;
+      continue;
+    }
+    if (typeIs_(type, 'HORIZONTAL_RULE')) { blocks.push({ t: 'hr' }); continue; }
+
+    var raw = '';
+    try { raw = String(child.asText().getText() || ''); } catch (e2) { raw = ''; }
+    var piece = oneLine_(raw);
+    if (!piece) continue;
+
+    var t = typeIs_(type, 'LIST_ITEM') ? 'li' : headingOf_(child, type);
+    var room = limit - chars;
+    if (piece.length > room) { piece = piece.slice(0, Math.max(0, room)); truncated = true; }
+    if (!piece) { truncated = true; break; }
+
+    var block = { t: t, text: piece };
+    if (t === 'li') {
+      var lv = 0;
+      try { lv = Math.min(3, Math.max(0, Number(child.asListItem().getNestingLevel()) || 0)); } catch (e3) { lv = 0; }
+      block.level = lv;
+    }
+    blocks.push(block);
+    texts.push(piece);
+    chars += piece.length;
+  }
+
+  return { blocks: blocks, text: texts.join('\n'), truncated: truncated };
+}
+
+/** 표는 줄·칸 수를 줄여서 블록으로 (큰 표 하나가 응답을 삼키지 않게) */
+function tableBlocks_(child, limit) {
+  var rows = [], texts = [], chars = 0, truncated = false;
+  var table = null;
+  try { table = child.asTable(); } catch (e0) { table = null; }
+  if (!table) return { rows: rows, text: '', chars: 0, truncated: false };
+
+  var rowCount = 0;
+  try { rowCount = table.getNumRows(); } catch (e1) { rowCount = 0; }
+  for (var r = 0; r < rowCount && r < 30; r++) {
+    var cells = [], row = null;
+    try { row = table.getRow(r); } catch (e2) { row = null; }
+    if (!row) continue;
+    var cellCount = 0;
+    try { cellCount = row.getNumCells(); } catch (e3) { cellCount = 0; }
+    for (var c = 0; c < cellCount && c < 8; c++) {
+      var text = '';
+      try { text = oneLine_(row.getCell(c).getText()); } catch (e4) { text = ''; }
+      cells.push(text.slice(0, 240));
+      chars += cells[cells.length - 1].length;
+    }
+    if (cells.length) { rows.push(cells); texts.push(cells.join(' ')); }
+    if (chars >= limit) { truncated = true; break; }
+  }
+  return { rows: rows, text: texts.join('\n'), chars: chars, truncated: truncated || rowCount > rows.length };
+}
+
+function headingOf_(child, type) {
+  var h = '';
+  try { h = String(child.asParagraph().getHeading() || '').toUpperCase(); } catch (e0) { h = ''; }
+  if (h === 'TITLE') return 'title';
+  if (h === 'SUBTITLE') return 'subtitle';
+  if (h === 'HEADING1') return 'h1';
+  if (h === 'HEADING2') return 'h2';
+  if (h === 'HEADING3' || h === 'HEADING4' || h === 'HEADING5' || h === 'HEADING6') return 'h3';
+  if (typeIs_(type, 'TITLE')) return 'title';
+  if (typeIs_(type, 'SUBTITLE')) return 'subtitle';
+  return 'p';
+}
+
+/** ElementType 상수와 글자 이름 둘 다 받아 준다 */
+function typeIs_(type, name) {
+  try {
+    var e = DocumentApp.ElementType[name];
+    if (e !== undefined && e !== null && type === e) return true;
+  } catch (e0) { /* 아래 글자 비교로 */ }
+  return String(type) === name;
+}
+
+function oneLine_(s) {
+  return String(s == null ? '' : s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/* ── 문서 본문 캐시 (같은 수정본은 다시 읽지 않는다) ──── */
+function cacheGet_(key) {
+  try {
+    var raw = CacheService.getScriptCache().get(key);
+    if (!raw) return null;
+    var v = JSON.parse(raw);
+    return (v && typeof v === 'object') ? v : null;
+  } catch (e0) { return null; }
+}
+function cachePut_(key, obj) {
+  try {
+    var raw = JSON.stringify(obj);
+    if (raw.length > 95000) return false;   // 캐시 한 칸(100KB)을 넘으면 넣지 않는다
+    CacheService.getScriptCache().put(key, raw, DOC_CACHE_SEC);
+    return true;
+  } catch (e1) { return false; }
 }
 
 function timeStr_(d) {
@@ -367,7 +541,7 @@ function checkSetup() {
 function checkFolder(ref) {
   var folder = openFolder_(ref);
   var files = [];
-  walk_(folder, [folder.getName()], files, 0, { folders: 0, truncated: false });
+  walk_(folder, [folder.getName()], files, 0, { folders: 0, truncated: false }, false);
   Logger.log('폴더: %s / 파일 %s개', folder.getName(), files.length);
   var saved = readState_(folder);
   Logger.log('상태 파일: %s', saved ? ('있음 · 자료 ' + saved.items.length + '개 · ' + saved.updatedAt) : '아직 없음');

@@ -238,6 +238,7 @@ a { color: var(--primary-dark); }
   background: var(--bg-soft); color: var(--ink-soft); margin-top: 1px;
 }
 .item-ico.pdf { background: #FBEAE2; color: #A9502F; }
+.item-ico.gdoc { background: #E8EEF9; color: #33578F; }
 .item-ico.note { background: #FBF0D6; color: #8A6414; }
 .item-ico.link { background: var(--math-soft); color: #3D5F84; }
 .item-ico.checklist { background: var(--en-soft); color: #3F6B53; }
@@ -250,6 +251,12 @@ a { color: var(--primary-dark); }
 .tag.cat { background: #EFF3F7; color: #43596E; }
 .tag.done { background: var(--en-soft); color: #3F6B53; }
 .tag.print { background: var(--kss-soft); color: #8A6414; }
+.tag.cm { background: var(--primary-soft); color: var(--primary-dark); }
+
+/* 검색에서 왜 찾았는지 */
+.item-hit { display: block; margin-top: 5px; padding: 6px 9px; border-radius: 9px; background: #FBF7E9; border: 1px solid #F0E7C8; font-size: 12px; color: #6E5314; line-height: 1.45; }
+.item-hit b { font-weight: 800; margin-right: 5px; color: #8A6414; }
+.item-hit .snip { color: var(--ink-soft); word-break: keep-all; overflow-wrap: anywhere; }
 .item-flags { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 7px 6px 0; }
 .flag {
   width: 32px; height: 28px; border: 1px solid transparent; background: transparent;
@@ -291,6 +298,67 @@ a { color: var(--primary-dark); }
 .check-row.on .txt { color: var(--muted); text-decoration: line-through; }
 .check-row .txt { word-break: keep-all; overflow-wrap: anywhere; }
 .check-progress { font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+
+/* ── 구글독스 본문 (웹글처럼) ───────────── */
+.doc-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+.doc-src { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+.doc-article {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px 17px 20px; box-shadow: var(--shadow);
+  font-size: 15px; line-height: 1.78; color: var(--ink);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.doc-article p { margin: 0 0 12px; color: var(--ink-soft); }
+.doc-article .doc-title { font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); margin: 0 0 12px; line-height: 1.35; }
+.doc-article .doc-sub { font-size: 13.5px; color: var(--muted); margin: -6px 0 14px; }
+.doc-article .doc-h1 { font-size: 17.5px; font-weight: 800; color: var(--ink); margin: 20px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.doc-article .doc-h2 { font-size: 15.5px; font-weight: 800; color: var(--ink); margin: 16px 0 6px; }
+.doc-article .doc-h3 { font-size: 14.5px; font-weight: 700; color: var(--ink-soft); margin: 14px 0 5px; }
+.doc-article .doc-list { margin: 0 0 12px; padding-left: 20px; color: var(--ink-soft); }
+.doc-article .doc-list li { margin: 3px 0; }
+.doc-article .doc-quote { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--line-strong); background: var(--bg); border-radius: 0 10px 10px 0; color: var(--ink-soft); font-size: 14px; }
+.doc-article .doc-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.doc-table-wrap { overflow-x: auto; margin: 0 0 14px; -webkit-overflow-scrolling: touch; }
+.doc-table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.doc-table th, .doc-table td { border: 1px solid var(--line-strong); padding: 7px 10px; text-align: left; vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
+.doc-table th { background: var(--bg-soft); font-weight: 800; color: var(--ink); }
+.doc-table td { color: var(--ink-soft); }
+
+/* ── 내 소감 (댓글 타임라인) ─────────────── */
+.talk { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.talk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.talk-head h3 { font-size: 15px; }
+.talk-cnt { font-size: 12px; font-weight: 700; color: var(--muted); }
+.talk-list { display: grid; gap: 9px; margin-bottom: 12px; }
+.talk-item { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 13px; box-shadow: var(--shadow); }
+.talk-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.talk-tools { display: flex; gap: 2px; }
+.talk-tools .link-btn { font-size: 12px; min-height: 26px; padding: 2px 6px; }
+.talk-text { margin-top: 5px; font-size: 14.5px; line-height: 1.65; color: var(--ink); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.talk-text a { color: var(--primary-dark); }
+.talk-imgs { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+.talk-img { padding: 0; border: 1px solid var(--line); background: var(--bg-soft); border-radius: 11px; overflow: hidden; cursor: zoom-in; width: 88px; height: 88px; line-height: 0; }
+.talk-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.talk-img:active { transform: scale(.97); }
+.talk-empty { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.talk-form { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 11px; }
+.talk-form textarea { background: #fff; min-height: 78px; font-size: 15px; }
+.talk-editing { font-size: 12.5px; color: var(--primary-dark); font-weight: 700; margin-bottom: 7px; }
+.talk-thumbs { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+.talk-thumbs:empty { display: none; }
+.talk-thumbs .thumb { position: relative; width: 66px; height: 66px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); background: #fff; }
+.talk-thumbs .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.talk-thumbs .thumb button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(56,48,42,.78); color: #fff; font-size: 11px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.talk-actions { display: flex; gap: 7px; align-items: center; margin-top: 9px; }
+.talk-actions .btn:last-child { margin-left: auto; }
+.talk-form .tiny { margin-top: 8px; }
+.talk-form code { background: #fff; border-radius: 5px; padding: 1px 4px; font-size: 11.5px; }
+
+/* ── 사진 크게 보기 ────────────────────── */
+.lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(22, 16, 12, .92); display: flex; align-items: center; justify-content: center; padding: 18px; animation: fadeIn .14s ease; }
+.lightbox[hidden] { display: none; }
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: var(--shadow-lg); }
+.lb-close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 17px; cursor: pointer; display: grid; place-items: center; }
 
 /* ── 빈 화면 ──────────────────────────── */
 .empty { text-align: center; color: var(--muted); padding: 30px 18px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: rgba(255,255,255,.55); }

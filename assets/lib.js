@@ -73,8 +73,19 @@
     }
   ];
 
-  var KIND_LABEL = { pdf: 'PDF·드라이브', note: '노트', link: '링크', checklist: '체크리스트' };
-  var KIND_ICO = { pdf: 'PDF', note: '노트', link: '링크', checklist: '체크' };
+  var KIND_LABEL = { pdf: 'PDF·드라이브', gdoc: '구글독스', note: '노트', link: '링크', checklist: '체크리스트' };
+  var KIND_ICO = { pdf: 'PDF', gdoc: 'DOC', note: '노트', link: '링크', checklist: '체크' };
+
+  /* ── 소감(댓글) · 사진 · 문서 본문 크기 한도 ── */
+  var MAX_COMMENTS = 200;            // 자료 하나에 남길 수 있는 소감 수
+  var MAX_COMMENT_CHARS = 2000;      // 소감 한 개의 글자 수
+  var MAX_IMAGES_PER_COMMENT = 6;    // 소감 한 개에 붙이는 사진 수
+  var MAX_IMAGE_CHARS = 420000;      // 사진 한 장(data URL) 길이 상한 — 넘으면 넣지 않는다
+  var MAX_BLOCKS = 400;              // 구글독스 본문 블록 수
+  var MAX_DOC_TEXT = 24000;          // 본문 검색용 글자 수
+  var MAX_TABLE_ROWS = 30;
+  var MAX_TABLE_COLS = 8;
+  var MAX_SYNC_CHARS = 2600000;      // 드라이브로 올릴 상태(state) 길이 상한 안내용
 
   function byId(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -226,6 +237,7 @@
     var m = String(mime || '');
     var n = String(name || '');
     if (/google-apps\.folder/.test(m)) return 'folder';
+    if (/google-apps\.document/.test(m)) return 'gdoc';   // 구글독스는 본문을 읽어 웹글처럼 보여 준다
     if (/\.pdf$/i.test(n) || /pdf/i.test(m)) return 'pdf';
     if (/^image\//.test(m) || /\.(png|jpe?g|gif|webp|heic)$/i.test(n)) return 'pdf';
     if (/^video\//.test(m) || /\.(mp4|mov|m4v)$/i.test(n)) return 'link';
@@ -233,6 +245,7 @@
   }
   function fileBadge(mime, name) {
     var n = String(name || '');
+    if (/google-apps\.document/.test(String(mime || ''))) return 'DOC';
     if (/\.pdf$/i.test(n) || /pdf/i.test(String(mime || ''))) return 'PDF';
     if (/^image\//.test(String(mime || ''))) return 'IMG';
     if (/^video\//.test(String(mime || ''))) return 'MOV';
@@ -298,6 +311,160 @@
     return { cat: cat.id, sub: sub.id, label: rest.join(' / '), matched: !!subIdx };
   }
 
+  /* ── 구글독스 본문 블록 ────────────────────
+     드라이브 연결 스크립트가 읽어 보내는 본문은 [{t:'h1'|'p'|'li'|'quote'|'table'|'hr', text, rows}] 같은
+     작은 블록 목록이다. 여기서 모양을 검사하며 까뒀다 다시 그린다. */
+  var BLOCK_TYPES = { title: 1, subtitle: 1, h1: 1, h2: 1, h3: 1, h4: 1, p: 1, li: 1, quote: 1, table: 1, hr: 1 };
+
+  function normBlocks(list) {
+    var out = [];
+    if (!isArr(list)) return out;
+    for (var i = 0; i < list.length && out.length < MAX_BLOCKS; i++) {
+      var b = list[i] || {};
+      var t = String(b.t || 'p');
+      if (!BLOCK_TYPES[t]) continue;
+      if (t === 'hr') { out.push({ t: 'hr' }); continue; }
+      if (t === 'table') {
+        var rows = [], src = isArr(b.rows) ? b.rows : [];
+        for (var r = 0; r < src.length && r < MAX_TABLE_ROWS; r++) {
+          var cells = [], row = isArr(src[r]) ? src[r] : [];
+          for (var c = 0; c < row.length && c < MAX_TABLE_COLS; c++) cells.push(cleanText(row[c]).slice(0, 240));
+          if (cells.length) rows.push(cells);
+        }
+        if (rows.length) out.push({ t: 'table', rows: rows });
+        continue;
+      }
+      var text = String(b.text == null ? '' : b.text).replace(/\s+/g, ' ').trim().slice(0, 3000);
+      if (t === 'li') out.push({ t: 'li', text: text, level: Math.max(0, Math.min(3, Number(b.level) || 0)) });
+      else if (text) out.push({ t: t, text: text });
+    }
+    return out;
+  }
+
+  // 블록을 한 덩어리 글로 — 옛 앱이 본문 글자만 보냈을 때도 찾을 수 있게
+  function blocksText(blocks) {
+    var parts = [];
+    var list = isArr(blocks) ? blocks : [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i] || {};
+      if (b.t === 'table') {
+        var rows = isArr(b.rows) ? b.rows : [];
+        for (var r = 0; r < rows.length; r++) parts.push((rows[r] || []).join(' '));
+      } else if (b.text) parts.push(b.text);
+    }
+    return parts.join('\n');
+  }
+
+  /* ── 소감(댓글)과 사진 ──────────────────── */
+  function isImageData(s) {
+    return /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(String(s || ''));
+  }
+  function normImages(list) {
+    var out = [];
+    if (!isArr(list)) return out;
+    for (var i = 0; i < list.length && out.length < MAX_IMAGES_PER_COMMENT; i++) {
+      var s = String(list[i] == null ? '' : list[i]);
+      if (s.length > MAX_IMAGE_CHARS || !isImageData(s)) continue;
+      out.push(s);
+    }
+    return out;
+  }
+  function byAt(a, b) { return String(a.at || '').localeCompare(String(b.at || '')); }
+
+  function normComments(list) {
+    var out = [];
+    if (!isArr(list)) return out;
+    for (var i = 0; i < list.length && out.length < MAX_COMMENTS; i++) {
+      var c = list[i] || {};
+      var text = String(c.text == null ? '' : c.text).replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT_CHARS);
+      var imgs = normImages(c.images);
+      if (!text && !imgs.length) continue;
+      out.push({
+        id: String(c.id || uid('cm')),
+        at: String(c.at || nowStamp()),
+        text: text,
+        images: imgs,
+        editedAt: String(c.editedAt || '')
+      });
+    }
+    out.sort(byAt);
+    return out;
+  }
+
+  function commentCount(it) {
+    return isArr(it && it.comments) ? it.comments.length : 0;
+  }
+  function commentImageCount(it) {
+    var n = 0, list = isArr(it && it.comments) ? it.comments : [];
+    for (var i = 0; i < list.length; i++) n += (list[i].images || []).length;
+    return n;
+  }
+
+  // 두 기기의 소감을 id 로 맞춰 합친다 (전화에서 쓴 것도, PC에서 쓴 것도 살린다)
+  function mergeComments(a, b) {
+    var out = [], seen = {};
+    var lists = [a, b];
+    for (var i = 0; i < lists.length; i++) {
+      var list = isArr(lists[i]) ? lists[i] : [];
+      for (var j = 0; j < list.length; j++) {
+        var c = list[j];
+        if (!c || !c.id || seen[c.id]) continue;
+        seen[c.id] = true;
+        out.push(c);
+      }
+    }
+    out.sort(byAt);
+    return normComments(out);
+  }
+
+  function addComment(it, text, images) {
+    if (!it) return null;
+    var txt = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT_CHARS);
+    var imgs = normImages(images);
+    if (!txt && !imgs.length) return null;
+    if (commentCount(it) >= MAX_COMMENTS) return null;
+    var c = { id: uid('cm'), at: nowStamp(), text: txt, images: imgs, editedAt: '' };
+    it.comments = (isArr(it.comments) ? it.comments.slice() : []).concat([c]);
+    it.updated = nowStamp();
+    return c;
+  }
+
+  function updateComment(it, cid, text, images) {
+    if (!it || !isArr(it.comments)) return null;
+    for (var i = 0; i < it.comments.length; i++) {
+      var c = it.comments[i];
+      if (c.id !== cid) continue;
+      var txt = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT_CHARS);
+      var imgs = isArr(images) ? normImages(images) : (c.images || []);
+      if (!txt && !imgs.length) { delComment(it, cid); return null; }
+      c.text = txt;
+      c.images = imgs;
+      c.editedAt = nowStamp();
+      it.updated = nowStamp();
+      return c;
+    }
+    return null;
+  }
+
+  function delComment(it, cid) {
+    if (!it || !isArr(it.comments)) return false;
+    var before = it.comments.length;
+    it.comments = it.comments.filter(function (c) { return c.id !== cid; });
+    if (it.comments.length === before) return false;
+    it.updated = nowStamp();
+    return true;
+  }
+
+  // 사진 줄이기 목표 크기 — 가로를 maxW 안으로 줄인다 (늘리지는 않는다)
+  function imageTarget(w, h, maxW) {
+    var sw = Math.max(1, Math.round(Number(w) || 0));
+    var sh = Math.max(1, Math.round(Number(h) || 0));
+    var limit = Number(maxW) > 0 ? Number(maxW) : 1000;
+    if (sw <= limit) return { w: sw, h: sh, scaled: false };
+    var ratio = limit / sw;
+    return { w: limit, h: Math.max(1, Math.round(sh * ratio)), scaled: true };
+  }
+
   /* ── 자료 하나 정리 ───────────────────── */
   function normTags(t) {
     var arr = [];
@@ -320,6 +487,13 @@
     var d = url ? parseDrive(url) : null;
     var driveId = String(o.driveId || (d && d.provider === 'drive' ? d.id : '') || '');
     if (driveId && !url) url = 'https://drive.google.com/file/d/' + driveId + '/view';
+    var blocks = normBlocks(o.docBody);
+    var docText = String(o.docText == null ? '' : o.docText).slice(0, MAX_DOC_TEXT);
+    // 본문 블록이 있으면 그 글자를 그대로 검색 대상으로 삼는다 (표 안 글자까지 걷기게)
+    if (blocks.length) {
+      var fromBlocks = blocksText(blocks).slice(0, MAX_DOC_TEXT);
+      if (fromBlocks.length > docText.length) docText = fromBlocks;
+    }
     return {
       id: String(o.id || uid('it')),
       cat: cat,
@@ -338,6 +512,11 @@
       folder: String(o.folder == null ? '' : o.folder),
       mime: String(o.mime == null ? '' : o.mime),
       checks: Object.prototype.toString.call(o.checks) === '[object Array]' ? o.checks.map(Boolean) : [],
+      comments: normComments(o.comments),
+      docBody: blocks,
+      docText: docText,
+      docAt: String(o.docAt || ''),
+      docStatus: String(o.docStatus || ''),
       created: o.created || nowStamp(),
       updated: o.updated || nowStamp(),
       openedAt: String(o.openedAt || '')
@@ -459,6 +638,18 @@
         mime: f.mimeType || f.mime || '',
         folder: loc.label,
         source: 'drive',
+        text: prev ? prev.text : '',
+        memo: prev ? prev.memo : '',
+        tags: prev ? prev.tags : [],
+        checks: prev ? prev.checks : [],
+        openedAt: prev ? prev.openedAt : '',
+        // 사용자가 남긴 소감(댓글)은 드라이브 목록이 바뀌어도 그대로 이어진다
+        comments: prev ? prev.comments : [],
+        // 구글독스 본문 — 스크립트가 보내 주면 쓰고, 안 보내면 전에 받아 둔 것을 둔다
+        docBody: f.docBody || (prev ? prev.docBody : []),
+        docText: f.docText || (prev ? prev.docText : ''),
+        docAt: f.docAt || (prev ? prev.docAt : ''),
+        docStatus: f.docStatus || (f.docBody ? 'ok' : (prev ? prev.docStatus : '')),
         done: prev ? prev.done : false,
         printed: prev ? prev.printed : false,
         fav: prev ? prev.fav : false,
@@ -486,11 +677,19 @@
      · 드라이브 파일은 폴더 목록을 따르고, 사용자가 남긴 표시는 그대로 이어받는다 */
 
   // 드라이브에 저장할 모양 — 주소·비밀 암호 같은 이 기기 설정은 넣지 않는다
+  // 구글독스 본문은 드라이브에서 매번 다시 받아 오므로 상태 파일에는 넣지 않는다(용량 관리)
   function buildSyncState(st) {
     st = st || {};
     var list = isArr(st.items) ? st.items : [];
     var items = [];
-    for (var i = 0; i < list.length; i++) items.push(normItem(list[i]));
+    for (var i = 0; i < list.length; i++) {
+      var it = normItem(list[i]);
+      it.docBody = [];
+      it.docText = '';
+      it.docAt = '';
+      it.docStatus = '';
+      items.push(it);
+    }
     return {
       app: APP_ID,
       version: SCHEMA,
@@ -563,7 +762,13 @@
         var it = normItem(src);
         var prev = map[it.id];
         if (!prev) { map[it.id] = it; order.push(it.id); continue; }
-        if (String(it.updated || '') > String(prev.updated || '')) { map[it.id] = it; changed++; }
+        if (String(it.updated || '') > String(prev.updated || '')) {
+          // 더 최근에 고친 쪽을 쓰되, 소감(댓글)은 양쪽을 다 살린다
+          it.comments = mergeComments(prev.comments, it.comments);
+          map[it.id] = it; changed++;
+        } else {
+          prev.comments = mergeComments(prev.comments, it.comments);
+        }
       }
     }
     put(remoteNewer ? remote : local);
@@ -603,10 +808,11 @@
       };
       if (prev) {
         kept++;
-        // 사용자가 남긴 표시·메모·체크·연 시각은 그대로 이어받는다
+        // 사용자가 남긴 표시·메모·체크·연 시각·소감은 그대로 이어받는다
         base.done = prev.done; base.printed = prev.printed; base.fav = prev.fav;
         base.memo = prev.memo; base.text = prev.text; base.tags = prev.tags;
         base.checks = prev.checks; base.openedAt = prev.openedAt;
+        base.comments = prev.comments;
         base.created = prev.created; base.updated = prev.updated;
         if (prev.title && prev.title !== base.title) changed++;
       } else {
@@ -614,6 +820,11 @@
         base.created = f.modifiedTime || nowStamp();
         base.updated = f.modifiedTime || nowStamp();
       }
+      // 구글독스 본문 — 새로 읽어 온 본문이 있으면 그것을, 아니면 이 기기에 있던 것을 둔다
+      base.docBody = f.docBody || base.docBody || (prev ? prev.docBody : []);
+      base.docText = f.docText || base.docText || (prev ? prev.docText : '');
+      base.docAt = f.docAt || base.docAt || (prev ? prev.docAt : '');
+      base.docStatus = f.docStatus || base.docStatus || (prev ? prev.docStatus : '');
       out.push(normItem(base));
     }
 
@@ -632,7 +843,9 @@
     };
   }
 
-  /* ── 검색·정렬 ────────────────────────── */
+  /* ── 검색 ────────────────────────────────
+     제목·분류·태그·내용뿐 아니라 구글독스 본문과 소감(댓글) 글자까지 찾는다. */
+
   var SORTS = {
     recent: '최근에 넣은 순',
     old: '오래된 순',
@@ -640,9 +853,25 @@
     todo: '안 한 것 먼저'
   };
 
+  function textParts(it) {
+    var comments = isArr(it && it.comments) ? it.comments : [];
+    var ct = [];
+    for (var i = 0; i < comments.length; i++) if (comments[i].text) ct.push(comments[i].text);
+    var docText = String((it && it.docText) || '');
+    if (!docText && it && isArr(it.docBody) && it.docBody.length) docText = blocksText(it.docBody);
+    return {
+      title: String((it && it.title) || ''),
+      meta: [catName(it && it.cat), subName(it && it.cat, it && it.sub), (it && it.folder) || ''].join(' '),
+      tag: isArr(it && it.tags) ? it.tags.join(' ') : '',
+      note: [String((it && it.text) || ''), String((it && it.memo) || '')].join('\n'),
+      doc: docText,
+      comment: ct.join('\n')
+    };
+  }
+
   function haystack(it) {
-    return normKey([it.title, it.text, it.memo, (it.tags || []).join(' '),
-      catName(it.cat), subName(it.cat, it.sub), it.folder].join(' '));
+    var p = textParts(it);
+    return normKey([p.title, p.meta, p.tag, p.note, p.doc, p.comment].join(' '));
   }
   function matches(it, q) {
     var keys = String(q || '').split(/\s+/);
@@ -652,6 +881,53 @@
       if (k && hay.indexOf(k) < 0) return false;
     }
     return true;
+  }
+
+  // 왜 찾았는지 한 줄로 — “본문 일치 · …그 문장…” 처럼
+  var WHERE_LABEL = {
+    title: '제목 일치', meta: '분류 일치', tag: '태그 일치',
+    note: '내용 일치', doc: '본문 일치', comment: '댓글 일치'
+  };
+  function snippetFrom(text, token) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    var tok = String(token || '').trim();
+    var at = tok ? s.toLowerCase().indexOf(tok.toLowerCase()) : -1;
+    if (at < 0) return s.slice(0, 44) + (s.length > 44 ? '…' : '');
+    var start = Math.max(0, at - 14);
+    var end = Math.min(s.length, at + tok.length + 30);
+    return (start > 0 ? '…' : '') + s.slice(start, end) + (end < s.length ? '…' : '');
+  }
+  function matchNote(it, q) {
+    var keys = String(q || '').split(/\s+/);
+    var got = [];
+    for (var i = 0; i < keys.length; i++) { if (normKey(keys[i])) got.push(keys[i]); }
+    if (!got.length) return null;
+    var p = textParts(it);
+    var fields = [
+      { key: 'title', text: p.title },
+      { key: 'comment', text: p.comment },
+      { key: 'doc', text: p.doc },
+      { key: 'note', text: p.note },
+      { key: 'meta', text: p.meta },
+      { key: 'tag', text: p.tag }
+    ];
+    var where = '', token = '';
+    for (var f = 0; f < fields.length && !where; f++) {
+      var hay = normKey(fields[f].text);
+      if (!hay) continue;
+      for (var k = 0; k < got.length; k++) {
+        if (hay.indexOf(normKey(got[k])) >= 0) { where = fields[f].key; token = got[k]; break; }
+      }
+    }
+    if (!where) return null;
+    var src = '';
+    for (var g = 0; g < fields.length; g++) if (fields[g].key === where) src = fields[g].text;
+    return {
+      where: where,
+      label: WHERE_LABEL[where] || '',
+      snippet: where === 'title' ? '' : snippetFrom(src, token)
+    };
   }
 
   function filterItems(items, o) {
@@ -786,6 +1062,23 @@
         id: 'demo_link', cat: 'kss', sub: 'textbook', kind: 'link',
         title: '예시 · 교과서 수록도서 목록 링크',
         url: 'https://example.com', tags: ['예시'], created: stamp, updated: stamp
+      }),
+      normItem({
+        id: 'demo_gdoc', cat: 'kss', sub: 'science', kind: 'gdoc',
+        title: '예시 · 구글독스 본문 바로 보기',
+        mime: 'application/vnd.google-apps.document',
+        docBody: [
+          { t: 'title', text: '구글독스 자료, 이렇게 보여요' },
+          { t: 'p', text: '드라이브 연결을 해 두면 구글독스 문서의 본문을 그대로 읽어 와서 화면 안에 웹글처럼 펼쳐 보여 줍니다. 아래로 내리면 내 소감도 댓글처럼 남길 수 있어요.' },
+          { t: 'h1', text: '1. 본문' },
+          { t: 'p', text: '제목·문단·목록·표를 그대로 살려서 보여 줍니다. 원본이 필요하면 위의 “원본 열기”를 누릅니다.' },
+          { t: 'li', text: 'PDF는 지금처럼 화면 안 미리보기로' },
+          { t: 'li', text: '구글독스는 본문이 바로 풀려서' },
+          { t: 'quote', text: '소감은 댓글처럼 쌓이고, 사진도 붙일 수 있어요.' },
+          { t: 'table', rows: [['자료', '보이는 모습'], ['PDF', '미리보기 창'], ['구글독스', '본문 글']] }
+        ],
+        comments: [{ id: 'demo_cm1', at: stamp, text: '본문이 바로 보이니까 찾기가 훨씬 편해요.', images: [] }],
+        tags: ['예시', '사용법'], created: stamp, updated: stamp
       })
     ];
   }
@@ -798,6 +1091,14 @@
     KIND_LABEL: KIND_LABEL,
     KIND_ICO: KIND_ICO,
     SORTS: SORTS,
+    LIMITS: {
+      MAX_COMMENTS: MAX_COMMENTS,
+      MAX_COMMENT_CHARS: MAX_COMMENT_CHARS,
+      MAX_IMAGES_PER_COMMENT: MAX_IMAGES_PER_COMMENT,
+      MAX_IMAGE_CHARS: MAX_IMAGE_CHARS,
+      MAX_DOC_TEXT: MAX_DOC_TEXT,
+      MAX_SYNC_CHARS: MAX_SYNC_CHARS
+    },
     catById: catById,
     subOf: subOf,
     subName: subName,
@@ -821,6 +1122,17 @@
     normFolderPath: normFolderPath,
     normTags: normTags,
     normItem: normItem,
+    normBlocks: normBlocks,
+    blocksText: blocksText,
+    normImages: normImages,
+    normComments: normComments,
+    commentCount: commentCount,
+    commentImageCount: commentImageCount,
+    mergeComments: mergeComments,
+    addComment: addComment,
+    updateComment: updateComment,
+    delComment: delComment,
+    imageTarget: imageTarget,
     checkLines: checkLines,
     ensureChecks: ensureChecks,
     toggleCheck: toggleCheck,
@@ -836,6 +1148,10 @@
     parseSyncResponse: parseSyncResponse,
     mergeSync: mergeSync,
     matches: matches,
+    matchNote: matchNote,
+    textParts: textParts,
+    snippetFrom: snippetFrom,
+    WHERE_LABEL: WHERE_LABEL,
     filterItems: filterItems,
     sortItems: sortItems,
     countBy: countBy,
