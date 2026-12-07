@@ -554,6 +554,194 @@
     return { done: on, total: arr.length };
   }
 
+  /* ── 📖 영어 가이드 아카이브 ─────────────
+     잠수네 영어 가이드 본문은 이 앱 코드에 들어 있지 않다. 사용자가 내려받은
+     .json 파일을 한 번 불러오면 이 기기 브라우저(localStorage)에만 담기고,
+     소감·사진도 같은 자리에 글(article) id 별로 모인다. */
+  var GUIDE_KEY = 'studyArchive.guide.v1';
+  var GUIDE_MAX_ARTICLES = 600;
+
+  function normGuideArticle(a, i) {
+    a = a || {};
+    var blocks = normBlocks(a.blocks);
+    return {
+      id: String(a.id || ('ga_' + i)),
+      title: cleanText(a.title).slice(0, 160) || '제목 없음',
+      url: String(a.url || ''),
+      status: blocks.length ? 'ready' : 'empty',
+      sourceDoc: cleanText(a.sourceDoc).slice(0, 60),
+      blocks: blocks
+    };
+  }
+
+  // 아카이브 파일(.json)과 전체 백업(.json) 둘 다 받아들인다
+  function normGuideArchive(d) {
+    if (!d || typeof d !== 'object') return null;
+    var src = isArr(d.categories) ? d : (d.archive && isArr(d.archive.categories) ? d.archive : null);
+    if (!src) return null;
+    var cats = [], total = 0, ready = 0;
+    for (var i = 0; i < src.categories.length && cats.length < 30; i++) {
+      var c = src.categories[i];
+      // 웹앱 매니페스트처럼 'categories: ["education"]' 만 있는 파일을 가이드로 착각하지 않는다
+      if (!c || typeof c !== 'object' || !isArr(c.articles)) continue;
+      var arts = c.articles;
+      var list = [];
+      for (var j = 0; j < arts.length && total < GUIDE_MAX_ARTICLES; j++) {
+        var art = normGuideArticle(arts[j], j);
+        total++;
+        if (art.status === 'ready') ready++;
+        list.push(art);
+      }
+      cats.push({
+        id: String(c.id || ('gc_' + i)),
+        title: cleanText(c.title).slice(0, 80) || '가이드',
+        articles: list
+      });
+    }
+    if (!cats.length || !total) return null;
+    return {
+      title: cleanText(src.title).slice(0, 80) || '영어 가이드',
+      subject: cleanText(src.subject).slice(0, 20),
+      stage: cleanText(src.stage).slice(0, 20),
+      generatedAt: String(src.generatedAt || ''),
+      tocUrl: String(src.tocUrl || ''),
+      note: String(src.note || '').slice(0, 300),
+      categories: cats,
+      counts: { categories: cats.length, articles: total, ready: ready }
+    };
+  }
+
+  function emptyGuide() {
+    return { v: 1, fileName: '', importedAt: '', archive: null, comments: {}, font: 0 };
+  }
+
+  function loadGuide() {
+    try {
+      var raw = global.localStorage ? global.localStorage.getItem(GUIDE_KEY) : null;
+      if (!raw) return emptyGuide();
+      var g = JSON.parse(raw) || {};
+      var out = emptyGuide();
+      out.fileName = String(g.fileName || '');
+      out.importedAt = String(g.importedAt || '');
+      out.font = Math.max(0, Math.min(4, Number(g.font) || 0));
+      out.archive = normGuideArchive(g.archive);
+      var src = (g.comments && typeof g.comments === 'object') ? g.comments : {};
+      for (var k in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+        var list = normComments(src[k]);
+        if (list.length) out.comments[k] = list;
+      }
+      return out;
+    } catch (e) {
+      return emptyGuide();
+    }
+  }
+
+  function saveGuide(g) {
+    try {
+      if (!global.localStorage) return false;
+      global.localStorage.setItem(GUIDE_KEY, JSON.stringify(g));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function guideArticle(g, id) {
+    var cats = (g && g.archive && g.archive.categories) || [];
+    for (var i = 0; i < cats.length; i++) {
+      for (var j = 0; j < cats[i].articles.length; j++) {
+        if (cats[i].articles[j].id === id) return { cat: cats[i], art: cats[i].articles[j] };
+      }
+    }
+    return null;
+  }
+
+  function guideStats(g) {
+    var arts = 0, ready = 0, cms = 0;
+    var cats = (g && g.archive && g.archive.categories) || [];
+    for (var i = 0; i < cats.length; i++) {
+      for (var j = 0; j < cats[i].articles.length; j++) {
+        arts++;
+        if (cats[i].articles[j].status === 'ready') ready++;
+      }
+    }
+    var cm = (g && g.comments) || {};
+    for (var k in cm) {
+      if (Object.prototype.hasOwnProperty.call(cm, k) && isArr(cm[k])) cms += cm[k].length;
+    }
+    return { articles: arts, ready: ready, comments: cms, categories: cats.length };
+  }
+
+  function guideComments(g, aid) {
+    return isArr(g && g.comments && g.comments[aid]) ? g.comments[aid] : [];
+  }
+
+  function guideCommentCount(g, aid) {
+    return guideComments(g, aid).length;
+  }
+
+  function guideFindComment(g, aid, cid) {
+    var list = guideComments(g, aid);
+    for (var i = 0; i < list.length; i++) if (list[i].id === cid) return list[i];
+    return null;
+  }
+
+  function guideAddComment(g, aid, text, images) {
+    if (!g || !aid) return null;
+    var txt = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT_CHARS);
+    var imgs = normImages(images);
+    if (!txt && !imgs.length) return null;
+    var list = guideComments(g, aid).slice();
+    if (list.length >= MAX_COMMENTS) return null;
+    var c = { id: uid('gcm'), at: nowStamp(), text: txt, images: imgs, editedAt: '' };
+    list.push(c);
+    g.comments[aid] = normComments(list);
+    return c;
+  }
+
+  function guideUpdateComment(g, aid, cid, text) {
+    var list = guideComments(g, aid).slice();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id !== cid) continue;
+      var txt = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim().slice(0, MAX_COMMENT_CHARS);
+      if (!txt && !(list[i].images || []).length) {
+        return guideDelComment(g, aid, cid) ? null : null;
+      }
+      list[i] = { id: list[i].id, at: list[i].at, text: txt, images: list[i].images || [], editedAt: nowStamp() };
+      g.comments[aid] = normComments(list);
+      return list[i];
+    }
+    return null;
+  }
+
+  function guideDelComment(g, aid, cid) {
+    var list = guideComments(g, aid);
+    var next = list.filter(function (c) { return c.id !== cid; });
+    if (next.length === list.length) return false;
+    if (next.length) g.comments[aid] = next;
+    else delete g.comments[aid];
+    return true;
+  }
+
+  // 새 아카이브를 불러올 때 — 지금 있는 글의 소감만 남기고, 백업 파일의 소감은 id 로 합친다
+  function guideMergeComments(prev, incoming, ids) {
+    var out = {}, kept = 0, dropped = 0;
+    var p = prev || {}, q = incoming || {};
+    for (var k in p) {
+      if (!Object.prototype.hasOwnProperty.call(p, k)) continue;
+      if (!ids[k]) { if (isArr(p[k]) && p[k].length) dropped += 1; continue; }
+      var merged = mergeComments(p[k], isArr(q[k]) ? q[k] : []);
+      if (merged.length) { out[k] = merged; kept += merged.length; }
+    }
+    for (var j in q) {
+      if (!Object.prototype.hasOwnProperty.call(q, j) || out[j] || !ids[j]) continue;
+      var only = normComments(q[j]);
+      if (only.length) { out[j] = only; kept += only.length; }
+    }
+    return { comments: out, kept: kept, dropped: dropped };
+  }
+
   /* ── 저장 ─────────────────────────────── */
   function emptyState() {
     return {
@@ -1159,6 +1347,19 @@
     recentItems: recentItems,
     exportObject: exportObject,
     importObject: importObject,
-    demoItems: demoItems
+    demoItems: demoItems,
+    GUIDE_KEY: GUIDE_KEY,
+    normGuideArchive: normGuideArchive,
+    loadGuide: loadGuide,
+    saveGuide: saveGuide,
+    guideArticle: guideArticle,
+    guideStats: guideStats,
+    guideComments: guideComments,
+    guideCommentCount: guideCommentCount,
+    guideFindComment: guideFindComment,
+    guideAddComment: guideAddComment,
+    guideUpdateComment: guideUpdateComment,
+    guideDelComment: guideDelComment,
+    guideMergeComments: guideMergeComments
   };
 })(typeof window !== 'undefined' ? window : this);

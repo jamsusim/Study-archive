@@ -7,7 +7,9 @@
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
   var state = R.load();
+  var guide = R.loadGuide();
   var ui = { q: '', sort: 'recent', editing: null, sheetItem: null, busy: false, pending: [], talkEdit: null };
+  var gui = { pending: [], edit: null };
 
   /* ── 소감 사진 줄이기 설정 ────────────────
      가로 1000px·JPEG 0.78 을 시작으로, 결과가 너무 크면 한 단계씩 더 줄여
@@ -89,6 +91,11 @@
       return { view: 'search' };
     }
     if (parts[0] === 'fav') return { view: 'fav' };
+    if (parts[0] === 'guide') {
+      var aid = parts[1] ? decodeURIComponent(parts[1]) : '';
+      if (aid && R.guideArticle(guide, aid)) return { view: 'guide-article', aid: aid };
+      return { view: 'guide' };
+    }
     if (parts[0] === 'settings') return { view: 'settings' };
     return { view: 'home' };
   }
@@ -307,6 +314,322 @@
     return html;
   }
 
+  /* ── 화면: 📖 영어 가이드 (잠수네 영어 입문 아카이브) ───────
+     본문은 이 앱 코드에 없다. 도연 님이 드라이브에서 내려받은 .json 을
+     '아카이브 불러오기'로 한 번 열면 이 기기 브라우저(localStorage)에만 담긴다. */
+
+  var GUIDE_SCALES = [1, 1.08, 1.18, 1.3, 1.42];
+
+  function guideReady() {
+    return !!(guide.archive && guide.archive.categories && guide.archive.categories.length);
+  }
+
+  // 읽을 수 있는 글만 목차 순서대로 — 앞뒤 글 이동에 쓴다
+  function guideFlat() {
+    var out = [];
+    var cats = (guide.archive && guide.archive.categories) || [];
+    for (var i = 0; i < cats.length; i++) {
+      for (var j = 0; j < cats[i].articles.length; j++) {
+        if (cats[i].articles[j].status === 'ready') out.push({ cat: cats[i], art: cats[i].articles[j] });
+      }
+    }
+    return out;
+  }
+
+  function viewGuide() {
+    var a = guide.archive;
+    var html = '<div class="page-head"><div><h2>📖 잠수네 영어 가이드</h2>' +
+      '<p>목차를 눌러 글을 읽고, 읽으며 든 생각을 소감과 사진으로 남겨 두세요.</p></div>' +
+      '<div class="row">' +
+        '<button type="button" class="btn small primary" data-act="guide-import">📥 아카이브 불러오기</button>' +
+        (guideReady() ? '<button type="button" class="btn small" data-act="guide-export">💾 전체 백업</button>' : '') +
+      '</div></div>' +
+      '<input type="file" id="guideFile" accept="application/json,.json" hidden>';
+
+    if (!guideReady()) {
+      html += emptyBox('📚', '아직 가이드 파일을 불러오지 않았어요.<br>드라이브에 올려 둔 <b>잠수네_영어_입문_아카이브.json</b>을 내려받아 한 번만 열어 주세요.',
+        '<button type="button" class="btn primary" data-act="guide-import">📥 파일 고르기</button>');
+      html += '<section class="card" style="margin-top:12px">' +
+        '<div class="card-title"><h3>이 화면은 이렇게 씁니다</h3></div>' +
+        '<ol class="install-steps">' +
+          '<li>드라이브의 <b>잠수네_영어_입문_아카이브.json</b>을 휴대폰에 내려받습니다.</li>' +
+          '<li><b>아카이브 불러오기</b>로 그 파일을 한 번 엽니다. 본문은 이 기기 브라우저에만 담깁니다.</li>' +
+          '<li>목차에서 글을 눌러 읽고, 글 아래에 소감과 사진을 남깁니다.</li>' +
+          '<li>드라이브에 글이 늘면 새 아카이브를 다시 불러오세요. 소감은 그대로 남습니다.</li>' +
+        '</ol>' +
+        '<p class="tiny muted" style="margin-top:10px">이 페이지에는 어떤 원문도 들어 있지 않습니다. 공개된 페이지라 본문과 아이 이름은 파일로만 다룹니다.</p>' +
+      '</section>';
+      return html;
+    }
+
+    var st = R.guideStats(guide);
+    var when = guide.importedAt ? fmtSyncTime(guide.importedAt) : '';
+    var made = a.generatedAt ? String(a.generatedAt).slice(0, 10) : '';
+    html += '<section class="card guide-status">' +
+      '<div class="gs-top"><span class="gs-file">📄 ' + R.esc(guide.fileName || '가이드 파일') + '</span>' +
+        '<span class="gs-badge">글 ' + st.ready + ' / ' + st.articles + '</span></div>' +
+      '<p class="tiny muted">' + (when ? when + '에 불러옴 · ' : '') +
+        '소감 ' + (st.comments ? st.comments + '개' : '아직 없음') +
+        (made ? ' · 원문 ' + R.esc(made) + ' 정리' : '') + '</p>' +
+      '<p class="tiny muted" style="margin-top:4px">본문과 소감은 이 기기 브라우저에만 저장됩니다. 새 아카이브를 불러와도 소감은 그대로 남습니다.</p>' +
+    '</section>';
+
+    for (var i = 0; i < a.categories.length; i++) {
+      var c = a.categories[i];
+      var done = 0;
+      for (var j = 0; j < c.articles.length; j++) if (c.articles[j].status === 'ready') done++;
+      html += '<section class="guide-cat">' +
+        '<div class="guide-cat-head"><h3>' + R.esc(c.title) + '</h3>' +
+          '<span class="g-cnt">' + done + ' / ' + c.articles.length + '</span></div>' +
+        '<div class="guide-rows">';
+      for (var k = 0; k < c.articles.length; k++) {
+        var art = c.articles[k];
+        var cc = R.guideCommentCount(guide, art.id);
+        if (art.status === 'ready') {
+          html += '<a class="guide-row" href="#/guide/' + R.esc(art.id) + '">' +
+            '<span class="g-idx">' + (k + 1) + '</span>' +
+            '<span class="g-title">' + R.esc(art.title) + '</span>' +
+            '<span class="g-tail">' + (cc ? '<span class="tag cm">💬 ' + cc + '</span>' : '') +
+              '<span class="g-go">읽기 ›</span></span>' +
+          '</a>';
+        } else {
+          html += '<span class="guide-row pending" aria-disabled="true">' +
+            '<span class="g-idx">' + (k + 1) + '</span>' +
+            '<span class="g-title">' + R.esc(art.title) + '</span>' +
+            '<span class="g-tail"><span class="g-badge">준비중</span></span>' +
+          '</span>';
+        }
+      }
+      html += '</div></section>';
+    }
+
+    html += '<p class="tiny muted" style="text-align:center;margin:14px 0 4px">본문 미등록 글은 드라이브 <b>입문</b> 폴더에 글을 더한 뒤 아카이브를 새로 만들어 불러오면 열립니다.</p>';
+    return html;
+  }
+
+  /* ── 화면: 가이드 글 읽기 ──────────────── */
+  function viewGuideArticle(rt) {
+    var hit = R.guideArticle(guide, rt.aid);
+    if (!hit) return viewGuide();
+    var art = hit.art, cat = hit.cat;
+    var flat = guideFlat();
+    var idx = -1;
+    for (var i = 0; i < flat.length; i++) if (flat[i].art.id === art.id) idx = i;
+    var prev = idx > 0 ? flat[idx - 1] : null;
+    var next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null;
+    var f = Math.max(0, Math.min(GUIDE_SCALES.length - 1, Number(guide.font) || 0));
+    var scale = GUIDE_SCALES[f];
+
+    var html = '<div class="reader-top">' +
+      '<a class="back-link" href="#/guide">← 목차</a>' +
+      '<span class="reader-cat">' + R.esc(cat.title) + '</span>' +
+    '</div>';
+
+    html += '<div class="reader-head">' +
+      '<h2>' + R.esc(art.title) + '</h2>' +
+      '<div class="reader-tools">' +
+        '<div class="font-ctl" role="group" aria-label="글자 크기">' +
+          '<button type="button" class="font-btn" data-act="g-font" data-delta="-1" aria-label="글자 작게"' + (f <= 0 ? ' disabled' : '') + '>A－</button>' +
+          '<button type="button" class="font-btn" data-act="g-font" data-delta="1" aria-label="글자 크게"' + (f >= GUIDE_SCALES.length - 1 ? ' disabled' : '') + '>A＋</button>' +
+        '</div>' +
+        (art.url ? '<a class="btn small" href="' + R.esc(art.url) + '" target="_blank" rel="noopener">원문 ↗</a>' : '') +
+      '</div>' +
+    '</div>';
+
+    html += '<article class="doc-article guide-body" style="font-size:' + (15 * scale).toFixed(1) + 'px">' +
+      docArticleHtml(art.blocks) + '</article>';
+
+    if (art.sourceDoc) {
+      html += '<p class="tiny muted guide-src">드라이브 <b>' + R.esc(art.sourceDoc) + '</b> 문서에서 옮긴 본문' +
+        (art.url ? ' · <a href="' + R.esc(art.url) + '" target="_blank" rel="noopener">원문 보기</a>' : '') + '</p>';
+    }
+
+    html += gTalkHtml(art.id);
+
+    html += '<nav class="reader-nav" aria-label="앞뒤 글">' +
+      (prev ? '<a class="btn small" href="#/guide/' + R.esc(prev.art.id) + '">← ' + R.esc(prev.art.title) + '</a>' : '<span></span>') +
+      (next ? '<a class="btn small" href="#/guide/' + R.esc(next.art.id) + '">' + R.esc(next.art.title) + ' →</a>' : '') +
+    '</nav>';
+    return html;
+  }
+
+  /* ── 가이드 소감(댓글) ─────────────────── */
+  function gTalkItemHtml(aid, c) {
+    var imgs = c.images || [];
+    var h = '<article class="talk-item" data-cid="' + R.esc(c.id) + '">' +
+      '<div class="talk-meta"><span class="when">' + R.esc(talkWhen(c.at)) + (c.editedAt ? ' · 고침' : '') + '</span>' +
+        '<span class="talk-tools">' +
+          '<button type="button" class="link-btn" data-act="g-talk-edit" data-aid="' + R.esc(aid) + '" data-cid="' + R.esc(c.id) + '">수정</button>' +
+          '<button type="button" class="link-btn danger" data-act="g-talk-del" data-aid="' + R.esc(aid) + '" data-cid="' + R.esc(c.id) + '">삭제</button>' +
+        '</span></div>';
+    if (c.text) h += '<p class="talk-text">' + linkify(c.text) + '</p>';
+    if (imgs.length) {
+      h += '<div class="talk-imgs">';
+      for (var i = 0; i < imgs.length; i++) {
+        h += '<button type="button" class="talk-img" data-act="g-zoom" data-aid="' + R.esc(aid) + '" data-cid="' + R.esc(c.id) + '" data-idx="' + i + '" aria-label="사진 크게 보기">' +
+          '<img src="' + R.esc(imgs[i]) + '" alt="소감 사진 ' + (i + 1) + '" loading="lazy"></button>';
+      }
+      h += '</div>';
+    }
+    return h + '</article>';
+  }
+
+  function gPendingThumbsHtml() {
+    var h = '';
+    for (var i = 0; i < gui.pending.length; i++) {
+      h += '<span class="thumb"><img src="' + R.esc(gui.pending[i]) + '" alt="붙일 사진 ' + (i + 1) + '">' +
+        '<button type="button" data-act="g-talk-img-del" data-idx="' + i + '" aria-label="사진 빼기">✕</button></span>';
+    }
+    return h;
+  }
+
+  function gTalkFormHtml(aid) {
+    var val = '';
+    if (gui.edit) {
+      var c = R.guideFindComment(guide, aid, gui.edit);
+      if (c) val = c.text || '';
+    }
+    var h = '<div class="talk-form">';
+    if (gui.edit) {
+      h += '<div class="talk-editing">소감을 고치는 중이에요. <button type="button" class="link-btn" data-act="g-talk-cancel">그만 고치기</button></div>';
+    }
+    h += '<textarea id="gTalkText" rows="3" placeholder="이 글을 읽고 든 생각을 남겨 보세요. 사진도 함께 붙일 수 있어요.">' + R.esc(val) + '</textarea>' +
+      '<div class="talk-thumbs" id="gTalkThumbs">' + gPendingThumbsHtml() + '</div>' +
+      '<div class="talk-actions">' +
+        '<input type="file" id="gTalkFile" accept="image/*" multiple hidden>' +
+        (gui.edit ? '' : '<button type="button" class="btn small" data-act="g-talk-pick">📷 사진 추가</button>') +
+        '<button type="button" class="btn small primary" data-act="g-talk-add" data-aid="' + R.esc(aid) + '">' + (gui.edit ? '고쳐서 저장' : '소감 남기기') + '</button>' +
+      '</div>' +
+      '<p class="tiny muted">사진은 이 기기에서 줄여 담고, 소감은 이 기기 브라우저에만 저장됩니다.</p>' +
+    '</div>';
+    return h;
+  }
+
+  function gTalkHtml(aid) {
+    var list = R.guideComments(guide, aid);
+    var h = '<section class="talk" id="gTalk">' +
+      '<div class="talk-head"><h3>내 소감</h3><span class="talk-cnt">' + (list.length ? list.length + '개' : '아직 없음') + '</span></div>';
+    if (list.length) {
+      h += '<div class="talk-list">';
+      for (var i = 0; i < list.length; i++) h += gTalkItemHtml(aid, list[i]);
+      h += '</div>';
+    } else {
+      h += '<p class="talk-empty">이 글을 읽으며 든 생각을 첫 소감으로 남겨 보세요.</p>';
+    }
+    return h + gTalkFormHtml(aid) + '</section>';
+  }
+
+  function refreshGPending() {
+    var box = $('#gTalkThumbs');
+    if (box) box.innerHTML = gPendingThumbsHtml();
+  }
+
+  function addGuidePhotos(files) {
+    if (!files.length) return;
+    var left = files.length, ok = 0;
+    toast('사진을 줄이는 중…');
+    for (var i = 0; i < files.length; i++) {
+      (function (file) {
+        shrinkImage(file, function (url) {
+          if (url && gui.pending.length < R.LIMITS.MAX_IMAGES_PER_COMMENT) { gui.pending.push(url); ok++; }
+          left--;
+          if (left > 0) return;
+          refreshGPending();
+          toast(ok ? '사진 ' + ok + '장을 넣었어요' : '사진을 넣지 못했어요');
+        });
+      })(files[i]);
+    }
+  }
+
+  function gAddTalk(aid) {
+    if (!aid) return;
+    var ta = $('#gTalkText');
+    var text = ta ? ta.value : '';
+    if (gui.edit) {
+      var c = R.guideFindComment(guide, aid, gui.edit);
+      if (!c) { gui.edit = null; render(true); return; }
+      if (!text.trim() && !(c.images || []).length) { toast('소감을 한 줄 적어 주세요.'); return; }
+      R.guideUpdateComment(guide, aid, gui.edit, text);
+      gui.edit = null;
+      if (!R.saveGuide(guide)) { toast('저장 공간이 부족해 저장하지 못했어요.'); return; }
+      render(true);
+      toast('고쳐서 저장했어요');
+      return;
+    }
+    if (!text.trim() && !gui.pending.length) { toast('소감이나 사진을 넣어 주세요.'); return; }
+    if (!R.guideAddComment(guide, aid, text, gui.pending)) { toast('소감을 저장하지 못했어요. 사진 수를 줄여 보세요.'); return; }
+    gui.pending = [];
+    if (!R.saveGuide(guide)) { toast('저장 공간이 부족해 저장하지 못했어요.'); return; }
+    render(true);
+    toast('소감을 남겼어요');
+  }
+
+  function openGuideLightbox(aid, cid, idx) {
+    var c = R.guideFindComment(guide, aid, cid);
+    var src = c ? (c.images || [])[Number(idx)] : '';
+    var box = $('#lightbox');
+    if (!src || !box) return;
+    var img = $('#lightboxImg');
+    if (img) { img.src = src; img.alt = '소감 사진'; }
+    box.hidden = false;
+  }
+
+  function guideFontStep(delta) {
+    var f = Math.max(0, Math.min(GUIDE_SCALES.length - 1, (Number(guide.font) || 0) + delta));
+    guide.font = f;
+    R.saveGuide(guide);
+    render(true);
+  }
+
+  /* ── 가이드 파일 불러오기 · 내보내기 ─────── */
+  function importGuideFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = JSON.parse(String(reader.result)); } catch (e) { toast('파일을 읽지 못했어요 (JSON 형식이 아니에요)'); return; }
+      var arc = R.normGuideArchive(data);
+      if (!arc) { toast('이 앱의 가이드 아카이브 파일이 아니에요'); return; }
+      // 본문이 하나도 없는 파일로 잘못 바꾸지 않도록 한 번 더 확인한다
+      if (!arc.counts.ready && R.guideStats(guide).ready) {
+        if (!window.confirm('이 파일에는 본문이 있는 글이 없어요. 지금 읽던 가이드를 이 파일로 바꿀까요?')) return;
+      }
+      var ids = {};
+      for (var i = 0; i < arc.categories.length; i++) {
+        for (var j = 0; j < arc.categories[i].articles.length; j++) ids[arc.categories[i].articles[j].id] = 1;
+      }
+      // 새 원문을 쓰되 소감은 그대로 — 백업 파일에 담긴 소감도 함께 살린다
+      var merged = R.guideMergeComments(guide.comments, (data && data.comments) || null, ids);
+      guide.archive = arc;
+      guide.comments = merged.comments;
+      guide.fileName = file.name || '';
+      guide.importedAt = R.nowStamp();
+      if (!R.saveGuide(guide)) {
+        toast('저장 공간이 부족해 불러오지 못했어요. 사진 몇 장을 지우고 다시 해 주세요.');
+        return;
+      }
+      gui.pending = [];
+      gui.edit = null;
+      render();
+      var st = R.guideStats(guide);
+      toast('가이드 ' + st.ready + '편을 불러왔어요' + (merged.dropped ? ' · 사라진 글의 소감 ' + merged.dropped + '건은 정리했어요' : ''));
+    };
+    reader.onerror = function () { toast('파일을 읽지 못했어요'); };
+    reader.readAsText(file);
+  }
+
+  function exportGuide() {
+    if (!guideReady()) { toast('먼저 아카이브 파일을 불러와 주세요'); return; }
+    var data = {
+      app: 'study-archive', kind: 'guide-backup', v: 1,
+      exportedAt: R.nowIso(),
+      archive: guide.archive,
+      comments: guide.comments
+    };
+    download('잠수네_영어_가이드_백업_' + stamp() + '.json', JSON.stringify(data, null, 1), 'application/json');
+    toast('소감·사진까지 파일로 내려받았어요');
+  }
+
   /* ── 화면: 설정·백업 ───────────────────── */
   function viewSettings() {
     var st = R.stats(state.items);
@@ -398,8 +721,9 @@
       '<div class="card-title"><h3>이 앱에 대하여</h3></div>' +
       '<div class="notice soft">이 페이지에는 어떤 자료도 들어 있지 않습니다. <b>PDF 원본은 내 구글 드라이브에만</b> 있고, 페이지는 그 목록과 화면만 보여 줍니다. 드라이브에 로그인한 사람만 파일을 열 수 있어요.</div>' +
       '<p class="small muted" style="margin-top:10px">노트·체크리스트·소감(사진)·완료 표시는 이 기기 브라우저(localStorage)에 저장됩니다. 드라이브를 연결한 경우에는 내 드라이브의 <code>_study_archive_state.json</code> 에도 같은 내용이 보관되고, 그 밖으로는 보내지 않습니다. 드라이브 연동 주소와 비밀 암호도 이 기기에만 남습니다.</p>' +
+      '<p class="small muted" style="margin-top:8px"><b>📖 영어 가이드</b>에 불러오는 아카이브 파일의 본문과 거기 남긴 소감·사진도 이 기기 브라우저에만 담깁니다(공개 페이지에는 원문이 없습니다). 기기를 바꾸면 가이드는 <b>전체 백업</b> 파일로 옮기고, 아카이브를 다시 불러와 주세요.</p>' +
       '<div class="row" style="margin-top:12px"><a class="btn small" href="' + CROSS_LINK + '">← 독서·학습 포트폴리오로</a></div>' +
-      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 3단계</p>' +
+      '<p class="tiny muted" style="margin-top:10px">학습 자료실 · 4단계</p>' +
     '</section>';
 
     return html;
@@ -1207,6 +1531,8 @@
     else if (rt.view === 'cat') html = viewCat(rt);
     else if (rt.view === 'search') html = viewSearch();
     else if (rt.view === 'fav') html = viewFav();
+    else if (rt.view === 'guide') html = viewGuide();
+    else if (rt.view === 'guide-article') html = viewGuideArticle(rt);
     else if (rt.view === 'settings') html = viewSettings();
     view.innerHTML = html;
 
@@ -1216,6 +1542,7 @@
         (tab === 'home' && rt.view === 'cat') ||
         (tab === 'search' && rt.view === 'search') ||
         (tab === 'fav' && rt.view === 'fav') ||
+        (tab === 'guide' && (rt.view === 'guide' || rt.view === 'guide-article')) ||
         (tab === 'settings' && rt.view === 'settings');
       if (on) a.classList.add('active'); else a.classList.remove('active');
     });
@@ -1329,6 +1656,62 @@
       return;
     }
     if (act === 'lightbox-close') { e.preventDefault(); closeLightbox(); return; }
+
+    /* 📖 영어 가이드 */
+    if (act === 'guide-import') {
+      e.preventDefault();
+      var gf = $('#guideFile');
+      if (gf) gf.click();
+      return;
+    }
+    if (act === 'guide-export') { e.preventDefault(); exportGuide(); return; }
+    if (act === 'g-font') { e.preventDefault(); guideFontStep(Number(btn.getAttribute('data-delta')) || 0); return; }
+    if (act === 'g-talk-add') { e.preventDefault(); gAddTalk(btn.getAttribute('data-aid')); return; }
+    if (act === 'g-talk-pick') {
+      e.preventDefault();
+      var gfi = $('#gTalkFile');
+      if (gfi) gfi.click();
+      return;
+    }
+    if (act === 'g-talk-img-del') {
+      e.preventDefault();
+      gui.pending.splice(Number(btn.getAttribute('data-idx')), 1);
+      refreshGPending();
+      return;
+    }
+    if (act === 'g-talk-edit') {
+      e.preventDefault();
+      gui.edit = btn.getAttribute('data-cid');
+      gui.pending = [];
+      render(true);
+      var gta = $('#gTalkText');
+      if (gta) { gta.focus(); gta.scrollIntoView({ block: 'center' }); }
+      return;
+    }
+    if (act === 'g-talk-cancel') {
+      e.preventDefault();
+      gui.edit = null;
+      render(true);
+      return;
+    }
+    if (act === 'g-talk-del') {
+      e.preventDefault();
+      var gaid = btn.getAttribute('data-aid');
+      var gcid = btn.getAttribute('data-cid');
+      if (!window.confirm('이 소감을 지울까요? 붙인 사진도 함께 사라집니다.')) return;
+      R.guideDelComment(guide, gaid, gcid);
+      if (gui.edit === gcid) gui.edit = null;
+      R.saveGuide(guide);
+      render(true);
+      toast('지웠어요');
+      return;
+    }
+    if (act === 'g-zoom') {
+      e.preventDefault();
+      openGuideLightbox(btn.getAttribute('data-aid'), btn.getAttribute('data-cid'), btn.getAttribute('data-idx'));
+      return;
+    }
+
     if (act === 'save-form') { e.preventDefault(); saveForm(); return; }
     if (act === 'go') { e.preventDefault(); closeSheet(); navigate(btn.getAttribute('data-href')); return; }
     if (act === 'sync-connect') { e.preventDefault(); syncConnect(); return; }
@@ -1399,6 +1782,18 @@
           });
         })(files[fi]);
       }
+      return;
+    }
+    if (t.id === 'guideFile') {
+      var gfile = t.files && t.files[0];
+      if (gfile) importGuideFile(gfile);
+      t.value = '';
+      return;
+    }
+    if (t.id === 'gTalkFile') {
+      var gfiles = t.files ? Array.prototype.slice.call(t.files) : [];
+      if (gfiles.length) addGuidePhotos(gfiles);
+      t.value = '';
       return;
     }
     if (t.id === 'sortSel') {
