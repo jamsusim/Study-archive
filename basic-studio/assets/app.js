@@ -1551,7 +1551,14 @@
     try {
       var inbox = [];
       var raw = localStorage.getItem(INBOX_KEY);
-      if (raw) { try { var parsed = JSON.parse(raw); if (Array.isArray(parsed)) inbox = parsed; else if (parsed && Array.isArray(parsed.items)) inbox = parsed.items; } catch (e2) { inbox = []; } }
+      if (raw) {
+        try {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) inbox = parsed;
+          else if (parsed && Array.isArray(parsed.items)) inbox = parsed.items;
+          else if (parsed && typeof parsed === 'object' && (parsed.id || parsed.title)) inbox = [parsed];
+        } catch (e2) { inbox = []; }
+      }
       inbox.push(rec);
       localStorage.setItem(INBOX_KEY, JSON.stringify(inbox));
       inboxOk = true;

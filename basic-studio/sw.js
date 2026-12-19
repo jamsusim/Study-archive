@@ -1,6 +1,6 @@
 /* 오프라인에서도 열리도록 핵심 파일을 저장해 두는 서비스 워커
    파일을 고쳐서 올릴 때는 아래 CACHE 이름의 v 숫자를 올려 주세요(v1, v2 …). */
-var CACHE = 'basic-studio-v1';
+var CACHE = 'basic-studio-v2';
 var ASSETS = [
   './',
   './index.html',
