@@ -451,8 +451,141 @@
     return out;
   }
 
+  /* ---------- 한자 마법 배틀 문항 (급수 필터: 전체 / 6급 범위 / 준5급 신출) ---------- */
+  function battlePoolFor(grade) {
+    if (grade === '6급') return ALL.filter(function (h) { return ['8급', '준7급', '7급', '준6급', '6급'].indexOf(h.level) !== -1; });
+    if (grade === '준5급') return (BY_LEVEL['준5급'] || []).slice();
+    return ALL.slice();
+  }
+
+  function qBattleHunum(rng, pool) {
+    const h = pickOne(pool, rng);
+    const ds = shuffle(ALL.filter(function (x) { return x.id !== h.id && x.hunum !== h.hunum; }), rng).slice(0, 4).map(function (x) { return x.hunum; });
+    const opt = makeOptions(h.hunum, ds, rng);
+    return {
+      type: 'hunum', typeLabel: '훈음 맞히기', charId: h.id, char: h.char,
+      prompt: '다음 한자의 훈음으로 알맞은 것은?',
+      displayHtml: `<span class="q-hanja big">${escapeHtml(h.char)}</span>`,
+      options: opt.options, answer: opt.answer, optionClass: '',
+      explain: `${h.char} = ${h.compRaw} · ${h.story}`
+    };
+  }
+
+  function qBattlePickHanja(rng, pool) {
+    const h = pickOne(pool, rng);
+    const inPool = {};
+    pool.forEach(function (x) { inPool[x.id] = true; });
+    const same = shuffle(pool.filter(function (x) { return x.id !== h.id && x.char !== h.char && x.hunum !== h.hunum; }), rng);
+    const other = shuffle(ALL.filter(function (x) { return x.id !== h.id && x.char !== h.char && x.hunum !== h.hunum && !inPool[x.id]; }), rng);
+    const ds = same.slice(0, 2).concat(other.slice(0, 2), same.slice(2), other.slice(2)).slice(0, 4).map(function (x) { return x.char; });
+    const opt = makeOptions(h.char, ds, rng);
+    return {
+      type: 'pickhanja', typeLabel: '한자 고르기', charId: h.id, char: h.char,
+      prompt: '훈음에 알맞은 한자를 고르세요.',
+      displayHtml: `<span class="q-hunum-big">${escapeHtml(h.hunum)}</span>`,
+      options: opt.options, answer: opt.answer, optionClass: 'hanja',
+      explain: `‘${h.hunum}’은 ${h.char} 자예요. ${h.story}`
+    };
+  }
+
+  function qBattleMeaning(rng) {
+    const item = pickOne(MEANING_QUESTIONS, rng);
+    const ds = shuffle(MEANING_QUESTIONS.filter(function (x) { return x[0] !== item[0]; }), rng).slice(0, 4).map(function (x) { return x[0]; });
+    const opt = makeOptions(item[0], ds, rng);
+    const ids = [];
+    for (let i = 0; i < item[0].length; i++) {
+      const h = BY_CHAR[item[0].charAt(i)];
+      if (h && ids.indexOf(h.id) === -1) ids.push(h.id);
+    }
+    return {
+      type: 'meaning', typeLabel: '뜻풀이 한자어', charId: ids[0] || '', answerCharId: ids[1] || '', char: item[0].charAt(0),
+      prompt: `‘${item[2]}’에 알맞은 한자어는?`,
+      displayHtml: `<div class="q-passage">${escapeHtml(item[2])}</div>`,
+      options: opt.options, answer: opt.answer, optionClass: 'hanja',
+      explain: `${item[0]}(${item[1]}) — ${item[2]}`
+    };
+  }
+
+  function qBattleRelation(rng, kind, pool) {
+    const pairs = kind === 'opposite' ? ANTONYM_PAIRS : SYNONYM_PAIRS;
+    const inPool = {};
+    pool.forEach(function (h) { inPool[h.char] = true; });
+    let eligible = pairs.filter(function (p) { return inPool[p[0]] && inPool[p[1]]; });
+    if (!eligible.length) eligible = pairs.filter(function (p) { return inPool[p[0]] || inPool[p[1]]; });
+    if (!eligible.length) eligible = pairs;
+    const pair = pickOne(eligible, rng);
+    const aIn = !!inPool[pair[0]], bIn = !!inPool[pair[1]];
+    let aChar, bChar;
+    if (aIn && bIn) { const fwd = rng() < 0.5; aChar = fwd ? pair[0] : pair[1]; bChar = fwd ? pair[1] : pair[0]; }
+    else if (aIn) { aChar = pair[0]; bChar = pair[1]; }
+    else { aChar = pair[1]; bChar = pair[0]; }
+    const a = BY_CHAR[aChar], b = BY_CHAR[bChar];
+    const ds = shuffle(ALL.filter(function (x) { return x.char !== a.char && x.char !== b.char && x.hunum !== b.hunum; }), rng).slice(0, 4).map(function (x) { return x.char; });
+    const opt = makeOptions(b.char, ds, rng);
+    return {
+      type: kind, typeLabel: kind === 'opposite' ? '반의자' : '유의자', charId: a.id, answerCharId: b.id, char: a.char,
+      prompt: kind === 'opposite' ? `‘${a.char}’의 반대 뜻을 가진 한자는?` : `‘${a.char}’와 뜻이 비슷한 한자는?`,
+      displayHtml: `<span class="q-hanja big">${escapeHtml(a.char)}</span>`,
+      options: opt.options, answer: opt.answer, optionClass: 'hanja',
+      explain: kind === 'opposite' ? `${a.char}(${a.hunum}) ↔ ${b.char}(${b.hunum})` : `${a.char}(${a.hunum}) = ${b.char}(${b.hunum})`
+    };
+  }
+
+  function qBattleHomophone(rng, pool) {
+    let cands = pool.filter(function (h) { return (BY_SOUND[h.sound] || []).length > 1; });
+    if (!cands.length) cands = ALL.filter(function (h) { return (BY_SOUND[h.sound] || []).length > 1; });
+    const t = pickOne(cands, rng);
+    const partners = BY_SOUND[t.sound].filter(function (x) { return x.id !== t.id; });
+    const p = pickOne(partners, rng);
+    const ds = shuffle(ALL.filter(function (x) { return x.sound !== t.sound && x.id !== t.id && x.id !== p.id && x.hunum !== p.hunum; }), rng).slice(0, 4).map(function (x) { return x.char; });
+    const opt = makeOptions(p.char, ds, rng);
+    return {
+      type: 'homophone', typeLabel: '동음이의어', charId: t.id, answerCharId: p.id, char: t.char,
+      prompt: `‘${t.char}’와 음(소리)이 같은 한자는?`,
+      displayHtml: `<span class="q-hanja big">${escapeHtml(t.char)}</span>`,
+      options: opt.options, answer: opt.answer, optionClass: 'hanja',
+      explain: `${t.char}(${t.hunum})와 ${p.char}(${p.hunum})는 모두 ‘${t.sound}’로 읽어요.`
+    };
+  }
+
+  function qBattleRadical(rng, pool) {
+    const h = pickOne(pool, rng);
+    const correct = `${h.radical} (${h.radicalKr})`;
+    const ds = shuffle(uniqueValues(ALL.map(function (x) { return x.radical + ' (' + x.radicalKr + ')'; }).filter(function (v) { return v !== correct; })), rng).slice(0, 4);
+    const opt = makeOptions(correct, ds, rng);
+    return {
+      type: 'radical', typeLabel: '부수 맞히기', charId: h.id, char: h.char,
+      prompt: '다음 한자의 부수로 알맞은 것은?',
+      displayHtml: `<span class="q-hanja big">${escapeHtml(h.char)}</span>`,
+      options: opt.options, answer: opt.answer, optionClass: 'hanja',
+      explain: `${h.char}의 부수는 ${h.radical}(${h.radicalKr})이고, 모두 ${h.strokes}획이에요.`
+    };
+  }
+
+  function makeBattleQuestion(rng, opts) {
+    const grade = (opts && opts.grade) || '전체';
+    const pool = battlePoolFor(grade);
+    const bag = [];
+    const weights = [['hunum', 4], ['pickhanja', 3], ['opposite', 2], ['synonym', 2], ['homophone', 2], ['radical', 1]];
+    if (grade === '전체') weights.push(['meaning', 2]);
+    weights.forEach(function (w) { for (let i = 0; i < w[1]; i++) bag.push(w[0]); });
+    const t = pickOne(bag, rng);
+    switch (t) {
+      case 'hunum': return qBattleHunum(rng, pool);
+      case 'pickhanja': return qBattlePickHanja(rng, pool);
+      case 'meaning': return qBattleMeaning(rng);
+      case 'opposite': return qBattleRelation(rng, 'opposite', pool);
+      case 'synonym': return qBattleRelation(rng, 'synonym', pool);
+      case 'homophone': return qBattleHomophone(rng, pool);
+      case 'radical': return qBattleRadical(rng, pool);
+      default: return qBattleHunum(rng, pool);
+    }
+  }
+
   window.HANJA_QUIZ = {
     TYPE_LABELS: TYPE_LABELS,
+    battlePoolFor: battlePoolFor,
+    makeBattleQuestion: makeBattleQuestion,
     buildLengthQuestion: buildLengthQuestion,
     buildLengthQuestions: buildLengthQuestions,
     SENTENCES: SENTENCES,

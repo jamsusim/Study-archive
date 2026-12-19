@@ -5,7 +5,8 @@
   const APP = window.HANJA_DATA;
   const DG = window.HANJA_DIAGRAMS;
   const QZ = window.HANJA_QUIZ;
-  if (!APP || !DG || !QZ) {
+  const BATTLE = window.HANJA_BATTLE;
+  if (!APP || !DG || !QZ || !BATTLE) {
     document.getElementById('main').innerHTML = '<div class="card">학습 데이터를 불러오지 못했어요. 새로고침해 주세요.</div>';
     return;
   }
@@ -104,6 +105,27 @@
     if (!state[k] || typeof state[k] !== 'object') state[k] = (k === 'mastered' || k === 'daily') ? {} : [];
   });
   if (!state.unknown || typeof state.unknown !== 'object' || Array.isArray(state.unknown)) state.unknown = {};
+  if (!state.writing || typeof state.writing !== 'object' || Array.isArray(state.writing)) state.writing = {};
+  if (typeof state.writing.stars3 !== 'number') state.writing.stars3 = 0;
+  if (typeof state.writing.total !== 'number') state.writing.total = 0;
+  function ensureBattleState() {
+    if (!state.battle || typeof state.battle !== 'object' || Array.isArray(state.battle)) state.battle = {};
+    const b = state.battle;
+    ['stageStars', 'stageBest', 'stamps', 'conquered', 'badgeDates'].forEach(function (k) {
+      if (!b[k] || typeof b[k] !== 'object' || Array.isArray(b[k])) b[k] = {};
+    });
+    if (typeof b.wins !== 'number') b.wins = 0;
+    if (typeof b.losses !== 'number') b.losses = 0;
+    if (typeof b.maxCombo !== 'number') b.maxCombo = 0;
+    if (typeof b.speedBest !== 'number') b.speedBest = 0;
+    if (typeof b.speedPlays !== 'number') b.speedPlays = 0;
+    if (typeof b.speedBestAt !== 'string') b.speedBestAt = '';
+    if (typeof b.grade !== 'string') b.grade = '전체';
+    if (typeof b.titleId !== 'string') b.titleId = 'apprentice';
+    if (typeof b.titleUpdatedAt !== 'string') b.titleUpdatedAt = '';
+    return b;
+  }
+  ensureBattleState();
   function saveState() { return writeJSON(STATE_KEY, state); }
   function unknownIds() {
     return HANJA.filter(function (h) { return state.unknown[h.id]; }).map(function (h) { return h.id; });
@@ -205,6 +227,7 @@
   function tagsHtml(h, withMaster) {
     const tags = [`<span class="badge ink">${escapeHtml(h.level)}</span>`];
     if (h.writing) tags.push('<span class="badge jade">쓰기 대상</span>');
+    if (typeof isConquered === 'function' && isConquered(h.id)) tags.push('<span class="badge red">정복</span>');
     if (h.longSound) tags.push('<span class="badge gold">장음</span>');
     else if (h.optionalLong) tags.push('<span class="badge gold">낱말에 따라 장음</span>');
     if (withMaster !== false && state.mastered[h.id]) tags.push('<span class="badge red">외운 한자</span>');
@@ -389,6 +412,7 @@
           <span class="pill">${META.examDate.slice(0, 10).replace(/-/g, '.')} (토) 10:30</span>
           <span class="pill">접수 ${META.registrationStart.slice(5).replace('-', '/')} ~ ${META.registrationEnd.slice(5).replace('-', '/')}</span>
           <span class="pill">쓰기 대상 225자</span>
+          <button type="button" class="hero-battle-btn" data-action="nav" data-view="battle">🔥 한자 마법 배틀</button>
         </div>
         <div class="hero-stats">
           <div class="hero-stat"><b>${masteredCount}<span style="font-size:13px;opacity:.75"> / 400</span></b><span>외운 한자</span></div>
@@ -396,6 +420,8 @@
           <div class="hero-stat"><b>${formatTimer(todaySeconds())}</b><span>오늘 학습 시간</span></div>
         </div>
       </div>
+
+      ${renderBattleBanner()}
 
       <div class="home-grid">
         <div class="mission-card">
@@ -427,6 +453,10 @@
           <div class="card">
             <div class="section-mini-head"><h2 style="font-family:var(--title-font);font-weight:400;font-size:21px;margin:0">빠른 메뉴</h2></div>
             <div class="quick-grid">
+              <button type="button" class="quick-card quick-battle" data-action="nav" data-view="battle">
+                <span class="quick-icon">🔥</span>
+                <span><b>한자 마법 배틀</b><small>몬스터를 물리치고 한자 정복!</small></span>
+              </button>
               <button type="button" class="quick-card" data-action="nav" data-view="dex">
                 <span class="quick-icon">${navIcon('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8 7h7M8 11h5"/>')}</span>
                 <span><b>한자 도감 400자</b><small>그림 도해와 이야기로 훑어보기</small></span>
@@ -674,19 +704,22 @@
     const list = filteredHanja();
     const el = document.getElementById('dexList');
     const cnt = document.getElementById('dexCount');
-    if (cnt) cnt.textContent = `400자 중 ${list.length}자`;
+    const conqueredAll = conqueredCount();
+    if (cnt) cnt.textContent = `400자 중 ${list.length}자 · 정복 ${conqueredAll}자`;
     if (!el) return;
     if (!list.length) {
       el.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><b>찾는 한자가 없어요</b>검색어나 급수 필터를 바꿔 보세요.</div>';
       return;
     }
     el.innerHTML = list.map(function (h) {
-      return `<button type="button" class="hanja-card ${state.mastered[h.id] ? 'mastered' : ''}" data-action="open-detail" data-id="${h.id}" aria-label="${escapeHtml(h.char + ' ' + h.hunum + ' 상세 보기')}">
+      const conquered = isConquered(h.id);
+      const master = !!state.mastered[h.id];
+      return `<button type="button" class="hanja-card ${master ? 'mastered' : ''} ${conquered ? 'conquered' : ''}" data-action="open-detail" data-id="${h.id}" aria-label="${escapeHtml(h.char + ' ' + h.hunum + (conquered ? ' 정복' : '') + ' 상세 보기')}">
         <span class="level-flag">${escapeHtml(h.level)}</span>
         ${h.writing ? '<span class="writing-dot" title="쓰기 대상"></span>' : ''}
         <span class="char">${escapeHtml(h.char)}</span>
         <span class="hun">${escapeHtml(h.hunum)}</span>
-        ${state.mastered[h.id] ? '<span class="master-tick">✓</span>' : ''}
+        ${conquered ? '<span class="conquer-stamp" aria-hidden="true">정복</span>' : ''}
       </button>`;
     }).join('');
   }
@@ -975,9 +1008,721 @@
     </section>`;
   }
 
+  /* ---------- 🔥 한자 마법 배틀 ---------- */
+  const BATTLE_GRADES = [
+    { id: '전체', label: '전체', sub: '8급~준5급 400자' },
+    { id: '6급', label: '6급', sub: '8급~6급 300자' },
+    { id: '준5급', label: '준5급', sub: '준5급 신출 100자' }
+  ];
+  const BATTLE_CARD_ELEMENTS = ['🔥', '⚡', '💧', '🌪️'];
+  let battle = null;
+  let battleTimer = null;
+  let speedClock = null;
+  let battleSeed = 0;
+
+  function comboMultiplier(combo) {
+    if (combo >= 5) return 2.5;
+    if (combo >= 4) return 2;
+    if (combo >= 3) return 1.8;
+    if (combo >= 2) return 1.4;
+    return 1;
+  }
+  function comboLabel(combo) {
+    if (combo >= 5) return '필살기';
+    if (combo >= 4) return '불타오름';
+    if (combo >= 3) return '강력';
+    if (combo >= 2) return '콤보';
+    return '';
+  }
+  function clearedStageCount() {
+    const bs = ensureBattleState();
+    return BATTLE.STAGES.filter(function (s) { return (bs.stageStars[s.id] || 0) > 0; }).length;
+  }
+  function isConquered(id) {
+    const bs = ensureBattleState();
+    return !!(state.mastered[id] || bs.conquered[id]);
+  }
+  function conqueredCount() {
+    let n = 0;
+    HANJA.forEach(function (h) { if (isConquered(h.id)) n += 1; });
+    return n;
+  }
+  function currentTitleIndex() {
+    const cleared = clearedStageCount();
+    let idx = 0;
+    BATTLE.TITLES.forEach(function (t, i) { if (cleared >= t.minStage) idx = i; });
+    return idx;
+  }
+  function currentTitle() {
+    return BATTLE.TITLES[currentTitleIndex()];
+  }
+  function anyMissionDone() {
+    return Object.keys(state.daily || {}).some(function (date) {
+      return state.daily[date] && state.daily[date].missionDone;
+    });
+  }
+  function badgeContext() {
+    const bs = ensureBattleState();
+    return {
+      conquered: conqueredCount(),
+      clearedStages: clearedStageCount(),
+      missionDone: anyMissionDone(),
+      stars3: state.writing.stars3 || 0,
+      maxCombo: bs.maxCombo || 0,
+      speedBest: bs.speedBest || 0,
+      wins: bs.wins || 0
+    };
+  }
+  function battleBadgeList() {
+    const ctx = badgeContext();
+    return BATTLE.BADGES.map(function (b) {
+      return { id: b.id, name: b.name, icon: b.icon, desc: b.desc, unlocked: !!b.test(ctx) };
+    });
+  }
+  function syncBadgeDates() {
+    const bs = ensureBattleState();
+    const nowIso = new Date().toISOString();
+    const fresh = [];
+    battleBadgeList().forEach(function (b) {
+      if (b.unlocked && !bs.badgeDates[b.id]) {
+        bs.badgeDates[b.id] = nowIso;
+        fresh.push(b);
+      }
+    });
+    return fresh;
+  }
+  function updateTitleState() {
+    const bs = ensureBattleState();
+    const title = currentTitle();
+    if (bs.titleId !== title.id) {
+      bs.titleId = title.id;
+      bs.titleUpdatedAt = new Date().toISOString();
+    }
+    return title;
+  }
+  function gradeLabelOf(grade) {
+    const g = BATTLE_GRADES.find(function (x) { return x.id === grade; }) || BATTLE_GRADES[0];
+    return `${g.label} (${g.sub})`;
+  }
+
+  function makeBattleRng() {
+    battleSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff) ^ Math.imul(battleSeed + 1, 2654435761)) >>> 0;
+    return QZ.mulberry32(battleSeed);
+  }
+  function battleQuestionKey(q) {
+    return q.type + '|' + q.prompt + '|' + (q.displayHtml || q.passageHtml || '') + '|' + q.options.slice().sort().join(',');
+  }
+  function nextBattleQuestion(prevKey, gradeOverride) {
+    const rng = makeBattleRng();
+    const grade = gradeOverride || (battle ? battle.grade : '전체');
+    let q = null, key = '';
+    for (let tries = 0; tries < 14; tries++) {
+      q = QZ.makeBattleQuestion(rng, { grade: grade });
+      key = battleQuestionKey(q);
+      if (key !== prevKey) break;
+    }
+    return { q: q, key: key };
+  }
+  function spellFor(q) {
+    const h = q && q.charId ? BY_ID[q.charId] : (q && q.char ? BY_CHAR[q.char] : null);
+    if (h) {
+      let emoji = BATTLE.ELEMENT_BY_RADICAL[h.radical];
+      if (!emoji) {
+        let sum = 0;
+        for (let i = 0; i < h.char.length; i++) sum += h.char.charCodeAt(i);
+        emoji = BATTLE.ELEMENT_CYCLE[sum % BATTLE.ELEMENT_CYCLE.length];
+      }
+      return { emoji: emoji, name: `${h.hunum}(${h.char})` };
+    }
+    const ans = q ? q.options[q.answer] : '';
+    return { emoji: '✨', name: `${ans}` };
+  }
+  function stopSpeedClock() {
+    if (speedClock) { clearInterval(speedClock); speedClock = null; }
+  }
+  function clearBattleTimers() {
+    if (battleTimer) { clearTimeout(battleTimer); battleTimer = null; }
+    stopSpeedClock();
+  }
+  function leaveBattle() {
+    clearBattleTimers();
+    battle = null;
+  }
+
+  function startBattleStage(stageIdx) {
+    clearBattleTimers();
+    const bs = ensureBattleState();
+    const idx = Math.max(0, Math.min(BATTLE.STAGES.length - 1, Number(stageIdx) || 0));
+    const stage = BATTLE.STAGES[idx];
+    const first = nextBattleQuestion('', bs.grade);
+    battle = {
+      mode: 'stage', grade: bs.grade, stageIdx: idx,
+      maxHp: 100, hp: 100, enemyMaxHp: stage.hp, enemyHp: stage.hp,
+      combo: 0, maxCombo: 0, score: 0, correct: 0, wrong: 0, mistakes: 0,
+      conquered: {}, question: first.q, lastKey: first.key, turn: 1,
+      phase: 'q', resolve: null, exitArmed: false, startedAt: Date.now(), result: null
+    };
+    view = 'battle';
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function startBattleSpeed() {
+    clearBattleTimers();
+    const bs = ensureBattleState();
+    const first = nextBattleQuestion('', bs.grade);
+    battle = {
+      mode: 'speed', grade: bs.grade,
+      combo: 0, maxCombo: 0, score: 0, correct: 0, wrong: 0, mistakes: 0,
+      conquered: {}, question: first.q, lastKey: first.key, turn: 1,
+      phase: 'q', resolve: null, exitArmed: false,
+      startedAt: Date.now(), endsAt: Date.now() + 30000, durationMs: 30000, result: null
+    };
+    view = 'battle';
+    render();
+    startSpeedClock();
+    window.scrollTo(0, 0);
+  }
+
+  function startSpeedClock() {
+    stopSpeedClock();
+    speedClock = setInterval(function () {
+      if (!battle || battle.mode !== 'speed' || battle.result) { stopSpeedClock(); return; }
+      const remaining = Math.max(0, battle.endsAt - Date.now());
+      updateSpeedClockUI(remaining);
+      if (remaining <= 0) {
+        stopSpeedClock();
+        if (battleTimer) { clearTimeout(battleTimer); battleTimer = null; }
+        finishSpeedBattle();
+      }
+    }, 100);
+  }
+  function updateSpeedClockUI(remainingMs) {
+    const sec = Math.max(0, remainingMs / 1000);
+    const clock = document.getElementById('speedClock');
+    if (clock) clock.textContent = sec.toFixed(1);
+    const fill = document.getElementById('speedBarFill');
+    if (fill) fill.style.width = ((sec / 30) * 100).toFixed(1) + '%';
+    const box = document.getElementById('speedTimerBox');
+    if (box) box.classList.toggle('urgent', sec <= 10);
+  }
+
+  function answerBattle(index) {
+    if (!battle || battle.phase !== 'q') return;
+    const q = battle.question;
+    if (!q || !q.options[index]) return;
+    const ok = index === q.answer;
+    let damage = 0, spell = null, finisher = false, mult = 1;
+    if (ok) {
+      battle.combo += 1;
+      battle.maxCombo = Math.max(battle.maxCombo, battle.combo);
+      battle.correct += 1;
+      mult = comboMultiplier(battle.combo);
+      const base = battle.mode === 'speed' ? 15 : 20;
+      damage = Math.round(base * mult);
+      battle.score += damage;
+      if (battle.mode === 'stage') battle.enemyHp = Math.max(0, battle.enemyHp - damage);
+      if (q.charId) battle.conquered[q.charId] = true;
+      if (q.answerCharId) battle.conquered[q.answerCharId] = true;
+      spell = spellFor(q);
+      finisher = battle.combo >= 5;
+    } else {
+      battle.combo = 0;
+      battle.wrong += 1;
+      battle.mistakes += 1;
+      if (battle.mode === 'stage') {
+        damage = BATTLE.STAGES[battle.stageIdx].atk;
+        battle.hp = Math.max(0, battle.hp - damage);
+      }
+    }
+    const hq = q.charId ? BY_ID[q.charId] : null;
+    battle.resolve = {
+      ok: ok, index: index, damage: damage, combo: battle.combo, mult: mult,
+      spell: spell, finisher: finisher,
+      answerText: q.options[q.answer],
+      hintChar: hq ? `${hq.char} (${hq.hunum})` : (q.char || ''),
+      explain: q.explain
+    };
+    battle.phase = 'resolve';
+    render();
+    const delay = battle.mode === 'speed' ? (ok ? 560 : 950) : (ok ? 1250 : 2700);
+    scheduleBattleAdvance(delay);
+  }
+
+  function scheduleBattleAdvance(delay) {
+    if (battleTimer) { clearTimeout(battleTimer); battleTimer = null; }
+    const ref = battle;
+    battleTimer = setTimeout(function () {
+      battleTimer = null;
+      if (battle !== ref) return;
+      advanceBattle();
+    }, delay);
+  }
+
+  function advanceBattle() {
+    if (!battle) return;
+    battle.resolve = null;
+    if (battle.mode === 'speed') {
+      if (Date.now() >= battle.endsAt) { finishSpeedBattle(); return; }
+      const nq = nextBattleQuestion(battle.lastKey);
+      battle.question = nq.q; battle.lastKey = nq.key; battle.turn += 1;
+      battle.phase = 'q';
+      render();
+      return;
+    }
+    if (battle.enemyHp <= 0) { finishStageBattle(true); return; }
+    if (battle.hp <= 0) { finishStageBattle(false); return; }
+    const nq = nextBattleQuestion(battle.lastKey);
+    battle.question = nq.q; battle.lastKey = nq.key; battle.turn += 1;
+    battle.phase = 'q';
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function finishStageBattle(win) {
+    clearBattleTimers();
+    const stage = BATTLE.STAGES[battle.stageIdx];
+    const duration = Date.now() - battle.startedAt;
+    const bs = ensureBattleState();
+    const prevTitle = currentTitle();
+    const stageRecord = bs.stamps[stage.id] || null;
+    let newBadges = [];
+    let stars = 0;
+    let finalScore = battle.score;
+    if (win) {
+      stars = battle.mistakes === 0 ? 3 : (battle.mistakes <= 2 ? 2 : 1);
+      finalScore = battle.score + 20 + stars * 10 + Math.floor(battle.hp / 10);
+      battle.score = finalScore;
+      bs.stageStars[stage.id] = Math.max(bs.stageStars[stage.id] || 0, stars);
+      bs.stageBest[stage.id] = Math.max(bs.stageBest[stage.id] || 0, finalScore);
+      bs.stamps[stage.id] = {
+        stars: Math.max(stageRecord ? stageRecord.stars : 0, stars),
+        bestScore: Math.max(stageRecord ? stageRecord.bestScore : 0, finalScore),
+        clearedAt: new Date().toISOString(),
+        monster: stage.name
+      };
+      bs.wins = (bs.wins || 0) + 1;
+      bs.maxCombo = Math.max(bs.maxCombo || 0, battle.maxCombo);
+      Object.keys(battle.conquered).forEach(function (id) { if (BY_ID[id]) bs.conquered[id] = true; });
+      updateTitleState();
+      newBadges = syncBadgeDates();
+      saveState();
+    } else {
+      bs.losses = (bs.losses || 0) + 1;
+      bs.maxCombo = Math.max(bs.maxCombo || 0, battle.maxCombo);
+      Object.keys(battle.conquered).forEach(function (id) { if (BY_ID[id]) bs.conquered[id] = true; });
+      saveState();
+    }
+    const afterTitle = currentTitle();
+    battle.result = {
+      mode: 'stage', win: win, stars: stars, score: finalScore, maxCombo: battle.maxCombo,
+      mistakes: battle.mistakes, hp: battle.hp, maxHp: battle.maxHp, duration: duration,
+      prevTitle: prevTitle, newTitle: afterTitle.id !== prevTitle.id ? afterTitle : null,
+      currentTitle: afterTitle, newBadges: newBadges, stageName: stage.name, stageIdx: battle.stageIdx,
+      saved: false, conqueredCount: conqueredCount()
+    };
+    battle.phase = 'result';
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function finishSpeedBattle() {
+    if (!battle || battle.mode !== 'speed' || battle.result) return;
+    clearBattleTimers();
+    const bs = ensureBattleState();
+    const prevBest = bs.speedBest || 0;
+    const score = battle.score;
+    const newRecord = score > prevBest;
+    const duration = Math.min(battle.durationMs, Math.max(0, Date.now() - battle.startedAt));
+    bs.speedPlays = (bs.speedPlays || 0) + 1;
+    if (newRecord) { bs.speedBest = score; bs.speedBestAt = new Date().toISOString(); }
+    bs.maxCombo = Math.max(bs.maxCombo || 0, battle.maxCombo);
+    Object.keys(battle.conquered).forEach(function (id) { if (BY_ID[id]) bs.conquered[id] = true; });
+    updateTitleState();
+    const newBadges = syncBadgeDates();
+    saveState();
+    battle.result = {
+      mode: 'speed', win: true, score: score, correct: battle.correct, wrong: battle.wrong,
+      maxCombo: battle.maxCombo, duration: duration, prevBest: prevBest, best: bs.speedBest,
+      newRecord: newRecord, newBadges: newBadges, currentTitle: currentTitle(),
+      saved: false, conqueredCount: conqueredCount()
+    };
+    battle.phase = 'result';
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function saveBattleRecord() {
+    if (!battle || !battle.result || battle.result.saved) return;
+    const r = battle.result;
+    const now = new Date();
+    const date = todayStr(now);
+    const d = ensureDaily(date);
+    let title, score, memo;
+    if (r.mode === 'speed') {
+      title = `한자 마법 배틀 · 30초 스피드 타임어택 (${r.score}점)`;
+      score = (r.correct + r.wrong) ? Math.round((r.correct / (r.correct + r.wrong)) * 100) : 0;
+      memo = `30초 스피드 타임어택에서 ${r.correct}문제를 맞히고 ${r.score}점을 얻었어요! (최고 ${r.maxCombo}콤보)`;
+    } else {
+      const starsTxt = r.stars === 3 ? '★★★' : (r.stars === 2 ? '★★☆' : '★☆☆');
+      title = `한자 마법 배틀 · ${r.stageName} 격파`;
+      score = r.stars === 3 ? 100 : (r.stars === 2 ? 85 : 70);
+      memo = `${r.stageName}을(를) 물리쳤어요! ${starsTxt} · ${r.score}점 · 최고 ${r.maxCombo}콤보`;
+    }
+    const id = 'hanja-battle-' + date + '-' + now.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 5);
+    const minutes = Math.max(1, Math.round((r.duration || 60000) / 60000));
+    const record = {
+      id: id, date: date, category: '한자', title: title, minutes: minutes, score: score, memo: memo,
+      sourceApp: 'hanja-5ii', createdAt: now.toISOString(), autoScore: score,
+      learned: d.learned.length, written: d.written.length, quizTotal: d.quizTotal
+    };
+    state.records = state.records || [];
+    state.records.unshift(record);
+    d.recordsSaved = (d.recordsSaved || 0) + 1;
+    saveState();
+    let inbox = readJSON(INBOX_KEY, []);
+    if (!Array.isArray(inbox)) inbox = [];
+    inbox.push({
+      id: id, date: date, category: '한자', title: title, minutes: minutes, score: score, memo: memo,
+      sourceApp: 'hanja-5ii', createdAt: now.toISOString()
+    });
+    writeJSON(INBOX_KEY, inbox);
+    r.saved = true;
+    render();
+    showToast('배틀 결과를 학습 기록과 포트폴리오 전달함에 저장했어요!');
+  }
+
+  function victoryStarsHtml(stars) {
+    return `<span class="star ${stars >= 1 ? 'on' : ''}">★</span><span class="star ${stars >= 2 ? 'on' : ''}">★</span><span class="star ${stars >= 3 ? 'on' : ''}">★</span>`;
+  }
+
+  function badgeCollectionHtml(opts) {
+    const compact = opts && opts.compact;
+    const list = battleBadgeList();
+    const earned = list.filter(function (b) { return b.unlocked; }).length;
+    if (compact) {
+      return `<div class="badge-strip" aria-label="장원급제 뱃지 ${earned}/${list.length}">${list.map(function (b) {
+        return `<span class="badge-pill ${b.unlocked ? 'on' : 'off'}" title="${escapeHtml(b.name + ' — ' + b.desc)}">${b.unlocked ? b.icon : '🔒'} ${escapeHtml(b.name)}</span>`;
+      }).join('')}</div>`;
+    }
+    return `<div class="badge-book">
+      <div class="row-between"><h2 class="section-title" style="font-size:22px">🏯 장원급제 뱃지 컬렉션</h2><span class="pill">${earned} / ${list.length} 획득</span></div>
+      <p class="small muted" style="margin:4px 0 10px">정복 수·미션·배틀 성과에 따라 뱃지를 모아요.</p>
+      <div class="badge-grid">${list.map(function (b) {
+        return `<div class="badge-item ${b.unlocked ? 'unlocked' : 'locked'}">
+          <span class="badge-icon">${b.unlocked ? b.icon : '🔒'}</span>
+          <b>${escapeHtml(b.name)}</b>
+          <small>${escapeHtml(b.desc)}</small>
+        </div>`;
+      }).join('')}</div>
+    </div>`;
+  }
+
+  function titleLadderHtml() {
+    const cleared = clearedStageCount();
+    const cur = currentTitle();
+    return `<div class="title-ladder" aria-label="마법사 칭호">${BATTLE.TITLES.map(function (t, i) {
+      const reached = cleared >= t.minStage;
+      const isCur = t.id === cur.id;
+      return `${i ? '<span class="title-arrow" aria-hidden="true">→</span>' : ''}<span class="title-step ${reached ? 'reached' : ''} ${isCur ? 'current' : ''}">${t.icon} ${escapeHtml(t.name)}</span>`;
+    }).join('')}</div>`;
+  }
+
+  function renderBattleBanner() {
+    const bs = ensureBattleState();
+    const cur = currentTitle();
+    const cleared = clearedStageCount();
+    const list = battleBadgeList();
+    const earned = list.filter(function (b) { return b.unlocked; }).length;
+    const starsTotal = BATTLE.STAGES.reduce(function (sum, s) { return sum + (bs.stageStars[s.id] || 0); }, 0);
+    return `<div class="battle-banner">
+      <div class="battle-banner-copy">
+        <span class="battle-banner-eyebrow">🐉 한자 마법 배틀</span>
+        <h2>한자 마법으로<br>몬스터를 물리쳐요!</h2>
+        <p>정답을 맞히면 <b>🔥 마법 발동</b>! 콤보가 쌓일수록 데미지가 커져요.</p>
+        <div class="battle-banner-stats">
+          <span class="pill">${cur.icon} ${escapeHtml(cur.name)}</span>
+          <span class="pill">🏯 스테이지 ${cleared} / ${BATTLE.STAGES.length}</span>
+          <span class="pill">⭐ ${starsTotal} / ${BATTLE.STAGES.length * 3}</span>
+          <span class="pill">⚡ 최고 ${bs.speedBest || 0}점</span>
+          <span class="pill">🏅 뱃지 ${earned}/${list.length}</span>
+        </div>
+        <div class="battle-banner-actions">
+          <button type="button" class="btn btn-gold" data-action="nav" data-view="battle">🔥 한자 마법 배틀 시작!</button>
+          <button type="button" class="btn btn-red" data-action="battle-speed-start">⚡ 30초 스피드</button>
+        </div>
+      </div>
+      <div class="battle-banner-art" aria-hidden="true">
+        <div class="battle-banner-wizard">${BATTLE.WIZARD_SVG}</div>
+        <div class="battle-banner-monster">${BATTLE.STAGES[1].svg}</div>
+      </div>
+    </div>`;
+  }
+
+  function renderBattleIntro() {
+    const bs = ensureBattleState();
+    const cur = currentTitle();
+    const gradeChips = BATTLE_GRADES.map(function (g) {
+      return `<button type="button" class="chip-btn ${bs.grade === g.id ? 'active' : ''}" data-action="battle-grade" data-grade="${escapeHtml(g.id)}">${escapeHtml(g.label)} <small>${escapeHtml(g.sub)}</small></button>`;
+    }).join('');
+    const stageCards = BATTLE.STAGES.map(function (stage, i) {
+      const stars = bs.stageStars[stage.id] || 0;
+      const best = bs.stageBest[stage.id] || 0;
+      return `<button type="button" class="stage-card ${stars ? 'cleared' : ''}" data-action="battle-stage-start" data-stage="${i}" style="--stage-accent:${stage.accent};--stage-soft:${stage.accentSoft}">
+        <div class="stage-art">${stage.svg}${stars ? '<span class="stage-stamp">정복</span>' : ''}</div>
+        <div class="stage-copy">
+          <span class="stage-no">스테이지 ${i + 1} · ${escapeHtml(stage.sub)}</span>
+          <b>${escapeHtml(stage.name)}</b>
+          <span class="stage-hp">체력 ${stage.hp} · 공격력 ${stage.atk}</span>
+          <span class="stage-stars">${stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) + ` · 최고 ${best}점` : '도전해 보세요!'}</span>
+        </div>
+        <span class="stage-go">도전 →</span>
+      </button>`;
+    }).join('');
+    const speedBest = bs.speedBest || 0;
+    return `
+    <section class="view battle-view">
+      <div class="mission-top">
+        <button type="button" class="back-btn" data-action="nav" data-view="home" aria-label="홈으로">${ICONS.back}</button>
+        <div class="mission-title-block"><b>🔥 한자 마법 배틀</b><span>한자 마법 카드로 몬스터를 물리쳐요</span></div>
+      </div>
+
+      <div class="card battle-hero">
+        <div class="battle-hero-copy">
+          <p class="eyebrow">마법 한자 배틀</p>
+          <h1 class="display-title">한자 마법을 외치면,<br>몬스터가 쓰러져요!</h1>
+          <p class="lead">4개의 한자 마법 카드 중 정답을 고르면 마법이 발동! 연속 콤보가 쌓일수록 데미지가 커지고, 5콤보에서는 <b>⚡ 필살기</b>가 터져요.</p>
+          <div class="row" style="margin-top:10px">
+            <span class="title-chip">${cur.icon} 현재 칭호 <b>${escapeHtml(cur.name)}</b></span>
+            <span class="pill">정복한 한자 ${conqueredCount()} / 400</span>
+          </div>
+        </div>
+        <div class="battle-hero-art" aria-hidden="true">
+          <div class="hero-wizard">${BATTLE.WIZARD_SVG}</div>
+          <div class="hero-spark">🔥</div>
+        </div>
+      </div>
+
+      <div class="card battle-grade-card">
+        <div class="row-between" style="flex-wrap:wrap">
+          <div>
+            <h2 class="section-title" style="font-size:21px">급수 선택</h2>
+            <p class="small muted" style="margin:3px 0 0">배틀에 나오는 한자 범위를 골라요.</p>
+          </div>
+          <span class="pill">${escapeHtml(gradeLabelOf(bs.grade))}</span>
+        </div>
+        <div class="grade-chips" role="group" aria-label="배틀 급수 선택">${gradeChips}</div>
+      </div>
+
+      <button type="button" class="speed-card" data-action="battle-speed-start">
+        <span class="speed-card-icon">⚡</span>
+        <span class="speed-card-copy">
+          <b>30초 스피드 타임어택</b>
+          <small>30초 동안 정답을 맞히며 콤보 불꽃을 키워요! 최고 점수 <b>${speedBest}점</b></small>
+        </span>
+        <span class="speed-card-go">시작 →</span>
+      </button>
+
+      <div>
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 class="section-title" style="font-size:22px">🐉 스테이지 몬스터 5</h2>
+          <span class="pill">클리어 ${clearedStageCount()} / ${BATTLE.STAGES.length}</span>
+        </div>
+        <div class="stage-grid">${stageCards}</div>
+      </div>
+
+      <div class="card">
+        ${titleLadderHtml()}
+        ${badgeCollectionHtml()}
+      </div>
+    </section>`;
+  }
+
+  function renderBattleLive() {
+    const q = battle.question;
+    const res = battle.resolve;
+    const isSpeed = battle.mode === 'speed';
+    const stage = !isSpeed ? BATTLE.STAGES[battle.stageIdx] : BATTLE.STAGES[1];
+    const gradeTxt = escapeHtml(gradeLabelOf(battle.grade));
+    const hpPct = Math.max(0, Math.round((battle.hp / battle.maxHp) * 100));
+    const enemyPct = isSpeed ? 0 : Math.max(0, Math.round((battle.enemyHp / battle.enemyMaxHp) * 100));
+    const topBar = `
+      <div class="battle-top">
+        <button type="button" class="back-btn" data-action="battle-exit" aria-label="배틀 나가기">${ICONS.back}</button>
+        <div class="mission-title-block"><b>${isSpeed ? '⚡ 30초 스피드 타임어택' : `스테이지 ${battle.stageIdx + 1} · ${escapeHtml(stage.name)}`}</b><span>${gradeTxt}${isSpeed ? ' · 연속 콤보로 점수를 쌓아요' : ' · ' + escapeHtml(stage.sub)}</span></div>
+        <span class="battle-score-pill">점수 <b>${battle.score}</b></span>
+      </div>`;
+    const hintBlock = res && !res.ok ? `<div class="battle-hint"><b>💥 몬스터의 반격! 내 체력 -${res.damage}</b><span>정답: <b>${escapeHtml(res.answerText)}</b>${res.hintChar ? ` · ${escapeHtml(res.hintChar)}` : ''}</span><small>${escapeHtml(res.explain)}</small></div>` : '';
+    const hitBlock = res && res.ok ? `<div class="spell-banner"><span class="spell-emoji" aria-hidden="true">${res.spell.emoji}</span><span><b>${escapeHtml(res.spell.name)}!</b> 마법 발동!${res.combo >= 2 ? `<span class="combo-inline">${res.combo}콤보 ×${res.mult}</span>` : ''}</span></div>${res.finisher ? '<div class="finisher-banner">⚡ 필살기 발동!</div>' : ''}` : '';
+    const arenaStage = `
+      <div class="card arena-card ${res ? (res.ok ? 'hit-frame' : 'counter-frame') : ''}" style="--stage-accent:${stage.accent};--stage-soft:${stage.accentSoft}">
+        <div class="arena">
+          <div class="fighter player ${res && !res.ok ? 'hit' : ''} ${res && res.ok ? 'cast' : ''}">
+            <div class="fighter-head"><span class="fighter-name">꼬마 마법사</span><span class="fighter-hp">${battle.hp}/${battle.maxHp}</span></div>
+            <div class="hp-bar"><div class="hp-fill player-hp" style="width:${hpPct}%"></div></div>
+            <div class="fighter-art">${BATTLE.WIZARD_SVG}${res && !res.ok ? `<span class="dmg-pop player-dmg">-${res.damage}</span>` : ''}</div>
+          </div>
+          <div class="vs-mark" aria-hidden="true">⚔</div>
+          <div class="fighter monster ${res && res.ok ? 'hit' : ''} ${res && !res.ok ? 'attack' : ''}">
+            <div class="fighter-head"><span class="fighter-name">${escapeHtml(stage.name)}</span><span class="fighter-hp">${battle.enemyHp}/${battle.enemyMaxHp}</span></div>
+            <div class="hp-bar enemy"><div class="hp-fill monster-hp" style="width:${enemyPct}%"></div></div>
+            <div class="fighter-art">${stage.svg}${res && res.ok ? `<span class="dmg-pop">-${res.damage}</span>` : ''}</div>
+          </div>
+        </div>
+        ${hitBlock}${hintBlock}
+        <div class="arena-foot">
+          <span class="combo-chip ${battle.combo >= 5 ? 'finisher' : (battle.combo >= 2 ? 'hot' : '')}">🔥 ${battle.combo}콤보${battle.combo >= 2 ? ' · ' + comboLabel(battle.combo) : ''}</span>
+          <span class="combo-mult">${battle.combo >= 2 ? `다음 콤보 데미지 ×${comboMultiplier(battle.combo + 1)}` : '2콤보부터 데미지가 커져요!'}</span>
+        </div>
+      </div>`;
+    const arenaSpeed = `
+      <div class="card arena-card speed-arena ${res ? (res.ok ? 'hit-frame' : 'counter-frame') : ''}">
+        <div class="speed-clock-box" id="speedTimerBox">
+          <div class="row-between"><span class="speed-clock-label">남은 시간</span><b class="speed-clock" id="speedClock">30.0</b></div>
+          <div class="speed-bar"><div class="speed-bar-fill" id="speedBarFill" style="width:100%"></div></div>
+        </div>
+        <div class="speed-arena-row">
+          <div class="fighter player ${res && !res.ok ? 'hit' : ''} ${res && res.ok ? 'cast' : ''}">
+            <div class="fighter-art">${BATTLE.WIZARD_SVG}</div>
+            <span class="fighter-name">꼬마 마법사</span>
+          </div>
+          <div class="speed-combo ${battle.combo >= 5 ? 'finisher' : (battle.combo >= 2 ? 'hot' : '')}">
+            <span class="speed-combo-flame" aria-hidden="true">🔥</span>
+            <b>${battle.combo}</b>
+            <span>콤보</span>
+          </div>
+          <div class="fighter monster ${res && res.ok ? 'hit' : ''} ${res && !res.ok ? 'attack' : ''}">
+            <div class="fighter-art">${BATTLE.STAGES[1].svg}${res && res.ok ? `<span class="dmg-pop">+${res.damage}</span>` : ''}</div>
+            <span class="fighter-name">불꽃 시험관</span>
+          </div>
+        </div>
+        ${hitBlock}${hintBlock}
+      </div>`;
+    const cards = q.options.map(function (o, i) {
+      let cls = '';
+      if (battle.phase === 'resolve') {
+        if (i === q.answer) cls = 'correct';
+        else if (i === res.index) cls = 'wrong';
+      }
+      const elCls = i === 0 ? 'el-fire' : (i === 1 ? 'el-bolt' : (i === 2 ? 'el-water' : 'el-wind'));
+      return `<button type="button" class="magic-card ${elCls} ${cls}" data-action="battle-answer" data-index="${i}" ${battle.phase !== 'q' ? 'disabled' : ''} aria-label="${escapeHtml(o + ' 선택')}">
+        <span class="magic-card-key" aria-hidden="true">${BATTLE_CARD_ELEMENTS[i]}</span>
+        <span class="magic-card-text ${q.optionClass === 'hanja' ? 'hanja' : ''}">${escapeHtml(o)}</span>
+      </button>`;
+    }).join('');
+    const qCard = `
+      <div class="card quiz-card battle-q-card">
+        <div class="quiz-top">
+          <span class="q-type">${escapeHtml(q.typeLabel)}</span>
+          <span class="q-count">${isSpeed ? `정답 ${battle.correct} · 최고 ${battle.maxCombo}콤보` : `${battle.turn}번째 마법 · 최고 ${battle.maxCombo}콤보`}</span>
+        </div>
+        <h2 class="q-prompt">${q.prompt}</h2>
+        ${q.displayHtml ? `<div class="q-display">${q.displayHtml}</div>` : ''}
+        ${q.passageHtml ? `<div class="q-passage">${q.passageHtml}</div>` : ''}
+        <div class="magic-cards" role="group" aria-label="한자 마법 카드 4장">${cards}</div>
+      </div>`;
+    return `<section class="view battle-view battle-live ${isSpeed ? 'speed-mode' : ''}">
+      ${topBar}
+      ${isSpeed ? arenaSpeed : arenaStage}
+      ${qCard}
+    </section>`;
+  }
+
+  function renderBattleResult() {
+    const r = battle.result;
+    if (r.mode === 'speed') return renderSpeedResult(r);
+    const stage = BATTLE.STAGES[r.stageIdx];
+    const nextIdx = r.stageIdx + 1;
+    const hasNext = nextIdx < BATTLE.STAGES.length;
+    if (!r.win) {
+      return `<section class="view battle-view">
+        <div class="card complete-card battle-result-card">
+          <div class="battle-defeat-art">${stage.svg}</div>
+          <h1>💥 아쉬워요! ${escapeHtml(stage.name)}에게 졌어요</h1>
+          <p>${escapeHtml(stage.name)}에게 ${r.mistakes}번 틀려 체력이 다 떨어졌어요. 정답 힌트를 기억하고 다시 도전해 봐요!</p>
+          <div class="complete-stats">
+            <div class="complete-stat"><b>${r.score}점</b><span>획득 점수</span></div>
+            <div class="complete-stat"><b>${r.maxCombo}콤보</b><span>최고 콤보</span></div>
+            <div class="complete-stat"><b>${r.conqueredCount}자</b><span>정복한 한자</span></div>
+          </div>
+          <div class="complete-actions">
+            <button type="button" class="btn btn-red btn-wide" data-action="battle-stage-start" data-stage="${r.stageIdx}">다시 도전하기</button>
+            <button type="button" class="btn btn-soft btn-wide" data-action="nav" data-view="home">홈으로</button>
+          </div>
+        </div>
+      </section>`;
+    }
+    const nextBtn = hasNext ? `<button type="button" class="btn btn-red btn-wide" data-action="battle-stage-start" data-stage="${nextIdx}">다음 스테이지 · ${escapeHtml(BATTLE.STAGES[nextIdx].name)} 도전 →</button>` : '';
+    const recordArea = r.saved
+      ? `<div class="saved-note">✓ 학습 기록에 저장했어요 · <a href="${PORTFOLIO_URL}" target="_blank" rel="noopener">포트폴리오에서 확인하기 →</a></div>`
+      : `<button type="button" class="btn btn-gold btn-wide" data-action="battle-save-record">📒 학습 기록에 저장하기</button>`;
+    return `<section class="view battle-view">
+      <div class="card complete-card battle-result-card" style="--stage-accent:${stage.accent};--stage-soft:${stage.accentSoft}">
+        <div class="result-kicker">스테이지 ${r.stageIdx + 1} 클리어!</div>
+        <div class="battle-victory-art">${stage.svg}</div>
+        <h1>🏆 ${escapeHtml(stage.name)} 격파!</h1>
+        <div class="star-row big" aria-label="별점 ${r.stars}개">${victoryStarsHtml(r.stars)}</div>
+        <p>${r.stars === 3 ? '완벽한 마법! 한 번도 틀리지 않았어요!' : r.stars === 2 ? '멋진 마법이었어요! 별 3개에 한 걸음!' : '몬스터를 물리쳤어요! 한 번 더 도전해 볼까요?'}</p>
+        <div class="complete-stats">
+          <div class="complete-stat"><b>${r.score}점</b><span>획득 점수</span></div>
+          <div class="complete-stat"><b>${r.maxCombo}콤보</b><span>최고 콤보</span></div>
+          <div class="complete-stat"><b>${r.hp}/${r.maxHp}</b><span>남은 체력</span></div>
+        </div>
+        <div class="title-box">
+          ${r.newTitle
+            ? `<span class="title-up">🎉 칭호 승급! <small>${r.prevTitle.icon} ${escapeHtml(r.prevTitle.name)}</small> → <b>${r.newTitle.icon} ${escapeHtml(r.newTitle.name)}</b></span>`
+            : `<span class="title-now">현재 칭호 ${r.currentTitle.icon} ${escapeHtml(r.currentTitle.name)}</span>`}
+        </div>
+        ${r.newBadges.length ? `<div class="new-badge-row">🏅 새 뱃지 획득! ${r.newBadges.map(function (b) { return `<span class="badge gold">${b.icon} ${escapeHtml(b.name)}</span>`; }).join('')}</div>` : ''}
+        <div class="result-meta-line">정복 스테이지 도장이 찍혔어요! · 정복한 한자 ${r.conqueredCount}/400</div>
+        <div class="complete-actions">
+          ${nextBtn}
+          <button type="button" class="btn btn-soft btn-wide" data-action="battle-stage-start" data-stage="${r.stageIdx}">다시 도전</button>
+          ${recordArea}
+          <button type="button" class="btn btn-ghost btn-wide" data-action="nav" data-view="home">홈으로</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function renderSpeedResult(r) {
+    const recordArea = r.saved
+      ? `<div class="saved-note">✓ 학습 기록에 저장했어요 · <a href="${PORTFOLIO_URL}" target="_blank" rel="noopener">포트폴리오에서 확인하기 →</a></div>`
+      : `<button type="button" class="btn btn-gold btn-wide" data-action="battle-save-record">📒 학습 기록에 저장하기</button>`;
+    return `<section class="view battle-view">
+      <div class="card complete-card battle-result-card">
+        <div class="result-kicker">⚡ 30초 스피드 타임어택 결과</div>
+        <div class="speed-result-score"><b>${r.score}</b><span>점</span></div>
+        ${r.newRecord ? '<span class="pass-badge pass">🏆 최고 점수 갱신!</span>' : `<span class="pill">최고 점수 ${r.best}점</span>`}
+        <h1>${r.newRecord ? '새 기록을 세웠어요!' : '30초가 끝났어요!'}</h1>
+        <p>${escapeHtml(r.currentTitle.icon + ' ' + r.currentTitle.name)} · 정답 ${r.correct}문제 · 최고 ${r.maxCombo}콤보</p>
+        <div class="complete-stats">
+          <div class="complete-stat"><b>${r.correct}</b><span>맞힌 문제</span></div>
+          <div class="complete-stat"><b>${r.maxCombo}</b><span>최고 콤보</span></div>
+          <div class="complete-stat"><b>${r.best}</b><span>최고 점수</span></div>
+        </div>
+        ${r.newBadges.length ? `<div class="new-badge-row">🏅 새 뱃지 획득! ${r.newBadges.map(function (b) { return `<span class="badge gold">${b.icon} ${escapeHtml(b.name)}</span>`; }).join('')}</div>` : ''}
+        <div class="result-meta-line">정복한 한자 ${r.conqueredCount}/400</div>
+        <div class="complete-actions">
+          <button type="button" class="btn btn-red btn-wide" data-action="battle-speed-start">⚡ 다시 도전</button>
+          ${recordArea}
+          <button type="button" class="btn btn-ghost btn-wide" data-action="nav" data-view="home">홈으로</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function renderBattle() {
+    if (battle) {
+      if (battle.result) return renderBattleResult();
+      return renderBattleLive();
+    }
+    return renderBattleIntro();
+  }
+
   /* ---------- 쓰기 ---------- */
   let writeFilter = { level: '전체', q: '' };
-  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free', strokeStep: 0, strokePlaying: false };
+  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free', strokeStep: 0, strokePlaying: false, round: 1, overlayGuide: false, lastRating: null };
   let canvasRedrawRequest = null;
   let strokeTimer = null;
 
@@ -1004,9 +1749,9 @@
       return `<g class="so-num ${cls}" data-num="${i}" transform="translate(${x} ${y})"><circle r="54"></circle><text y="20" text-anchor="middle">${i + 1}</text></g>`;
     }).join('');
     return `<div class="stroke-panel" id="strokePanel" data-char="${escapeHtml(h.char)}">
-      <div class="stroke-head"><b>획순</b><span class="stroke-step" id="strokeStepLabel">${step === 0 ? '번호 순서대로' : step + ' / ' + total + '획'}</span></div>
+      <div class="stroke-head"><b>획순 자세히 보기</b><span class="stroke-step stroke-step-label">${step === 0 ? '번호 순서대로' : step + ' / ' + total + '획'}</span></div>
       <div class="stroke-stage">
-        <svg class="stroke-svg" id="strokeSvg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 그림">
+        <svg class="stroke-svg stroke-live" id="strokeSvg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 그림">
           <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
           <g transform="scale(1,-1) translate(0,-900)" class="so-strokes">${strokesSvg}</g>
           <g class="so-nums">${numbersSvg}</g>
@@ -1014,10 +1759,37 @@
       </div>
       <div class="stroke-tools">
         <button type="button" class="btn btn-soft btn-small" data-action="stroke-prev" aria-label="이전 획">◀ 이전</button>
-        <button type="button" class="btn btn-primary btn-small" data-action="stroke-play" id="strokePlayBtn">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
+        <button type="button" class="btn btn-primary btn-small stroke-play-btn" data-action="stroke-play">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
         <button type="button" class="btn btn-soft btn-small" data-action="stroke-next" aria-label="다음 획">다음 ▶</button>
       </div>
       <p class="stroke-note">1번부터 번호를 따라가며 순서대로 써 보세요. (전체 ${total}획)</p>
+    </div>`;
+  }
+
+  function strokeMiniHtml(h) {
+    const data = strokeDataFor(h);
+    if (!data || !data.strokes || !data.strokes.length) return '';
+    const total = data.strokes.length;
+    const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
+    const strokesSvg = data.strokes.map(function (d, i) {
+      const cls = i < step ? 'done' : (i === step ? 'current' : '');
+      return `<path class="so-stroke ${cls}" data-stroke="${i}" d="${d}"></path>`;
+    }).join('');
+    return `<div class="stroke-mini" id="strokeMini" data-char="${escapeHtml(h.char)}">
+      <div class="stroke-mini-stage">
+        <svg class="stroke-svg-live stroke-mini-svg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 미니 보기">
+          <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
+          <g transform="scale(1,-1) translate(0,-900)" class="so-strokes">${strokesSvg}</g>
+        </svg>
+      </div>
+      <div class="stroke-mini-info">
+        <span class="stroke-mini-title">획순 <b class="stroke-mini-label stroke-step-label">${step === 0 ? '번호 순서대로' : step + ' / ' + total + '획'}</b></span>
+        <div class="stroke-mini-tools">
+          <button type="button" class="btn btn-soft btn-small" data-action="stroke-prev" aria-label="이전 획">◀</button>
+          <button type="button" class="btn btn-primary btn-small stroke-play-btn" data-action="stroke-play">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
+          <button type="button" class="btn btn-soft btn-small" data-action="stroke-next" aria-label="다음 획">▶</button>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -1029,33 +1801,32 @@
   }
 
   function paintStrokeStep() {
-    const panel = document.getElementById('strokePanel');
-    const svg = document.getElementById('strokeSvg');
-    if (!panel || !svg) return;
     const h = BY_ID[writeState.charId];
     const data = h ? strokeDataFor(h) : null;
     if (!data) return;
     const total = data.strokes.length;
     const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
-    svg.querySelectorAll('.so-stroke').forEach(function (p) {
-      const i = Number(p.getAttribute('data-stroke'));
-      p.classList.toggle('done', i < step);
-      p.classList.toggle('current', i === step);
+    document.querySelectorAll('.stroke-live, .stroke-svg-live').forEach(function (svg) {
+      svg.querySelectorAll('.so-stroke').forEach(function (p) {
+        const i = Number(p.getAttribute('data-stroke'));
+        p.classList.toggle('done', i < step);
+        p.classList.toggle('current', i === step);
+      });
+      svg.querySelectorAll('.so-num').forEach(function (g) {
+        const i = Number(g.getAttribute('data-num'));
+        g.classList.toggle('done', i < step);
+        g.classList.toggle('current', i === step);
+      });
     });
-    svg.querySelectorAll('.so-num').forEach(function (g) {
-      const i = Number(g.getAttribute('data-num'));
-      g.classList.toggle('done', i < step);
-      g.classList.toggle('current', i === step);
+    document.querySelectorAll('.stroke-step-label').forEach(function (label) {
+      label.textContent = step === 0 ? '번호 순서대로' : step + ' / ' + total + '획';
     });
-    const label = document.getElementById('strokeStepLabel');
-    if (label) label.textContent = step === 0 ? '번호 순서대로' : step + ' / ' + total + '획';
   }
 
   function stopStrokePlay() {
     if (strokeTimer) { clearInterval(strokeTimer); strokeTimer = null; }
     writeState.strokePlaying = false;
-    const btn = document.getElementById('strokePlayBtn');
-    if (btn) btn.textContent = '▶ 재생';
+    document.querySelectorAll('.stroke-play-btn').forEach(function (b) { b.textContent = '▶ 재생'; });
   }
 
   function startStrokePlay() {
@@ -1066,8 +1837,7 @@
     const total = data.strokes.length;
     if ((writeState.strokeStep || 0) >= total) { writeState.strokeStep = 0; paintStrokeStep(); }
     writeState.strokePlaying = true;
-    const btn = document.getElementById('strokePlayBtn');
-    if (btn) btn.textContent = '⏸ 멈춤';
+    document.querySelectorAll('.stroke-play-btn').forEach(function (b) { b.textContent = '⏸ 멈춤'; });
     strokeTimer = setInterval(function () {
       writeState.strokeStep = Math.min(total, (writeState.strokeStep || 0) + 1);
       paintStrokeStep();
@@ -1166,10 +1936,67 @@
     </section>`;
   }
 
+  function rateWriting(h) {
+    const strokes = writeState.strokes || [];
+    let drawn = 0, minX = 1, minY = 1, maxX = 0, maxY = 0;
+    strokes.forEach(function (st) {
+      if (!st || !st.length) return;
+      let len = 0;
+      for (let i = 1; i < st.length; i++) len += Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
+      if (st.length >= 3 || len >= 0.025) drawn += 1;
+      st.forEach(function (p) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      });
+    });
+    if (!drawn) return null;
+    const w = maxX - minX, hgt = maxY - minY;
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const offset = Math.hypot(cx - 0.5, cy - 0.5);
+    const size = Math.max(w, hgt);
+    const expect = Math.max(1, h.strokes || 1);
+    const strokeOk = drawn >= Math.max(1, Math.round(expect * 0.6));
+    const centerOk = offset <= 0.14;
+    const sizeOk = size >= 0.36 && size <= 0.96;
+    let stars = 1;
+    if (strokeOk && centerOk && sizeOk) stars = 3;
+    else if ((strokeOk && centerOk) || (strokeOk && sizeOk) || (centerOk && sizeOk)) stars = 2;
+    const tips = [];
+    if (!sizeOk) tips.push(size < 0.36 ? '조금 더 크게' : '격자 안에 맞게');
+    if (!centerOk) tips.push('가운데로');
+    if (!strokeOk) tips.push('획을 더 꼼꼼히');
+    let msg;
+    if (stars === 3) msg = '균형 완벽! 한자 명필이야!';
+    else if (stars === 2) msg = '아주 잘 썼어!' + (tips.length ? ' (' + tips.join(', ') + ')' : '');
+    else msg = '쓰느라 수고했어! ' + (tips.length ? tips.join(', ') + ' 해 보자!' : '한 번 더 써 보자!');
+    return { stars: stars, starsText: '★'.repeat(stars) + '☆'.repeat(3 - stars), msg: msg, drawn: drawn, offset: offset, size: size, strokeOk: strokeOk, centerOk: centerOk, sizeOk: sizeOk };
+  }
+
+  function writeRatingHtml() {
+    const r = writeState.lastRating;
+    if (!r) return '';
+    return `<div class="write-rating-banner stars-${r.stars}" data-stars="${r.stars}" role="status">
+      <span class="rating-stars" aria-hidden="true">${r.starsText}</span>
+      <span class="rating-msg">${escapeHtml(r.msg)}</span>
+    </div>`;
+  }
+
   function writingPanelHtml(h, opts) {
     const d = ensureDaily(todayStr());
     const writtenToday = d.written.indexOf(h.id) !== -1;
     const mastered = !!state.mastered[h.id];
+    const round = Math.max(1, Math.min(3, writeState.round || 1));
+    const isFinalRound = round >= 3;
+    const guideOn = isFinalRound ? !!writeState.overlayGuide : !!writeState.guide;
+    const pips = [1, 2, 3].map(function (n) {
+      return `<i class="round-pip ${n < round ? 'done' : (n === round ? 'on' : '')}"></i>`;
+    }).join('');
+    const roundBadge = isFinalRound
+      ? `<span class="round-badge final">3/3 · 가이드 없이 직접 쓰기!</span>`
+      : `<span class="round-badge">${round}/3 · 따라쓰기</span>`;
+    const doneLabel = round === 1 ? '다음 (2/3) →' : (round === 2 ? '다음 (3/3 실전) →' : '이 글자 완료! →');
     const info = `
       <div class="write-char-heading">
         <div class="char-cross small mini-cross" aria-hidden="true"><span class="char-xl">${escapeHtml(h.char)}</span></div>
@@ -1186,17 +2013,24 @@
       ${storyBoxHtml(h)}
       ${wordsBoxHtml(h)}`;
     return `
-      <div class="canvas-card">
+      <div class="canvas-card" data-round="${round}" data-guide="${guideOn ? 'on' : 'off'}">
         ${writeWordsStripHtml(h)}
-        <div class="canvas-wrap"><canvas id="writeCanvas" width="440" height="440" aria-label="${escapeHtml(h.char + ' 쓰기 연습 십자 격자')}"></canvas></div>
-        <p class="canvas-help">십자(+) 격자 안의 연한 글자를 따라 써 보세요. 손가락과 애플펜슬 모두 좋아요.</p>
+        <div class="write-round-bar">
+          <span class="round-pips" aria-hidden="true">${pips}</span>
+          ${roundBadge}
+          ${isFinalRound ? `<button type="button" class="btn btn-soft btn-small overlay-btn ${writeState.overlayGuide ? 'active' : ''}" data-action="write-overlay-guide" aria-pressed="${writeState.overlayGuide ? 'true' : 'false'}">${writeState.overlayGuide ? '✓ ' : ''}정답 겹쳐보기</button>` : ''}
+        </div>
+        ${strokeMiniHtml(h)}
+        <div class="canvas-wrap" data-guide="${guideOn ? 'on' : 'off'}"><canvas id="writeCanvas" width="440" height="440" aria-label="${escapeHtml(h.char + ' 쓰기 연습 십자 격자')}"></canvas></div>
+        ${writeRatingHtml()}
+        <p class="canvas-help">${isFinalRound ? '3/3 백지 실전! 가이드 없이 기억으로 써 보고, 다 쓴 뒤 [정답 겹쳐보기]로 확인해 보세요.' : '십자(+) 격자 안의 연한 글자를 따라 써 보세요. 손가락과 애플펜슬 모두 좋아요.'}</p>
         <div class="canvas-tools">
           <button type="button" class="btn btn-soft btn-small" data-action="write-undo">↶ 되돌리기</button>
           <button type="button" class="btn btn-soft btn-small" data-action="write-clear">전체 지우기</button>
-          <label class="toggle-label"><input type="checkbox" id="writeGuideToggle" ${writeState.guide ? 'checked' : ''}> 따라쓰기 가이드</label>
+          ${isFinalRound ? '' : `<label class="toggle-label"><input type="checkbox" id="writeGuideToggle" ${writeState.guide ? 'checked' : ''}> 따라쓰기 가이드</label>`}
         </div>
         <div class="canvas-tools">
-          <button type="button" class="btn btn-primary ${opts.mission ? 'btn-wide' : ''}" data-action="write-done">${opts.mission ? '다 썼어요 →' : '다 썼어요 ✓'}</button>
+          <button type="button" class="btn ${isFinalRound ? 'btn-gold' : 'btn-primary'} ${opts.mission ? 'btn-wide' : ''}" data-action="write-done">${doneLabel}</button>
         </div>
         ${opts.mission ? '' : `<div class="canvas-tools"><button type="button" class="btn btn-soft btn-small" data-action="write-prev">← 이전 글자</button><button type="button" class="btn btn-soft btn-small" data-action="write-next">다음 글자 →</button></div>`}
       </div>
@@ -1206,12 +2040,16 @@
 
   function setWriteChar(id, opts) {
     if (!BY_ID[id]) return;
-    if (writeState.charId !== id) {
+    const changed = writeState.charId !== id;
+    if (changed || (opts && opts.reset)) {
       stopStrokePlay();
       writeState.charId = id;
       writeState.strokes = [];
       writeState.drawing = null;
       writeState.strokeStep = 0;
+      writeState.round = 1;
+      writeState.overlayGuide = false;
+      writeState.lastRating = null;
     }
     if (opts && Array.isArray(opts.queue)) writeState.queue = opts.queue.slice();
     if (opts && opts.mode) writeState.mode = opts.mode;
@@ -1251,12 +2089,14 @@
     ctx.moveTo(size - 10, 10); ctx.lineTo(10, size - 10);
     ctx.stroke();
     ctx.setLineDash([]);
-    // 따라쓰기 가이드
-    if (writeState.guide && h) {
+    // 따라쓰기 가이드 (1/3·2/3회차) — 3/3회차는 가이드 없이 십자 격자만!
+    const roundNow = writeState.round || 1;
+    const guideFont = '700 ' + Math.round(size * 0.75) + 'px "Noto Serif CJK KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
+    if (roundNow < 3 && writeState.guide && h) {
       ctx.fillStyle = 'rgba(55,48,42,.17)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '700 ' + Math.round(size * 0.75) + 'px "Noto Serif CJK KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
+      ctx.font = guideFont;
       ctx.fillText(h.char, size / 2, size / 2 + size * 0.025);
     }
     // 쓴 획
@@ -1283,6 +2123,14 @@
       ctx.lineTo(last.x * size, last.y * size);
       ctx.stroke();
     });
+    // 3/3회차 ‘정답 겹쳐보기’ — 쓴 획 위에 정답 한자를 붉은 반투명으로 겹쳐 보여 줍니다.
+    if (roundNow >= 3 && writeState.overlayGuide && h) {
+      ctx.fillStyle = 'rgba(197,72,50,.34)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = guideFont;
+      ctx.fillText(h.char, size / 2, size / 2 + size * 0.025);
+    }
   }
 
   function initWriteCanvas() {
@@ -1554,6 +2402,13 @@
     const totalMinutes = records.reduce(function (sum, r) { return sum + (Number(r.minutes) || 0); }, 0);
     const masteredCount = Object.keys(state.mastered).filter(function (k) { return state.mastered[k] && BY_ID[k]; }).length;
     const bestMock = (state.mockAttempts || []).length ? Math.max.apply(null, state.mockAttempts.map(function (a) { return a.percent; })) : null;
+    const bs = ensureBattleState();
+    const curTitle = currentTitle();
+    const clearedStages = clearedStageCount();
+    const stampChips = BATTLE.STAGES.map(function (s) {
+      const st = bs.stageStars[s.id] || 0;
+      return `<span class="stage-stamp-chip ${st ? 'on' : ''}">${st ? '🏯 ' + escapeHtml(s.name) + ' ' + '★'.repeat(st) : '· ' + escapeHtml(s.name)}</span>`;
+    }).join('');
     const recordHtml = records.length ? records.map(function (r) {
       return `<div class="record-item">
         <div class="record-top"><b>${escapeHtml(r.title || '한자 학습')}</b><time>${koreanDateTime(r.createdAt)}</time></div>
@@ -1586,6 +2441,21 @@
           <button type="button" class="btn btn-soft" data-action="nav" data-view="write">쓰기 연습 이어가기</button>
         </div>
         <p class="canvas-help" style="text-align:left;margin-top:10px">오늘 푼 퀴즈 ${d.quizTotal}개 · 정답 ${d.quizCorrect}개 · 익힌 한자 ${d.learned.length}자 · 쓴 글자 ${d.written.length}자</p>
+      </div>
+
+      <div class="card battle-record-card">
+        <div class="row-between" style="flex-wrap:wrap">
+          <h2 class="section-title" style="font-size:22px">🔥 한자 마법 배틀</h2>
+          <button type="button" class="btn btn-red btn-small" data-action="nav" data-view="battle">배틀 열기 →</button>
+        </div>
+        <div class="records-summary" style="margin-top:12px">
+          <div class="rstat"><b>${curTitle.icon} ${escapeHtml(curTitle.name)}</b><span>현재 칭호</span></div>
+          <div class="rstat"><b>${clearedStages} / ${BATTLE.STAGES.length}</b><span>클리어 스테이지</span></div>
+          <div class="rstat"><b>${conqueredCount()} / 400</b><span>정복한 한자</span></div>
+          <div class="rstat"><b>${bs.speedBest || 0}점</b><span>스피드 최고 점수</span></div>
+        </div>
+        <div class="stage-stamp-row">${stampChips}</div>
+        ${badgeCollectionHtml({ compact: true })}
       </div>
 
       <div class="portfolio-box">
@@ -1762,6 +2632,8 @@
   let lastScroll = 0;
 
   function setView(nextView) {
+    if (nextView !== 'battle') leaveBattle();
+    else if (view !== 'battle') leaveBattle();
     view = nextView;
     flashOpenFor = null;
     lengthQuiz = null;
@@ -1792,13 +2664,16 @@
     if (!document.getElementById('strokePanel')) stopStrokePlay();
     if (view === 'dex') refreshDexList();
     if (document.getElementById('writeCanvas')) initWriteCanvas();
+    if (view === 'battle' && battle && battle.mode === 'speed' && !battle.result) {
+      updateSpeedClockUI(Math.max(0, battle.endsAt - Date.now()));
+    }
     updateTimerUI();
     updateNav();
   }
 
   function updateNav() {
     let navView = view;
-    if (view === 'mission' || view === 'cards' || view === 'length') navView = 'home';
+    if (view === 'mission' || view === 'cards' || view === 'length' || view === 'battle') navView = 'home';
     document.querySelectorAll('.tab-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === navView);
       if (b.getAttribute('data-view') === navView) b.setAttribute('aria-current', 'page');
@@ -1808,7 +2683,7 @@
 
   function render() {
     const main = document.getElementById('main');
-    const focusMode = view === 'mission' || (view === 'mock' && exam && !exam.result) || (view === 'length' && lengthQuiz && !lengthQuiz.done);
+    const focusMode = view === 'mission' || (view === 'mock' && exam && !exam.result) || (view === 'length' && lengthQuiz && !lengthQuiz.done) || (view === 'battle' && !!battle);
     document.body.classList.toggle('in-focus', focusMode);
     if (view === 'home') main.innerHTML = renderHome();
     else if (view === 'mission') main.innerHTML = renderMission();
@@ -1818,6 +2693,7 @@
     else if (view === 'records') main.innerHTML = renderRecords();
     else if (view === 'cards') main.innerHTML = renderCards();
     else if (view === 'length') main.innerHTML = renderLength();
+    else if (view === 'battle') main.innerHTML = renderBattle();
     else main.innerHTML = renderHome();
     afterRender();
   }
@@ -1836,6 +2712,8 @@
     if (kind === 'review') d.missionProgress.review = Math.min(d.plan.review.length, d.missionProgress.review + 1);
     if (kind === 'new') d.missionProgress.new = Math.min(d.plan.new.length, d.missionProgress.new + 1);
     saveState();
+    const freshBadges = syncBadgeDates();
+    if (freshBadges.length) { updateTitleState(); saveState(); }
     flashOpenFor = null;
     render();
     window.scrollTo(0, 0);
@@ -1873,6 +2751,30 @@
       showToast('먼저 격자 안에 한자를 써 보세요.');
       return;
     }
+    const rating = rateWriting(h);
+    if (!rating) {
+      showToast('먼저 격자 안에 한자를 써 보세요.');
+      return;
+    }
+    writeState.lastRating = rating;
+    state.writing.total = (state.writing.total || 0) + 1;
+    if (rating.stars === 3) state.writing.stars3 = (state.writing.stars3 || 0) + 1;
+    saveState();
+    const newBadges = syncBadgeDates();
+    if (newBadges.length) { updateTitleState(); saveState(); }
+    showToast(`${rating.starsText} ${rating.msg}${newBadges.length ? ' · 🏅 새 뱃지: ' + newBadges.map(function (b) { return b.name; }).join(', ') : ''}`);
+    const round = Math.max(1, Math.min(3, writeState.round || 1));
+    if (round < 3) {
+      writeState.round = round + 1;
+      writeState.strokes = [];
+      writeState.overlayGuide = false;
+      writeState.strokeStep = 0;
+      stopStrokePlay();
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    // 3/3회차 완료 → 글자 완료 처리
     const d = ensureDaily(todayStr());
     const already = d.written.indexOf(h.id) !== -1;
     state.mastered[h.id] = true;
@@ -1880,10 +2782,13 @@
     if (view === 'mission' && writeState.mode === 'mission') {
       d.missionProgress.write = Math.min(d.plan.writing.length, d.missionProgress.write + 1);
       if (d.missionProgress.write >= d.plan.writing.length) d.missionDone = true;
+      writeState.round = 1; writeState.overlayGuide = false; writeState.lastRating = null; writeState.strokes = [];
       saveState();
+      const mb = syncBadgeDates();
+      if (mb.length) { updateTitleState(); saveState(); }
       render();
       window.scrollTo(0, 0);
-      if (d.missionProgress.write >= d.plan.writing.length) showToast('쓰기 3자까지 모두 완료했어요!');
+      if (d.missionProgress.write >= d.plan.writing.length) showToast(`${rating.starsText} ${rating.msg} · 쓰기 3자까지 모두 완료했어요!`);
       return;
     }
     // 자유 쓰기: 다음 글자로 넘기기
@@ -1893,11 +2798,12 @@
     let pos = pool.indexOf(h.id);
     if (pos === -1) pos = 0;
     const nextId = pool[(pos + 1) % pool.length];
+    writeState.round = 1; writeState.overlayGuide = false; writeState.lastRating = null; writeState.strokes = [];
     saveState();
     setWriteChar(nextId, { queue: pool, mode: writeState.mode });
     render();
     window.scrollTo(0, 0);
-    showToast(already ? '한 번 더 썼어요! 다음 글자로 넘어가요.' : '잘 썼어요! 다음 글자로 넘어가요.');
+    showToast(`${rating.starsText} ${rating.msg}${already ? ' · 한 번 더 완성했어요!' : ' · 다음 글자로 넘어가요!'}`);
   }
 
   function stepWriting(dir) {
@@ -1906,7 +2812,7 @@
     let pos = pool.indexOf(writeState.charId);
     if (pos === -1) pos = 0;
     const nextId = pool[(pos + dir + pool.length) % pool.length];
-    setWriteChar(nextId, { queue: pool, mode: writeState.mode });
+    setWriteChar(nextId, { queue: pool, mode: writeState.mode, reset: true });
     render();
     window.scrollTo(0, 0);
   }
@@ -1948,6 +2854,42 @@
         showToast(timer.manualPause ? '타이머를 잠시 멈췄어요.' : '타이머를 다시 시작했어요.');
         break;
       }
+      case 'battle-grade': {
+        const bs = ensureBattleState();
+        bs.grade = btn.getAttribute('data-grade') || '전체';
+        saveState();
+        render();
+        break;
+      }
+      case 'battle-stage-start': {
+        startBattleStage(Number(btn.getAttribute('data-stage')));
+        break;
+      }
+      case 'battle-speed-start': {
+        startBattleSpeed();
+        break;
+      }
+      case 'battle-answer': {
+        answerBattle(Number(btn.getAttribute('data-index')));
+        break;
+      }
+      case 'battle-exit': {
+        if (!battle) break;
+        if (!battle.exitArmed) {
+          battle.exitArmed = true;
+          showToast('한 번 더 누르면 배틀을 나갑니다.');
+          break;
+        }
+        leaveBattle();
+        view = 'battle';
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'battle-save-record': {
+        saveBattleRecord();
+        break;
+      }
       case 'mission-start': {
         closeSheetSilent();
         flashOpenFor = null;
@@ -1987,6 +2929,8 @@
         if (state.mastered[id]) delete state.mastered[id];
         else state.mastered[id] = true;
         saveState();
+        const fb = syncBadgeDates();
+        if (fb.length) saveState();
         if (detailId) renderDetailSheet();
         showToast(state.mastered[id] ? '외운 한자로 표시했어요.' : '다시 복습할 한자로 바꿨어요.');
         break;
@@ -1994,7 +2938,7 @@
       case 'to-writing': {
         closeSheetSilent();
         const pool = writePool().map(function (h) { return h.id; });
-        setWriteChar(id, { queue: pool.length ? pool : WRITING.map(function (h) { return h.id; }), mode: 'free' });
+        setWriteChar(id, { queue: pool.length ? pool : WRITING.map(function (h) { return h.id; }), mode: 'free', reset: true });
         view = 'write';
         render();
         window.scrollTo(0, 0);
@@ -2115,6 +3059,11 @@
         writingDoneAction();
         break;
       }
+      case 'write-overlay-guide': {
+        writeState.overlayGuide = !writeState.overlayGuide;
+        render();
+        break;
+      }
       case 'write-prev': {
         stepWriting(-1);
         break;
@@ -2125,7 +3074,7 @@
       }
       case 'write-daily': {
         const d = ensureDaily(todayStr());
-        setWriteChar(d.plan.writing[0], { queue: d.plan.writing.slice(), mode: 'daily' });
+        setWriteChar(d.plan.writing[0], { queue: d.plan.writing.slice(), mode: 'daily', reset: true });
         render();
         window.scrollTo(0, 0);
         showToast('오늘의 쓰기 3자를 불러왔어요.');
@@ -2141,7 +3090,7 @@
       }
       case 'write-pick': {
         const pool = writePool().map(function (h) { return h.id; });
-        setWriteChar(id, { queue: pool.length ? pool : WRITING.map(function (h) { return h.id; }), mode: 'free' });
+        setWriteChar(id, { queue: pool.length ? pool : WRITING.map(function (h) { return h.id; }), mode: 'free', reset: true });
         render();
         window.scrollTo(0, 0);
         break;
@@ -2165,6 +3114,8 @@
             delete state.unknown[id];
             state.mastered[id] = true;
             saveState();
+            const fb2 = syncBadgeDates();
+            if (fb2.length) saveState();
             flashOpenFor = null;
             render();
             window.scrollTo(0, 0);
