@@ -1,0 +1,17 @@
+{
+  "name": "어문회 준5급·6급 한자 마스터",
+  "short_name": "한자 마스터",
+  "description": "한국어문회 준5급·6급 배정한자 400자를 그림 연상 설명, SVG 도해, 기출 유형 퀴즈, 십자 격자 쓰기로 매일 익히는 한자 학습 웹앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4EEDF",
+  "theme_color": "#2F6A5D",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
