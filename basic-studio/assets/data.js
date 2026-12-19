@@ -606,6 +606,7 @@
   ];
 
   var GRID_TYPES = [
+    { id: 'grid5', label: '5칸 원고지', cols: 5, rows: 4 },
     { id: 'grid10', label: '10칸 원고지', cols: 10, rows: 7 },
     { id: 'grid16', label: '16칸 원고지', cols: 16, rows: 10 },
     { id: 'cross', label: '십자 격자', cols: 5, rows: 4 }

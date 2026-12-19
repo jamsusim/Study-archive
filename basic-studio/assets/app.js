@@ -72,6 +72,9 @@
   }
 
   /* ───────────── 저장 상태 ───────────── */
+  // 좁은 화면(휴대폰)에서는 손가락으로 쓰기 좋은 큰 칸(5칸 원고지)을 쓴다
+  function isNarrowScreen() { return (window.innerWidth || 390) <= 600; }
+  var HAND_GRID_PREF_V = 2; // 2026-12: 모바일 기본 칸을 10칸 → 5칸 큰 칸으로 바꾼 버전
   var store = {
     days: load(K.days, {}),
     archive: load(K.archive, []),
@@ -91,10 +94,16 @@
     p.hand = p.hand || {};
     if (p.hand.color == null) p.hand.color = HAND_COLORS[0];
     if (p.hand.size == null) p.hand.size = 11;
-    if (p.hand.gridType == null) p.hand.gridType = 'grid10';
     if (p.hand.faint == null) p.hand.faint = true;
     if (p.hand.guideOn == null) p.hand.guideOn = true;
+    if (p.hand.gridType == null) p.hand.gridType = isNarrowScreen() ? 'grid5' : 'grid10';
+    if (p.hand.gridV !== HAND_GRID_PREF_V) {
+      // 예전 버전에서 모바일 기본값(10칸)으로 저장돼 있던 것은 큰 칸(5칸)으로 한 번 옮겨 준다. 이후 직접 고르면 그대로 유지.
+      if (isNarrowScreen() && p.hand.gridType === 'grid10') p.hand.gridType = 'grid5';
+      p.hand.gridV = HAND_GRID_PREF_V;
+    }
     store.prefs = p;
+    savePrefs();
   })();
   function savePrefs() { save(K.prefs, store.prefs); }
 
@@ -754,7 +763,7 @@
     var lesson = lessons.filter(function (l) { return l.id === ui.hand.lessonId; })[0] || lessons[0];
     ui.hand.lessonId = lesson.id;
     var idx = lessons.indexOf(lesson);
-    var grid = gridById(store.prefs.hand.gridType || 'grid10');
+    var grid = gridById(store.prefs.hand.gridType || (isNarrowScreen() ? 'grid5' : 'grid10'));
     var prefs = store.prefs.hand;
     var rowsText = DATA.buildHandRows(lesson, grid.cols, grid.rows);
     var checks = handChecks[lesson.id] || [false, false, false, false];
@@ -786,6 +795,7 @@
         return '<button type="button" class="grid-btn' + (g.id === grid.id ? ' is-on' : '') + '" data-grid="' + g.id + '">' + g.label + '</button>';
       }).join('') + '</div>' +
       '</div>' +
+      (isNarrowScreen() && grid.id !== 'grid5' ? '<p class="grid-tip">손가락으로 쓰기 편한 <b>5칸 원고지</b>가 큰 칸이에요.</p>' : '') +
       '<div class="tool-row">' +
       '<div class="seg size-seg" role="group" aria-label="펜 굵기">' +
       HAND_SIZES.map(function (s) {
