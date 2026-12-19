@@ -10,6 +10,7 @@ PDF 원본은 구글 드라이브에 두고, 이 페이지는 목록과 미리�
 - 주소: https://jamsusim.github.io/Study-archive/
 - 함께 쓰는 앱: [독서·학습 포트폴리오](https://jamsusim.github.io/reading-portfolio/) (같은 디자인, 헤더의 `← 독서 포트폴리오`로 오갑니다)
 - 함께 쓰는 앱 2: [AI·코딩 놀이터](https://jamsusim.github.io/Study-archive/ai-play/) — 초등 AI·코딩 사고력 놀이터 (`ai-play/` 하위 경로)
+- 함께 쓰는 앱 3: [기초 표현 스튜디오](https://jamsusim.github.io/Study-archive/basic-studio/) — 그림·글씨·글쓰기·문해력 기초 연습장 (`basic-studio/` 하위 경로)
 
 ## 기능
 - **5개 대분류 · 25개 소분류**
