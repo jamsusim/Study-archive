@@ -1,5 +1,5 @@
 // 한국어문회 배정한자 8급~준5급 400자 학습 데이터
-// 훈음·부수·총획: 한국어문회 배정한자 기준 / 이야기·활용어: 학습용 재구성
+// 훈음·부수·총획: 한국어문회 배정한자 기준 / 이야기·활용어·예문: 학습용 재구성
 window.HANJA_DATA = {
  "meta": {
   "title": "어문회 준5급·6급 한자 마스터",
@@ -12,7 +12,13 @@ window.HANJA_DATA = {
   "total": 400,
   "writingTotal": 225,
   "source": "한국어문회 배정한자 기준",
-  "version": "1.0.0"
+  "version": "1.1.0",
+  "features": [
+   "flashcards",
+   "strokeOrder",
+   "wordMeaning",
+   "lengthSound"
+  ]
  },
  "levels": [
   {
@@ -85,17 +91,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "學校",
-     "reading": "학교"
+     "reading": "학교",
+     "mean": "배우고 가르치는 곳"
     },
     {
      "hanja": "校長",
-     "reading": "교장"
+     "reading": "교장",
+     "mean": "학교의 책임자"
     },
     {
      "hanja": "校庭",
-     "reading": "교정"
+     "reading": "교정",
+     "mean": "학교의 운동장과 뜰"
     }
-   ]
+   ],
+   "sentence": "아침 일찍 學校에 가서 친구를 만났다.",
+   "sentenceWord": "學校"
   },
   {
    "id": "h001",
@@ -124,17 +135,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "敎師",
-     "reading": "교사"
+     "reading": "교사",
+     "mean": "학생을 가르치는 사람"
     },
     {
      "hanja": "敎育",
-     "reading": "교육"
+     "reading": "교육",
+     "mean": "가르치고 기르는 일"
     },
     {
      "hanja": "敎室",
-     "reading": "교실"
+     "reading": "교실",
+     "mean": "수업을 하는 방"
     }
-   ]
+   ],
+   "sentence": "수업이 끝난 뒤 敎室을 깨끗이 청소했다.",
+   "sentenceWord": "敎室"
   },
   {
    "id": "h002",
@@ -161,17 +177,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "九月",
-     "reading": "구월"
+     "reading": "구월",
+     "mean": "한 해의 아홉째 달"
     },
     {
      "hanja": "九日",
-     "reading": "구일"
+     "reading": "구일",
+     "mean": "그달의 아홉째 날"
     },
     {
      "hanja": "九十",
-     "reading": "구십"
+     "reading": "구십",
+     "mean": "아흔"
     }
-   ]
+   ],
+   "sentence": "우리 학교는 九月에 운동회를 연다.",
+   "sentenceWord": "九月"
   },
   {
    "id": "h003",
@@ -199,17 +220,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "國家",
-     "reading": "국가"
+     "reading": "국가",
+     "mean": "나라"
     },
     {
      "hanja": "韓國",
-     "reading": "한국"
+     "reading": "한국",
+     "mean": "우리나라"
     },
     {
      "hanja": "外國",
-     "reading": "외국"
+     "reading": "외국",
+     "mean": "다른 나라"
     }
-   ]
+   ],
+   "sentence": "우리는 國家를 사랑하는 마음을 배웠다.",
+   "sentenceWord": "國家"
   },
   {
    "id": "h004",
@@ -237,17 +263,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "軍人",
-     "reading": "군인"
+     "reading": "군인",
+     "mean": "군대에 속해 일하는 사람"
     },
     {
      "hanja": "軍隊",
-     "reading": "군대"
+     "reading": "군대",
+     "mean": "군사들의 무리"
     },
     {
      "hanja": "將軍",
-     "reading": "장군"
+     "reading": "장군",
+     "mean": "군대를 이끄는 우두머리"
     }
-   ]
+   ],
+   "sentence": "그는 나라를 지키는 軍人이 되고 싶어 한다.",
+   "sentenceWord": "軍人"
   },
   {
    "id": "h005",
@@ -276,17 +307,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "金曜日",
-     "reading": "금요일"
+     "reading": "금요일",
+     "mean": "월요일부터 다섯째 되는 날"
     },
     {
      "hanja": "黃金",
-     "reading": "황금"
+     "reading": "황금",
+     "mean": "누렇게 빛나는 금"
     },
     {
      "hanja": "金額",
-     "reading": "금액"
+     "reading": "금액",
+     "mean": "돈의 액수"
     }
-   ]
+   ],
+   "sentence": "이번 주 金曜日에 도서관에 갈 거예요.",
+   "sentenceWord": "金曜日"
   },
   {
    "id": "h006",
@@ -315,17 +351,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "南側",
-     "reading": "남측"
+     "reading": "남측",
+     "mean": "남쪽"
     },
     {
      "hanja": "南韓",
-     "reading": "남한"
+     "reading": "남한",
+     "mean": "대한민국의 남쪽 땅"
     },
     {
      "hanja": "東南",
-     "reading": "동남"
+     "reading": "동남",
+     "mean": "동쪽과 남쪽 사이"
     }
-   ]
+   ],
+   "sentence": "우리 집은 학교 南側에 있다.",
+   "sentenceWord": "南側"
   },
   {
    "id": "h007",
@@ -352,17 +393,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "女子",
-     "reading": "여자"
+     "reading": "여자",
+     "mean": "여성인 사람"
     },
     {
      "hanja": "少女",
-     "reading": "소녀"
+     "reading": "소녀",
+     "mean": "어린 여자아이"
     },
     {
      "hanja": "女兒",
-     "reading": "여아"
+     "reading": "여아",
+     "mean": "여자아이"
     }
-   ]
+   ],
+   "sentence": "달리기 경주에서 女子 팀이 이겼다.",
+   "sentenceWord": "女子"
   },
   {
    "id": "h008",
@@ -390,17 +436,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "年歲",
-     "reading": "연세"
+     "reading": "연세",
+     "mean": "나이를 높여 이르는 말"
     },
     {
      "hanja": "今年",
-     "reading": "금년"
+     "reading": "금년",
+     "mean": "올해"
     },
     {
      "hanja": "年次",
-     "reading": "연차"
+     "reading": "연차",
+     "mean": "해마다의 차례"
     }
-   ]
+   ],
+   "sentence": "今年에는 한자 시험에 꼭 합격할 거예요.",
+   "sentenceWord": "今年"
   },
   {
    "id": "h009",
@@ -427,17 +478,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "大學",
-     "reading": "대학"
+     "reading": "대학",
+     "mean": "고등학교를 마치고 가는 학교"
     },
     {
      "hanja": "大韓",
-     "reading": "대한"
+     "reading": "대한",
+     "mean": "우리나라를 가리키는 이름"
     },
     {
      "hanja": "大會",
-     "reading": "대회"
+     "reading": "대회",
+     "mean": "많은 사람이 모여 벌이는 모임"
     }
-   ]
+   ],
+   "sentence": "형은 내년에 大學에 들어간다.",
+   "sentenceWord": "大學"
   },
   {
    "id": "h010",
@@ -465,17 +521,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "東側",
-     "reading": "동측"
+     "reading": "동측",
+     "mean": "동쪽"
     },
     {
      "hanja": "東南",
-     "reading": "동남"
+     "reading": "동남",
+     "mean": "동쪽과 남쪽 사이"
     },
     {
      "hanja": "東海",
-     "reading": "동해"
+     "reading": "동해",
+     "mean": "우리나라 동쪽 바다"
     }
-   ]
+   ],
+   "sentence": "교실 東側 창문으로 해가 들어온다.",
+   "sentenceWord": "東側"
   },
   {
    "id": "h011",
@@ -502,17 +563,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "六月",
-     "reading": "유월"
+     "reading": "유월",
+     "mean": "한 해의 여섯째 달"
     },
     {
      "hanja": "六日",
-     "reading": "육일"
+     "reading": "육일",
+     "mean": "그달의 여섯째 날"
     },
     {
      "hanja": "六十",
-     "reading": "육십"
+     "reading": "육십",
+     "mean": "예순"
     }
-   ]
+   ],
+   "sentence": "六月이 되면 날씨가 많이 더워진다.",
+   "sentenceWord": "六月"
   },
   {
    "id": "h012",
@@ -540,17 +606,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "萬一",
-     "reading": "만일"
+     "reading": "만일",
+     "mean": "혹시 그런 일이 생기면"
     },
     {
      "hanja": "萬歲",
-     "reading": "만세"
+     "reading": "만세",
+     "mean": "오래 살라는 뜻으로 크게 외침"
     },
     {
      "hanja": "萬里",
-     "reading": "만리"
+     "reading": "만리",
+     "mean": "아주 먼 거리"
     }
-   ]
+   ],
+   "sentence": "모두 함께 萬歲를 크게 외쳤다.",
+   "sentenceWord": "萬歲"
   },
   {
    "id": "h013",
@@ -577,17 +648,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "母親",
-     "reading": "모친"
+     "reading": "모친",
+     "mean": "어머니"
     },
     {
      "hanja": "母國",
-     "reading": "모국"
+     "reading": "모국",
+     "mean": "태어난 나라"
     },
     {
      "hanja": "母乳",
-     "reading": "모유"
+     "reading": "모유",
+     "mean": "어머니의 젖"
     }
-   ]
+   ],
+   "sentence": "오늘 母親께 감사의 편지를 썼다.",
+   "sentenceWord": "母親"
   },
   {
    "id": "h014",
@@ -614,17 +690,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "木工",
-     "reading": "목공"
+     "reading": "목공",
+     "mean": "나무로 물건을 만드는 일"
     },
     {
      "hanja": "樹木",
-     "reading": "수목"
+     "reading": "수목",
+     "mean": "나무"
     },
     {
      "hanja": "木曜日",
-     "reading": "목요일"
+     "reading": "목요일",
+     "mean": "월요일부터 넷째 되는 날"
     }
-   ]
+   ],
+   "sentence": "목수 선생님은 木工 일을 오래 하셨다.",
+   "sentenceWord": "木工"
   },
   {
    "id": "h015",
@@ -651,17 +732,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "大門",
-     "reading": "대문"
+     "reading": "대문",
+     "mean": "큰 문"
     },
     {
      "hanja": "門口",
-     "reading": "문구"
+     "reading": "문구",
+     "mean": "문이 있는 곳"
     },
     {
      "hanja": "門前",
-     "reading": "문전"
+     "reading": "문전",
+     "mean": "문 앞"
     }
-   ]
+   ],
+   "sentence": "학교 大門 앞에서 친구를 기다렸다.",
+   "sentenceWord": "大門"
   },
   {
    "id": "h016",
@@ -689,17 +775,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "國民",
-     "reading": "국민"
+     "reading": "국민",
+     "mean": "한 나라의 백성"
     },
     {
      "hanja": "民族",
-     "reading": "민족"
+     "reading": "민족",
+     "mean": "같은 말과 역사를 가진 겨레"
     },
     {
      "hanja": "民主",
-     "reading": "민주"
+     "reading": "민주",
+     "mean": "백성이 나라의 주인이 됨"
     }
-   ]
+   ],
+   "sentence": "우리는 모두 한 나라의 國民이다.",
+   "sentenceWord": "國民"
   },
   {
    "id": "h017",
@@ -726,17 +817,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "白色",
-     "reading": "백색"
+     "reading": "백색",
+     "mean": "흰빛"
     },
     {
      "hanja": "白米",
-     "reading": "백미"
+     "reading": "백미",
+     "mean": "흰쌀"
     },
     {
      "hanja": "黑白",
-     "reading": "흑백"
+     "reading": "흑백",
+     "mean": "검은색과 흰색"
     }
-   ]
+   ],
+   "sentence": "구름이 白色으로 반짝였다.",
+   "sentenceWord": "白色"
   },
   {
    "id": "h018",
@@ -763,17 +859,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "父親",
-     "reading": "부친"
+     "reading": "부친",
+     "mean": "아버지"
     },
     {
      "hanja": "父母",
-     "reading": "부모"
+     "reading": "부모",
+     "mean": "아버지와 어머니"
     },
     {
      "hanja": "祖父",
-     "reading": "조부"
+     "reading": "조부",
+     "mean": "할아버지"
     }
-   ]
+   ],
+   "sentence": "이 세상에서 가장 고마운 분은 父母이다.",
+   "sentenceWord": "父母"
   },
   {
    "id": "h019",
@@ -803,17 +904,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "北側",
-     "reading": "북측"
+     "reading": "북측",
+     "mean": "북쪽"
     },
     {
      "hanja": "北韓",
-     "reading": "북한"
+     "reading": "북한",
+     "mean": "한반도 북쪽에 있는 지역"
     },
     {
      "hanja": "東北",
-     "reading": "동북"
+     "reading": "동북",
+     "mean": "동쪽과 북쪽 사이"
     }
-   ]
+   ],
+   "sentence": "우리 학교 北側에는 큰 숲이 있다.",
+   "sentenceWord": "北側"
   },
   {
    "id": "h020",
@@ -841,17 +947,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "四月",
-     "reading": "사월"
+     "reading": "사월",
+     "mean": "한 해의 넷째 달"
     },
     {
      "hanja": "四日",
-     "reading": "사일"
+     "reading": "사일",
+     "mean": "그달의 넷째 날"
     },
     {
      "hanja": "四十",
-     "reading": "사십"
+     "reading": "사십",
+     "mean": "마흔"
     }
-   ]
+   ],
+   "sentence": "四月이 되면 벚꽃이 핀다.",
+   "sentenceWord": "四月"
   },
   {
    "id": "h021",
@@ -878,17 +989,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "山水",
-     "reading": "산수"
+     "reading": "산수",
+     "mean": "산과 물"
     },
     {
      "hanja": "登山",
-     "reading": "등산"
+     "reading": "등산",
+     "mean": "산에 오름"
     },
     {
      "hanja": "山川",
-     "reading": "산천"
+     "reading": "산천",
+     "mean": "산과 내"
     }
-   ]
+   ],
+   "sentence": "주말에 친구와 登山을 했다.",
+   "sentenceWord": "登山"
   },
   {
    "id": "h022",
@@ -915,17 +1031,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "三月",
-     "reading": "삼월"
+     "reading": "삼월",
+     "mean": "한 해의 셋째 달"
     },
     {
      "hanja": "三國",
-     "reading": "삼국"
+     "reading": "삼국",
+     "mean": "세 나라"
     },
     {
      "hanja": "三十",
-     "reading": "삼십"
+     "reading": "삼십",
+     "mean": "서른"
     }
-   ]
+   ],
+   "sentence": "옛날 이 땅에는 三國이 있었다.",
+   "sentenceWord": "三國"
   },
   {
    "id": "h023",
@@ -952,17 +1073,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "生日",
-     "reading": "생일"
+     "reading": "생일",
+     "mean": "태어난 날"
     },
     {
      "hanja": "生活",
-     "reading": "생활"
+     "reading": "생활",
+     "mean": "살아가는 일"
     },
     {
      "hanja": "學生",
-     "reading": "학생"
+     "reading": "학생",
+     "mean": "학교에서 공부하는 사람"
     }
-   ]
+   ],
+   "sentence": "오늘은 내 生日이라서 케이크를 먹었다.",
+   "sentenceWord": "生日"
   },
   {
    "id": "h024",
@@ -989,17 +1115,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "西側",
-     "reading": "서측"
+     "reading": "서측",
+     "mean": "서쪽"
     },
     {
      "hanja": "西方",
-     "reading": "서방"
+     "reading": "서방",
+     "mean": "서쪽 방향"
     },
     {
      "hanja": "西北",
-     "reading": "서북"
+     "reading": "서북",
+     "mean": "서쪽과 북쪽 사이"
     }
-   ]
+   ],
+   "sentence": "운동장 西側에 나무가 많다.",
+   "sentenceWord": "西側"
   },
   {
    "id": "h025",
@@ -1027,17 +1158,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "先生",
-     "reading": "선생"
+     "reading": "선생",
+     "mean": "학생을 가르치는 사람"
     },
     {
      "hanja": "先後",
-     "reading": "선후"
+     "reading": "선후",
+     "mean": "먼저와 나중"
     },
     {
      "hanja": "先頭",
-     "reading": "선두"
+     "reading": "선두",
+     "mean": "맨 앞"
     }
-   ]
+   ],
+   "sentence": "學校에 가면 先生님께 인사를 드린다.",
+   "sentenceWord": "先生"
   },
   {
    "id": "h026",
@@ -1064,17 +1200,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "小學校",
-     "reading": "소학교"
+     "reading": "소학교",
+     "mean": "초등학교를 이르던 말"
     },
     {
      "hanja": "小說",
-     "reading": "소설"
+     "reading": "소설",
+     "mean": "꾸며 낸 이야기를 글로 쓴 것"
     },
     {
      "hanja": "大小",
-     "reading": "대소"
+     "reading": "대소",
+     "mean": "큼과 작음"
     }
-   ]
+   ],
+   "sentence": "동생은 재미있는 小說을 좋아한다.",
+   "sentenceWord": "小說"
   },
   {
    "id": "h027",
@@ -1101,17 +1242,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "水曜日",
-     "reading": "수요일"
+     "reading": "수요일",
+     "mean": "월요일부터 셋째 되는 날"
     },
     {
      "hanja": "海水",
-     "reading": "해수"
+     "reading": "해수",
+     "mean": "바닷물"
     },
     {
      "hanja": "用水",
-     "reading": "용수"
+     "reading": "용수",
+     "mean": "쓰는 물"
     }
-   ]
+   ],
+   "sentence": "이번 주 水曜日에는 체육 수업이 있다.",
+   "sentenceWord": "水曜日"
   },
   {
    "id": "h028",
@@ -1139,17 +1285,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "敎室",
-     "reading": "교실"
+     "reading": "교실",
+     "mean": "수업을 하는 방"
     },
     {
      "hanja": "研究室",
-     "reading": "연구실"
+     "reading": "연구실",
+     "mean": "연구하는 방"
     },
     {
      "hanja": "室內",
-     "reading": "실내"
+     "reading": "실내",
+     "mean": "방 안"
     }
-   ]
+   ],
+   "sentence": "우리 敎室은 3층에 있다.",
+   "sentenceWord": "敎室"
   },
   {
    "id": "h029",
@@ -1176,17 +1327,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "十月",
-     "reading": "시월"
+     "reading": "시월",
+     "mean": "한 해의 열째 달"
     },
     {
      "hanja": "十番",
-     "reading": "십번"
+     "reading": "십번",
+     "mean": "열 번째"
     },
     {
      "hanja": "二十",
-     "reading": "이십"
+     "reading": "이십",
+     "mean": "스물"
     }
-   ]
+   ],
+   "sentence": "十月에는 단풍이 예쁘게 물든다.",
+   "sentenceWord": "十月"
   },
   {
    "id": "h030",
@@ -1214,17 +1370,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "五月",
-     "reading": "오월"
+     "reading": "오월",
+     "mean": "한 해의 다섯째 달"
     },
     {
      "hanja": "五日",
-     "reading": "오일"
+     "reading": "오일",
+     "mean": "그달의 다섯째 날"
     },
     {
      "hanja": "五十",
-     "reading": "오십"
+     "reading": "오십",
+     "mean": "쉰"
     }
-   ]
+   ],
+   "sentence": "五月에는 가족과 함께 소풍을 간다.",
+   "sentenceWord": "五月"
   },
   {
    "id": "h031",
@@ -1252,17 +1413,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "國王",
-     "reading": "국왕"
+     "reading": "국왕",
+     "mean": "나라의 임금"
     },
     {
      "hanja": "王子",
-     "reading": "왕자"
+     "reading": "왕자",
+     "mean": "임금의 아들"
     },
     {
      "hanja": "王女",
-     "reading": "왕녀"
+     "reading": "왕녀",
+     "mean": "임금의 딸"
     }
-   ]
+   ],
+   "sentence": "옛날 이 나라의 國王은 백성을 아꼈다.",
+   "sentenceWord": "國王"
   },
   {
    "id": "h032",
@@ -1290,17 +1456,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "外國",
-     "reading": "외국"
+     "reading": "외국",
+     "mean": "다른 나라"
     },
     {
      "hanja": "外側",
-     "reading": "외측"
+     "reading": "외측",
+     "mean": "바깥쪽"
     },
     {
      "hanja": "外來",
-     "reading": "외래"
+     "reading": "외래",
+     "mean": "밖에서 들어옴"
     }
-   ]
+   ],
+   "sentence": "내 친구는 外國에서 왔다.",
+   "sentenceWord": "外國"
   },
   {
    "id": "h033",
@@ -1327,17 +1498,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "月曜日",
-     "reading": "월요일"
+     "reading": "월요일",
+     "mean": "한 주의 첫째 날"
     },
     {
      "hanja": "一月",
-     "reading": "일월"
+     "reading": "일월",
+     "mean": "한 해의 첫째 달"
     },
     {
      "hanja": "月給",
-     "reading": "월급"
+     "reading": "월급",
+     "mean": "한 달마다 받는 급료"
     }
-   ]
+   ],
+   "sentence": "月曜日 아침에는 항상 바쁘다.",
+   "sentenceWord": "月曜日"
   },
   {
    "id": "h034",
@@ -1364,17 +1540,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "二月",
-     "reading": "이월"
+     "reading": "이월",
+     "mean": "한 해의 둘째 달"
     },
     {
      "hanja": "二日",
-     "reading": "이일"
+     "reading": "이일",
+     "mean": "그달의 둘째 날"
     },
     {
      "hanja": "二十",
-     "reading": "이십"
+     "reading": "이십",
+     "mean": "스물"
     }
-   ]
+   ],
+   "sentence": "二月에는 겨울 방학이 끝난다.",
+   "sentenceWord": "二月"
   },
   {
    "id": "h035",
@@ -1401,17 +1582,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "人間",
-     "reading": "인간"
+     "reading": "인간",
+     "mean": "사람"
     },
     {
      "hanja": "個人",
-     "reading": "개인"
+     "reading": "개인",
+     "mean": "한 사람 한 사람"
     },
     {
      "hanja": "人氣",
-     "reading": "인기"
+     "reading": "인기",
+     "mean": "많은 사람에게 사랑받음"
     }
-   ]
+   ],
+   "sentence": "우리는 모두 소중한 人間이다.",
+   "sentenceWord": "人間"
   },
   {
    "id": "h036",
@@ -1438,17 +1624,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "一月",
-     "reading": "일월"
+     "reading": "일월",
+     "mean": "한 해의 첫째 달"
     },
     {
      "hanja": "第一",
-     "reading": "제일"
+     "reading": "제일",
+     "mean": "첫째"
     },
     {
      "hanja": "一同",
-     "reading": "일동"
+     "reading": "일동",
+     "mean": "모두 함께"
     }
-   ]
+   ],
+   "sentence": "함께 모인 一同이 큰 소리로 웃었다.",
+   "sentenceWord": "一同"
   },
   {
    "id": "h037",
@@ -1475,17 +1666,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "日曜日",
-     "reading": "일요일"
+     "reading": "일요일",
+     "mean": "한 주의 일곱째 날"
     },
     {
      "hanja": "生日",
-     "reading": "생일"
+     "reading": "생일",
+     "mean": "태어난 날"
     },
     {
      "hanja": "日本",
-     "reading": "일본"
+     "reading": "일본",
+     "mean": "우리나라 동쪽의 섬나라"
     }
-   ]
+   ],
+   "sentence": "日曜日에는 가족과 시간을 보낸다.",
+   "sentenceWord": "日曜日"
   },
   {
    "id": "h038",
@@ -1512,17 +1708,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "長點",
-     "reading": "장점"
+     "reading": "장점",
+     "mean": "좋은 점"
     },
     {
      "hanja": "校長",
-     "reading": "교장"
+     "reading": "교장",
+     "mean": "학교의 책임자"
     },
     {
      "hanja": "長兄",
-     "reading": "장형"
+     "reading": "장형",
+     "mean": "맏형"
     }
-   ]
+   ],
+   "sentence": "校長 선생님이 운동회 시작을 알리셨다.",
+   "sentenceWord": "校長"
   },
   {
    "id": "h039",
@@ -1550,17 +1751,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "兄弟",
-     "reading": "형제"
+     "reading": "형제",
+     "mean": "형과 아우"
     },
     {
      "hanja": "弟子",
-     "reading": "제자"
+     "reading": "제자",
+     "mean": "스승에게 배우는 사람"
     },
     {
      "hanja": "弟弟",
-     "reading": "제제"
+     "reading": "제제",
+     "mean": "아우들"
     }
-   ]
+   ],
+   "sentence": "우리 兄弟는 사이가 좋다.",
+   "sentenceWord": "兄弟"
   },
   {
    "id": "h040",
@@ -1588,17 +1794,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "中心",
-     "reading": "중심"
+     "reading": "중심",
+     "mean": "한가운데"
     },
     {
      "hanja": "中間",
-     "reading": "중간"
+     "reading": "중간",
+     "mean": "사이 한가운데"
     },
     {
      "hanja": "中學校",
-     "reading": "중학교"
+     "reading": "중학교",
+     "mean": "초등학교를 마치고 다니는 학교"
     }
-   ]
+   ],
+   "sentence": "누나는 올해 中學校에 입학했다.",
+   "sentenceWord": "中學校"
   },
   {
    "id": "h041",
@@ -1625,17 +1836,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "靑少年",
-     "reading": "청소년"
+     "reading": "청소년",
+     "mean": "어른이 되어 가는 젊은 사람들"
     },
     {
      "hanja": "靑年",
-     "reading": "청년"
+     "reading": "청년",
+     "mean": "젊은이"
     },
     {
      "hanja": "靑天",
-     "reading": "청천"
+     "reading": "청천",
+     "mean": "푸른 하늘"
     }
-   ]
+   ],
+   "sentence": "밝고 건강한 靑少年으로 자라고 싶다.",
+   "sentenceWord": "靑少年"
   },
   {
    "id": "h042",
@@ -1662,17 +1878,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "尺寸",
-     "reading": "척촌"
+     "reading": "척촌",
+     "mean": "치와 촌, 짧은 길이"
     },
     {
      "hanja": "寸數",
-     "reading": "촌수"
+     "reading": "촌수",
+     "mean": "친척 사이의 관계"
     },
     {
      "hanja": "方寸",
-     "reading": "방촌"
+     "reading": "방촌",
+     "mean": "조그마한 마음"
     }
-   ]
+   ],
+   "sentence": "우리와 사촌은 寸數가 가깝다.",
+   "sentenceWord": "寸數"
   },
   {
    "id": "h043",
@@ -1699,17 +1920,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "七月",
-     "reading": "칠월"
+     "reading": "칠월",
+     "mean": "한 해의 일곱째 달"
     },
     {
      "hanja": "七曜日",
-     "reading": "칠요일"
+     "reading": "칠요일",
+     "mean": "월·화·수·목·금·토·일을 이르던 말"
     },
     {
      "hanja": "七十",
-     "reading": "칠십"
+     "reading": "칠십",
+     "mean": "일흔"
     }
-   ]
+   ],
+   "sentence": "七月은 한 해의 일곱째 달이다.",
+   "sentenceWord": "七月"
   },
   {
    "id": "h044",
@@ -1736,17 +1962,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "土曜日",
-     "reading": "토요일"
+     "reading": "토요일",
+     "mean": "일요일 앞의 날"
     },
     {
      "hanja": "土地",
-     "reading": "토지"
+     "reading": "토지",
+     "mean": "땅"
     },
     {
      "hanja": "國土",
-     "reading": "국토"
+     "reading": "국토",
+     "mean": "한 나라의 땅"
     }
-   ]
+   ],
+   "sentence": "土曜日마다 가족과 청소를 한다.",
+   "sentenceWord": "土曜日"
   },
   {
    "id": "h045",
@@ -1773,17 +2004,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "八月",
-     "reading": "팔월"
+     "reading": "팔월",
+     "mean": "한 해의 여덟째 달"
     },
     {
      "hanja": "八日",
-     "reading": "팔일"
+     "reading": "팔일",
+     "mean": "그달의 여덟째 날"
     },
     {
      "hanja": "八十",
-     "reading": "팔십"
+     "reading": "팔십",
+     "mean": "여든"
     }
-   ]
+   ],
+   "sentence": "八月에는 바다에 가고 싶다.",
+   "sentenceWord": "八月"
   },
   {
    "id": "h046",
@@ -1813,17 +2049,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "學生",
-     "reading": "학생"
+     "reading": "학생",
+     "mean": "학교에서 공부하는 사람"
     },
     {
      "hanja": "學校",
-     "reading": "학교"
+     "reading": "학교",
+     "mean": "배우고 가르치는 곳"
     },
     {
      "hanja": "學習",
-     "reading": "학습"
+     "reading": "학습",
+     "mean": "배워서 익힘"
     }
-   ]
+   ],
+   "sentence": "나는 學校에 다니는 學生이다.",
+   "sentenceWord": "學生"
   },
   {
    "id": "h047",
@@ -1851,17 +2092,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "韓國",
-     "reading": "한국"
+     "reading": "한국",
+     "mean": "우리나라"
     },
     {
      "hanja": "韓文",
-     "reading": "한문"
+     "reading": "한문",
+     "mean": "한자로 쓴 글"
     },
     {
      "hanja": "韓服",
-     "reading": "한복"
+     "reading": "한복",
+     "mean": "우리나라의 전통 옷"
     }
-   ]
+   ],
+   "sentence": "우리가 사는 곳은 韓國이다.",
+   "sentenceWord": "韓國"
   },
   {
    "id": "h048",
@@ -1889,17 +2135,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "兄弟",
-     "reading": "형제"
+     "reading": "형제",
+     "mean": "형과 아우"
     },
     {
      "hanja": "長兄",
-     "reading": "장형"
+     "reading": "장형",
+     "mean": "맏형"
     },
     {
      "hanja": "兄長",
-     "reading": "형장"
+     "reading": "형장",
+     "mean": "형"
     }
-   ]
+   ],
+   "sentence": "형은 나의 사랑하는 兄弟다.",
+   "sentenceWord": "兄弟"
   },
   {
    "id": "h049",
@@ -1926,17 +2177,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "火曜日",
-     "reading": "화요일"
+     "reading": "화요일",
+     "mean": "월요일 다음 날"
     },
     {
      "hanja": "火山",
-     "reading": "화산"
+     "reading": "화산",
+     "mean": "마그마가 솟아 생긴 산"
     },
     {
      "hanja": "火氣",
-     "reading": "화기"
+     "reading": "화기",
+     "mean": "불의 기운"
     }
-   ]
+   ],
+   "sentence": "제주도에는 아름다운 火山이 있다.",
+   "sentenceWord": "火山"
   },
   {
    "id": "h050",
@@ -1964,17 +2220,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "家庭",
-     "reading": "가정"
+     "reading": "가정",
+     "mean": "한집안"
     },
     {
      "hanja": "家族",
-     "reading": "가족"
+     "reading": "가족",
+     "mean": "한집안 식구들"
     },
     {
      "hanja": "國家",
-     "reading": "국가"
+     "reading": "국가",
+     "mean": "나라"
     }
-   ]
+   ],
+   "sentence": "주말에 家族과 함께 산책했다.",
+   "sentenceWord": "家族"
   },
   {
    "id": "h051",
@@ -2002,17 +2263,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "時間",
-     "reading": "시간"
+     "reading": "시간",
+     "mean": "흘러가는 때의 길이"
     },
     {
      "hanja": "人間",
-     "reading": "인간"
+     "reading": "인간",
+     "mean": "사람"
     },
     {
      "hanja": "空間",
-     "reading": "공간"
+     "reading": "공간",
+     "mean": "비어 있는 곳"
     }
-   ]
+   ],
+   "sentence": "공부할 時間이 벌써 지났다.",
+   "sentenceWord": "時間"
   },
   {
    "id": "h052",
@@ -2040,17 +2306,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "江河",
-     "reading": "강하"
+     "reading": "강하",
+     "mean": "강과 내"
     },
     {
      "hanja": "江水",
-     "reading": "강수"
+     "reading": "강수",
+     "mean": "강물"
     },
     {
      "hanja": "長江",
-     "reading": "장강"
+     "reading": "장강",
+     "mean": "중국의 긴 강"
     }
-   ]
+   ],
+   "sentence": "봄비가 내려 江河에 물이 불었다.",
+   "sentenceWord": "江河"
   },
   {
    "id": "h053",
@@ -2079,17 +2350,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "汽車",
-     "reading": "기차"
+     "reading": "기차",
+     "mean": "철길 위를 달리는 차"
     },
     {
      "hanja": "停車",
-     "reading": "정차"
+     "reading": "정차",
+     "mean": "차가 잠깐 멈춤"
     },
     {
      "hanja": "車輛",
-     "reading": "차량"
+     "reading": "차량",
+     "mean": "차와 수레"
     }
-   ]
+   ],
+   "sentence": "기적 소리를 내며 汽車가 달린다.",
+   "sentenceWord": "汽車"
   },
   {
    "id": "h054",
@@ -2116,17 +2392,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "工場",
-     "reading": "공장"
+     "reading": "공장",
+     "mean": "물건을 만드는 곳"
     },
     {
      "hanja": "工夫",
-     "reading": "공부"
+     "reading": "공부",
+     "mean": "배워서 익히는 일"
     },
     {
      "hanja": "工業",
-     "reading": "공업"
+     "reading": "공업",
+     "mean": "원료를 가공해 물건을 만드는 산업"
     }
-   ]
+   ],
+   "sentence": "아버지는 工場에서 일하신다.",
+   "sentenceWord": "工場"
   },
   {
    "id": "h055",
@@ -2154,17 +2435,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "空氣",
-     "reading": "공기"
+     "reading": "공기",
+     "mean": "우리를 둘러싼 기체"
     },
     {
      "hanja": "空間",
-     "reading": "공간"
+     "reading": "공간",
+     "mean": "비어 있는 곳"
     },
     {
      "hanja": "空腹",
-     "reading": "공복"
+     "reading": "공복",
+     "mean": "배가 고픔"
     }
-   ]
+   ],
+   "sentence": "아침 空氣가 참 맑다.",
+   "sentenceWord": "空氣"
   },
   {
    "id": "h056",
@@ -2192,17 +2478,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "空氣",
-     "reading": "공기"
+     "reading": "공기",
+     "mean": "우리를 둘러싼 기체"
     },
     {
      "hanja": "元氣",
-     "reading": "원기"
+     "reading": "원기",
+     "mean": "건강한 기운"
     },
     {
      "hanja": "勇氣",
-     "reading": "용기"
+     "reading": "용기",
+     "mean": "겁내지 않는 씩씩한 마음"
     }
-   ]
+   ],
+   "sentence": "나는 어려움을 이기는 勇氣를 냈다.",
+   "sentenceWord": "勇氣"
   },
   {
    "id": "h057",
@@ -2230,17 +2521,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "記錄",
-     "reading": "기록"
+     "reading": "기록",
+     "mean": "적어 둠"
     },
     {
      "hanja": "記憶",
-     "reading": "기억"
+     "reading": "기억",
+     "mean": "마음에 새겨 둔 것"
     },
     {
      "hanja": "記者",
-     "reading": "기자"
+     "reading": "기자",
+     "mean": "소식을 취재해 기사로 쓰는 사람"
     }
-   ]
+   ],
+   "sentence": "오늘 배운 것을 공책에 記錄했다.",
+   "sentenceWord": "記錄"
   },
   {
    "id": "h058",
@@ -2268,17 +2564,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "男性",
-     "reading": "남성"
+     "reading": "남성",
+     "mean": "남자"
     },
     {
      "hanja": "男女",
-     "reading": "남녀"
+     "reading": "남녀",
+     "mean": "남자와 여자"
     },
     {
      "hanja": "男便",
-     "reading": "남편"
+     "reading": "남편",
+     "mean": "여자의 배우자"
     }
-   ]
+   ],
+   "sentence": "그 선생님은 男性이시다.",
+   "sentenceWord": "男性"
   },
   {
    "id": "h059",
@@ -2306,17 +2607,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "內外",
-     "reading": "내외"
+     "reading": "내외",
+     "mean": "안과 밖"
     },
     {
      "hanja": "國內",
-     "reading": "국내"
+     "reading": "국내",
+     "mean": "나라 안"
     },
     {
      "hanja": "內容",
-     "reading": "내용"
+     "reading": "내용",
+     "mean": "속에 든 것"
     }
-   ]
+   ],
+   "sentence": "이 책의 內容이 아주 재미있다.",
+   "sentenceWord": "內容"
   },
   {
    "id": "h060",
@@ -2344,17 +2650,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "農業",
-     "reading": "농업"
+     "reading": "농업",
+     "mean": "농사를 짓는 산업"
     },
     {
      "hanja": "農夫",
-     "reading": "농부"
+     "reading": "농부",
+     "mean": "농사짓는 사람"
     },
     {
      "hanja": "農村",
-     "reading": "농촌"
+     "reading": "농촌",
+     "mean": "농사짓는 마을"
     }
-   ]
+   ],
+   "sentence": "할머니 댁은 조용한 農村에 있다.",
+   "sentenceWord": "農村"
   },
   {
    "id": "h061",
@@ -2382,17 +2693,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "答辯",
-     "reading": "답변"
+     "reading": "답변",
+     "mean": "물음에 답함"
     },
     {
      "hanja": "回答",
-     "reading": "회답"
+     "reading": "회답",
+     "mean": "물음에 대답함"
     },
     {
      "hanja": "應答",
-     "reading": "응답"
+     "reading": "응답",
+     "mean": "부름이나 물음에 대답함"
     }
-   ]
+   ],
+   "sentence": "선생님의 질문에 바르게 答辯했다.",
+   "sentenceWord": "答辯"
   },
   {
    "id": "h062",
@@ -2420,17 +2736,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "道路",
-     "reading": "도로"
+     "reading": "도로",
+     "mean": "사람과 차가 다니는 길"
     },
     {
      "hanja": "道徳",
-     "reading": "도덕"
+     "reading": "도덕",
+     "mean": "사람이 지켜야 할 바른 길"
     },
     {
      "hanja": "鐵道",
-     "reading": "철도"
+     "reading": "철도",
+     "mean": "쇠로 만든 기찻길"
     }
-   ]
+   ],
+   "sentence": "차가 많은 道路에서는 조심해야 한다.",
+   "sentenceWord": "道路"
   },
   {
    "id": "h063",
@@ -2458,17 +2779,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "動物",
-     "reading": "동물"
+     "reading": "동물",
+     "mean": "스스로 움직이며 사는 생물"
     },
     {
      "hanja": "行動",
-     "reading": "행동"
+     "reading": "행동",
+     "mean": "몸을 움직여 하는 일"
     },
     {
      "hanja": "感動",
-     "reading": "감동"
+     "reading": "감동",
+     "mean": "마음이 깊이 움직임"
     }
-   ]
+   ],
+   "sentence": "도서관에서 動物을 그린 책을 빌렸다.",
+   "sentenceWord": "動物"
   },
   {
    "id": "h064",
@@ -2495,17 +2821,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "努力",
-     "reading": "노력"
+     "reading": "노력",
+     "mean": "힘을 다해 애씀"
     },
     {
      "hanja": "力量",
-     "reading": "역량"
+     "reading": "역량",
+     "mean": "할 수 있는 힘과 재주"
     },
     {
      "hanja": "協力",
-     "reading": "협력"
+     "reading": "협력",
+     "mean": "힘을 합침"
     }
-   ]
+   ],
+   "sentence": "매일 努力하면 못 할 일이 없다.",
+   "sentenceWord": "努力"
   },
   {
    "id": "h065",
@@ -2532,17 +2863,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "立場",
-     "reading": "입장"
+     "reading": "입장",
+     "mean": "서 있는 자리"
     },
     {
      "hanja": "立體",
-     "reading": "입체"
+     "reading": "입체",
+     "mean": "길이·너비·높이가 있는 것"
     },
     {
      "hanja": "獨立",
-     "reading": "독립"
+     "reading": "독립",
+     "mean": "혼자서 제 힘으로 섬"
     }
-   ]
+   ],
+   "sentence": "친구의 立場을 생각하며 말했다.",
+   "sentenceWord": "立場"
   },
   {
    "id": "h066",
@@ -2570,17 +2906,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "每日",
-     "reading": "매일"
+     "reading": "매일",
+     "mean": "날마다"
     },
     {
      "hanja": "每週",
-     "reading": "매주"
+     "reading": "매주",
+     "mean": "주마다"
     },
     {
      "hanja": "每番",
-     "reading": "매번"
+     "reading": "매번",
+     "mean": "번마다"
     }
-   ]
+   ],
+   "sentence": "每日 아침에 한자를 열 개씩 익힌다.",
+   "sentenceWord": "每日"
   },
   {
    "id": "h067",
@@ -2608,17 +2949,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "姓名",
-     "reading": "성명"
+     "reading": "성명",
+     "mean": "성과 이름"
     },
     {
      "hanja": "名譽",
-     "reading": "명예"
+     "reading": "명예",
+     "mean": "떨치는 좋은 이름"
     },
     {
      "hanja": "有名",
-     "reading": "유명"
+     "reading": "유명",
+     "mean": "이름이 널리 알려짐"
     }
-   ]
+   ],
+   "sentence": "새 학기 첫날 姓名을 썼다.",
+   "sentenceWord": "姓名"
   },
   {
    "id": "h068",
@@ -2646,17 +2992,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "動物",
-     "reading": "동물"
+     "reading": "동물",
+     "mean": "스스로 움직이며 사는 생물"
     },
     {
      "hanja": "物品",
-     "reading": "물품"
+     "reading": "물품",
+     "mean": "물건"
     },
     {
      "hanja": "博物館",
-     "reading": "박물관"
+     "reading": "박물관",
+     "mean": "옛 물건을 모아 보여 주는 곳"
     }
-   ]
+   ],
+   "sentence": "동물원에서 여러 動物을 보았다.",
+   "sentenceWord": "動物"
   },
   {
    "id": "h069",
@@ -2683,17 +3034,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "方向",
-     "reading": "방향"
+     "reading": "방향",
+     "mean": "나아가는 쪽"
     },
     {
      "hanja": "方面",
-     "reading": "방면"
+     "reading": "방면",
+     "mean": "어떤 쪽이나 분야"
     },
     {
      "hanja": "方法",
-     "reading": "방법"
+     "reading": "방법",
+     "mean": "일을 해내는 방식"
     }
-   ]
+   ],
+   "sentence": "나침반으로 가야 할 方向을 찾았다.",
+   "sentenceWord": "方向"
   },
   {
    "id": "h070",
@@ -2721,17 +3077,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "不便",
-     "reading": "불편"
+     "reading": "불편",
+     "mean": "편하지 않음"
     },
     {
      "hanja": "不安",
-     "reading": "불안"
+     "reading": "불안",
+     "mean": "마음이 놓이지 않음"
     },
     {
      "hanja": "不足",
-     "reading": "부족"
+     "reading": "부족",
+     "mean": "모자람"
     }
-   ]
+   ],
+   "sentence": "다리를 다쳐서 걷기가 不便했다.",
+   "sentenceWord": "不便"
   },
   {
    "id": "h071",
@@ -2760,17 +3121,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "事件",
-     "reading": "사건"
+     "reading": "사건",
+     "mean": "사회에 알려질 만한 일"
     },
     {
      "hanja": "事業",
-     "reading": "사업"
+     "reading": "사업",
+     "mean": "계획을 세워 하는 일"
     },
     {
      "hanja": "事務",
-     "reading": "사무"
+     "reading": "사무",
+     "mean": "사무실에서 보는 일"
     }
-   ]
+   ],
+   "sentence": "신문에 재미있는 事件이 실렸다.",
+   "sentenceWord": "事件"
   },
   {
    "id": "h072",
@@ -2797,17 +3163,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "上下",
-     "reading": "상하"
+     "reading": "상하",
+     "mean": "위와 아래"
     },
     {
      "hanja": "上級",
-     "reading": "상급"
+     "reading": "상급",
+     "mean": "높은 등급"
     },
     {
      "hanja": "以上",
-     "reading": "이상"
+     "reading": "이상",
+     "mean": "그보다 더 넘음"
     }
-   ]
+   ],
+   "sentence": "계단을 上下하며 놀았다.",
+   "sentenceWord": "上下"
   },
   {
    "id": "h073",
@@ -2835,17 +3206,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "姓名",
-     "reading": "성명"
+     "reading": "성명",
+     "mean": "성과 이름"
     },
     {
      "hanja": "姓氏",
-     "reading": "성씨"
+     "reading": "성씨",
+     "mean": "성"
     },
     {
      "hanja": "同姓",
-     "reading": "동성"
+     "reading": "동성",
+     "mean": "같은 성"
     }
-   ]
+   ],
+   "sentence": "선생님이 우리 姓名을 불러 주셨다.",
+   "sentenceWord": "姓名"
   },
   {
    "id": "h074",
@@ -2873,17 +3249,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "世界",
-     "reading": "세계"
+     "reading": "세계",
+     "mean": "지구 위의 모든 나라"
     },
     {
      "hanja": "世紀",
-     "reading": "세기"
+     "reading": "세기",
+     "mean": "백 년 동안"
     },
     {
      "hanja": "世代",
-     "reading": "세대"
+     "reading": "세대",
+     "mean": "같은 시대에 태어난 사람들"
     }
-   ]
+   ],
+   "sentence": "나는 넓은 世界를 여행하고 싶다.",
+   "sentenceWord": "世界"
   },
   {
    "id": "h075",
@@ -2910,17 +3291,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "選手",
-     "reading": "선수"
+     "reading": "선수",
+     "mean": "경기에 나가는 사람"
     },
     {
      "hanja": "手術",
-     "reading": "수술"
+     "reading": "수술",
+     "mean": "몸을 잘라 고치는 치료"
     },
     {
      "hanja": "手足",
-     "reading": "수족"
+     "reading": "수족",
+     "mean": "손과 발"
     }
-   ]
+   ],
+   "sentence": "그 친구는 달리기 選手다.",
+   "sentenceWord": "選手"
   },
   {
    "id": "h076",
@@ -2948,17 +3334,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "時間",
-     "reading": "시간"
+     "reading": "시간",
+     "mean": "흘러가는 때의 길이"
     },
     {
      "hanja": "時代",
-     "reading": "시대"
+     "reading": "시대",
+     "mean": "한 시절"
     },
     {
      "hanja": "同時",
-     "reading": "동시"
+     "reading": "동시",
+     "mean": "같은 때"
     }
-   ]
+   ],
+   "sentence": "나는 아침 時間에 책을 읽는다.",
+   "sentenceWord": "時間"
   },
   {
    "id": "h077",
@@ -2986,17 +3377,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "市場",
-     "reading": "시장"
+     "reading": "시장",
+     "mean": "물건을 사고파는 곳"
     },
     {
      "hanja": "都市",
-     "reading": "도시"
+     "reading": "도시",
+     "mean": "사람이 많이 모여 사는 곳"
     },
     {
      "hanja": "市民",
-     "reading": "시민"
+     "reading": "시민",
+     "mean": "도시에 사는 사람"
     }
-   ]
+   ],
+   "sentence": "아침 市場에 가서 채소를 샀다.",
+   "sentenceWord": "市場"
   },
   {
    "id": "h078",
@@ -3023,17 +3419,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "食卓",
-     "reading": "식탁"
+     "reading": "식탁",
+     "mean": "밥을 먹는 상"
     },
     {
      "hanja": "食事",
-     "reading": "식사"
+     "reading": "식사",
+     "mean": "음식을 먹음"
     },
     {
      "hanja": "食品",
-     "reading": "식품"
+     "reading": "식품",
+     "mean": "먹을거리"
     }
-   ]
+   ],
+   "sentence": "천천히 食事를 하면 몸에 좋다.",
+   "sentenceWord": "食事"
   },
   {
    "id": "h079",
@@ -3061,17 +3462,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "安全",
-     "reading": "안전"
+     "reading": "안전",
+     "mean": "위험이 없음"
     },
     {
      "hanja": "安心",
-     "reading": "안심"
+     "reading": "안심",
+     "mean": "마음을 놓음"
     },
     {
      "hanja": "安定",
-     "reading": "안정"
+     "reading": "안정",
+     "mean": "흔들리지 않고 고름"
     }
-   ]
+   ],
+   "sentence": "등교할 때 安全에 조심한다.",
+   "sentenceWord": "安全"
   },
   {
    "id": "h080",
@@ -3098,17 +3504,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "午前",
-     "reading": "오전"
+     "reading": "오전",
+     "mean": "낮 열두 시 전"
     },
     {
      "hanja": "午後",
-     "reading": "오후"
+     "reading": "오후",
+     "mean": "낮 열두 시 후"
     },
     {
      "hanja": "正午",
-     "reading": "정오"
+     "reading": "정오",
+     "mean": "낮 열두 시"
     }
-   ]
+   ],
+   "sentence": "午前에는 공부를 하고 午後에는 논다.",
+   "sentenceWord": "午前"
   },
   {
    "id": "h081",
@@ -3136,17 +3547,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "右側",
-     "reading": "우측"
+     "reading": "우측",
+     "mean": "오른쪽"
     },
     {
      "hanja": "左右",
-     "reading": "좌우"
+     "reading": "좌우",
+     "mean": "왼쪽과 오른쪽"
     },
     {
      "hanja": "右方",
-     "reading": "우방"
+     "reading": "우방",
+     "mean": "오른쪽 방향"
     }
-   ]
+   ],
+   "sentence": "길 右側으로 걸어가면 도서관이 나온다.",
+   "sentenceWord": "右側"
   },
   {
    "id": "h082",
@@ -3173,17 +3589,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "子女",
-     "reading": "자녀"
+     "reading": "자녀",
+     "mean": "아들딸"
     },
     {
      "hanja": "帽子",
-     "reading": "모자"
+     "reading": "모자",
+     "mean": "머리에 쓰는 것"
     },
     {
      "hanja": "男子",
-     "reading": "남자"
+     "reading": "남자",
+     "mean": "남자"
     }
-   ]
+   ],
+   "sentence": "달리기 男子 부문에서 우승했다.",
+   "sentenceWord": "男子"
   },
   {
    "id": "h083",
@@ -3210,17 +3631,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "自己",
-     "reading": "자기"
+     "reading": "자기",
+     "mean": "자기 자신"
     },
     {
      "hanja": "自然",
-     "reading": "자연"
+     "reading": "자연",
+     "mean": "사람이 손대지 않은 세상"
     },
     {
      "hanja": "自動",
-     "reading": "자동"
+     "reading": "자동",
+     "mean": "스스로 움직임"
     }
-   ]
+   ],
+   "sentence": "나는 自然 속에서 노는 것을 좋아한다.",
+   "sentenceWord": "自然"
   },
   {
    "id": "h084",
@@ -3248,17 +3674,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "場所",
-     "reading": "장소"
+     "reading": "장소",
+     "mean": "자리나 곳"
     },
     {
      "hanja": "市場",
-     "reading": "시장"
+     "reading": "시장",
+     "mean": "물건을 사고파는 곳"
     },
     {
      "hanja": "現場",
-     "reading": "현장"
+     "reading": "현장",
+     "mean": "일이 일어나는 곳"
     }
-   ]
+   ],
+   "sentence": "조용히 공부할 場所를 찾았다.",
+   "sentenceWord": "場所"
   },
   {
    "id": "h085",
@@ -3287,17 +3718,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "電話",
-     "reading": "전화"
+     "reading": "전화",
+     "mean": "소리를 주고받는 기계"
     },
     {
      "hanja": "電氣",
-     "reading": "전기"
+     "reading": "전기",
+     "mean": "빛과 열을 내는 에너지"
     },
     {
      "hanja": "電子",
-     "reading": "전자"
+     "reading": "전자",
+     "mean": "원자 속의 작은 입자"
     }
-   ]
+   ],
+   "sentence": "저녁에 할머니께 電話를 드렸다.",
+   "sentenceWord": "電話"
   },
   {
    "id": "h086",
@@ -3327,17 +3763,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "前後",
-     "reading": "전후"
+     "reading": "전후",
+     "mean": "앞과 뒤"
     },
     {
      "hanja": "以前",
-     "reading": "이전"
+     "reading": "이전",
+     "mean": "그보다 앞선 때"
     },
     {
      "hanja": "前進",
-     "reading": "전진"
+     "reading": "전진",
+     "mean": "앞으로 나아감"
     }
-   ]
+   ],
+   "sentence": "그 일이 있은 前後로 마음이 달라졌다.",
+   "sentenceWord": "前後"
   },
   {
    "id": "h087",
@@ -3365,17 +3806,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "全部",
-     "reading": "전부"
+     "reading": "전부",
+     "mean": "모두"
     },
     {
      "hanja": "完全",
-     "reading": "완전"
+     "reading": "완전",
+     "mean": "빠짐없이 온전함"
     },
     {
      "hanja": "全體",
-     "reading": "전체"
+     "reading": "전체",
+     "mean": "모두"
     }
-   ]
+   ],
+   "sentence": "오늘의 미션을 完全하게 해냈다.",
+   "sentenceWord": "完全"
   },
   {
    "id": "h088",
@@ -3403,17 +3849,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "正直",
-     "reading": "정직"
+     "reading": "정직",
+     "mean": "바르고 곧음"
     },
     {
      "hanja": "正確",
-     "reading": "정확"
+     "reading": "정확",
+     "mean": "틀림없음"
     },
     {
      "hanja": "正常",
-     "reading": "정상"
+     "reading": "정상",
+     "mean": "바른 상태"
     }
-   ]
+   ],
+   "sentence": "나는 正直한 사람이 되고 싶다.",
+   "sentenceWord": "正直"
   },
   {
    "id": "h089",
@@ -3440,17 +3891,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "足下",
-     "reading": "족하"
+     "reading": "족하",
+     "mean": "발 아래"
     },
     {
      "hanja": "不足",
-     "reading": "부족"
+     "reading": "부족",
+     "mean": "모자람"
     },
     {
      "hanja": "滿足",
-     "reading": "만족"
+     "reading": "만족",
+     "mean": "흐뭇하게 여김"
     }
-   ]
+   ],
+   "sentence": "오늘 결과에 滿足한다.",
+   "sentenceWord": "滿足"
   },
   {
    "id": "h090",
@@ -3478,17 +3934,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "左側",
-     "reading": "좌측"
+     "reading": "좌측",
+     "mean": "왼쪽"
     },
     {
      "hanja": "左右",
-     "reading": "좌우"
+     "reading": "좌우",
+     "mean": "왼쪽과 오른쪽"
     },
     {
      "hanja": "左方",
-     "reading": "좌방"
+     "reading": "좌방",
+     "mean": "왼쪽 방향"
     }
-   ]
+   ],
+   "sentence": "교실 左側에 칠판이 있다.",
+   "sentenceWord": "左側"
   },
   {
    "id": "h091",
@@ -3517,17 +3978,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "直接",
-     "reading": "직접"
+     "reading": "직접",
+     "mean": "사이에 다른 것을 두지 않음"
     },
     {
      "hanja": "直線",
-     "reading": "직선"
+     "reading": "직선",
+     "mean": "곧은 선"
     },
     {
      "hanja": "正直",
-     "reading": "정직"
+     "reading": "정직",
+     "mean": "바르고 곧음"
     }
-   ]
+   ],
+   "sentence": "선생님께 直接 여쭈어보았다.",
+   "sentenceWord": "直接"
   },
   {
    "id": "h092",
@@ -3555,17 +4021,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "平和",
-     "reading": "평화"
+     "reading": "평화",
+     "mean": "다툼 없이 조용함"
     },
     {
      "hanja": "水平",
-     "reading": "수평"
+     "reading": "수평",
+     "mean": "물처럼 평평함"
     },
     {
      "hanja": "平日",
-     "reading": "평일"
+     "reading": "평일",
+     "mean": "일요일·공휴일이 아닌 날"
     }
-   ]
+   ],
+   "sentence": "우리 모두 平和를 바란다.",
+   "sentenceWord": "平和"
   },
   {
    "id": "h093",
@@ -3592,17 +4063,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "上下",
-     "reading": "상하"
+     "reading": "상하",
+     "mean": "위와 아래"
     },
     {
      "hanja": "下級",
-     "reading": "하급"
+     "reading": "하급",
+     "mean": "낮은 등급"
     },
     {
      "hanja": "以下",
-     "reading": "이하"
+     "reading": "이하",
+     "mean": "그보다 아래"
     }
-   ]
+   ],
+   "sentence": "계단을 上下하며 뛰어놀았다.",
+   "sentenceWord": "上下"
   },
   {
    "id": "h094",
@@ -3632,17 +4108,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "漢江",
-     "reading": "한강"
+     "reading": "한강",
+     "mean": "서울을 지나는 강"
     },
     {
      "hanja": "漢字",
-     "reading": "한자"
+     "reading": "한자",
+     "mean": "중국에서 생겨난 글자"
     },
     {
      "hanja": "漢文",
-     "reading": "한문"
+     "reading": "한문",
+     "mean": "한자로 쓴 글"
     }
-   ]
+   ],
+   "sentence": "오늘 漢字를 다섯 개 배웠다.",
+   "sentenceWord": "漢字"
   },
   {
    "id": "h095",
@@ -3671,17 +4152,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "海洋",
-     "reading": "해양"
+     "reading": "해양",
+     "mean": "넓고 깊은 바다"
     },
     {
      "hanja": "海水",
-     "reading": "해수"
+     "reading": "해수",
+     "mean": "바닷물"
     },
     {
      "hanja": "海外",
-     "reading": "해외"
+     "reading": "해외",
+     "mean": "바다 밖 다른 나라"
     }
-   ]
+   ],
+   "sentence": "넓은 海洋을 바라보며 감탄했다.",
+   "sentenceWord": "海洋"
   },
   {
    "id": "h096",
@@ -3709,17 +4195,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "會話",
-     "reading": "회화"
+     "reading": "회화",
+     "mean": "서로 이야기함"
     },
     {
      "hanja": "電話",
-     "reading": "전화"
+     "reading": "전화",
+     "mean": "소리를 주고받는 기계"
     },
     {
      "hanja": "童話",
-     "reading": "동화"
+     "reading": "동화",
+     "mean": "어린이를 위한 꾸며 낸 이야기"
     }
-   ]
+   ],
+   "sentence": "외국 친구와 영어로 會話를 나눴다.",
+   "sentenceWord": "會話"
   },
   {
    "id": "h097",
@@ -3747,17 +4238,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "活動",
-     "reading": "활동"
+     "reading": "활동",
+     "mean": "힘써 움직임"
     },
     {
      "hanja": "生活",
-     "reading": "생활"
+     "reading": "생활",
+     "mean": "살아가는 일"
     },
     {
      "hanja": "活用",
-     "reading": "활용"
+     "reading": "활용",
+     "mean": "잘 써서 이롭게 함"
     }
-   ]
+   ],
+   "sentence": "규칙적인 生活이 몸에 좋다.",
+   "sentenceWord": "生活"
   },
   {
    "id": "h098",
@@ -3785,17 +4281,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "孝道",
-     "reading": "효도"
+     "reading": "효도",
+     "mean": "부모를 정성껏 섬김"
     },
     {
      "hanja": "孝心",
-     "reading": "효심"
+     "reading": "효심",
+     "mean": "부모를 섬기는 마음"
     },
     {
      "hanja": "孝行",
-     "reading": "효행"
+     "reading": "효행",
+     "mean": "부모에게 잘하는 착한 일"
     }
-   ]
+   ],
+   "sentence": "할머니께 자주 전화하는 것은 孝道다.",
+   "sentenceWord": "孝道"
   },
   {
    "id": "h099",
@@ -3824,17 +4325,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "後半",
-     "reading": "후반"
+     "reading": "후반",
+     "mean": "뒤쪽 절반"
     },
     {
      "hanja": "午後",
-     "reading": "오후"
+     "reading": "오후",
+     "mean": "낮 열두 시 후"
     },
     {
      "hanja": "最後",
-     "reading": "최후"
+     "reading": "최후",
+     "mean": "맨 마지막"
     }
-   ]
+   ],
+   "sentence": "경기의 後半에 우리 팀이 이겼다.",
+   "sentenceWord": "後半"
   },
   {
    "id": "h100",
@@ -3862,17 +4368,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "歌手",
-     "reading": "가수"
+     "reading": "가수",
+     "mean": "노래하는 사람"
     },
     {
      "hanja": "歌唱",
-     "reading": "가창"
+     "reading": "가창",
+     "mean": "노래를 부름"
     },
     {
      "hanja": "歌詞",
-     "reading": "가사"
+     "reading": "가사",
+     "mean": "노랫말"
     }
-   ]
+   ],
+   "sentence": "그 歌手는 노래를 참 잘한다.",
+   "sentenceWord": "歌手"
   },
   {
    "id": "h101",
@@ -3899,17 +4410,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "入口",
-     "reading": "입구"
+     "reading": "입구",
+     "mean": "들어가는 곳"
     },
     {
      "hanja": "出口",
-     "reading": "출구"
+     "reading": "출구",
+     "mean": "나가는 곳"
     },
     {
      "hanja": "口號",
-     "reading": "구호"
+     "reading": "구호",
+     "mean": "외치는 짧은 말"
     }
-   ]
+   ],
+   "sentence": "공원 入口에서 친구를 만났다.",
+   "sentenceWord": "入口"
   },
   {
    "id": "h102",
@@ -3937,17 +4453,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "國旗",
-     "reading": "국기"
+     "reading": "국기",
+     "mean": "나라를 상징하는 기"
     },
     {
      "hanja": "旗幟",
-     "reading": "기치"
+     "reading": "기치",
+     "mean": "깃발"
     },
     {
      "hanja": "旗手",
-     "reading": "기수"
+     "reading": "기수",
+     "mean": "깃발을 드는 사람"
     }
-   ]
+   ],
+   "sentence": "운동장에 國旗가 펄럭인다.",
+   "sentenceWord": "國旗"
   },
   {
    "id": "h103",
@@ -3976,17 +4497,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "同一",
-     "reading": "동일"
+     "reading": "동일",
+     "mean": "똑같음"
     },
     {
      "hanja": "共同",
-     "reading": "공동"
+     "reading": "공동",
+     "mean": "여럿이 함께 함"
     },
     {
      "hanja": "同意",
-     "reading": "동의"
+     "reading": "동의",
+     "mean": "같은 뜻으로 찬성함"
     }
-   ]
+   ],
+   "sentence": "우리는 共同으로 프로젝트를 마쳤다.",
+   "sentenceWord": "共同"
   },
   {
    "id": "h104",
@@ -4016,17 +4542,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "洞窟",
-     "reading": "동굴"
+     "reading": "동굴",
+     "mean": "산이나 땅속에 뚫린 큰 구멍"
     },
     {
      "hanja": "洞察",
-     "reading": "동찰"
+     "reading": "동찰",
+     "mean": "깊이 살펴 앎"
     },
     {
      "hanja": "空洞",
-     "reading": "공동"
+     "reading": "공동",
+     "mean": "속이 빈 구멍"
     }
-   ]
+   ],
+   "sentence": "깊은 洞窟 안이 시원했다.",
+   "sentenceWord": "洞窟"
   },
   {
    "id": "h105",
@@ -4054,17 +4585,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "冬季",
-     "reading": "동계"
+     "reading": "동계",
+     "mean": "겨울철"
     },
     {
      "hanja": "冬至",
-     "reading": "동지"
+     "reading": "동지",
+     "mean": "밤이 가장 긴 날"
     },
     {
      "hanja": "冬眠",
-     "reading": "동면"
+     "reading": "동면",
+     "mean": "겨울잠"
     }
-   ]
+   ],
+   "sentence": "冬季에는 눈이 많이 온다.",
+   "sentenceWord": "冬季"
   },
   {
    "id": "h106",
@@ -4092,17 +4628,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "登山",
-     "reading": "등산"
+     "reading": "등산",
+     "mean": "산에 오름"
     },
     {
      "hanja": "登校",
-     "reading": "등교"
+     "reading": "등교",
+     "mean": "학교에 감"
     },
     {
      "hanja": "登記",
-     "reading": "등기"
+     "reading": "등기",
+     "mean": "법에 따라 적어 두는 일"
     }
-   ]
+   ],
+   "sentence": "가을에 登山을 가고 싶다.",
+   "sentenceWord": "登山"
   },
   {
    "id": "h107",
@@ -4130,17 +4671,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "來日",
-     "reading": "내일"
+     "reading": "내일",
+     "mean": "오늘의 다음 날"
     },
     {
      "hanja": "往來",
-     "reading": "왕래"
+     "reading": "왕래",
+     "mean": "오고 감"
     },
     {
      "hanja": "未來",
-     "reading": "미래"
+     "reading": "미래",
+     "mean": "앞으로 올 때"
     }
-   ]
+   ],
+   "sentence": "나는 未來의 내 모습을 상상했다.",
+   "sentenceWord": "未來"
   },
   {
    "id": "h108",
@@ -4168,17 +4714,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "老人",
-     "reading": "노인"
+     "reading": "노인",
+     "mean": "나이 든 사람"
     },
     {
      "hanja": "老年",
-     "reading": "노년"
+     "reading": "노년",
+     "mean": "늙은 시기"
     },
     {
      "hanja": "老衰",
-     "reading": "노쇠"
+     "reading": "노쇠",
+     "mean": "늙어 약해짐"
     }
-   ]
+   ],
+   "sentence": "버스에서 老人에게 자리를 양보했다.",
+   "sentenceWord": "老人"
   },
   {
    "id": "h109",
@@ -4206,17 +4757,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "里長",
-     "reading": "이장"
+     "reading": "이장",
+     "mean": "마을의 우두머리"
     },
     {
      "hanja": "故里",
-     "reading": "고리"
+     "reading": "고리",
+     "mean": "고향"
     },
     {
      "hanja": "万里",
-     "reading": "만리"
+     "reading": "만리",
+     "mean": "아주 먼 길"
     }
-   ]
+   ],
+   "sentence": "우리 마을 里長님은 친절하시다.",
+   "sentenceWord": "里長"
   },
   {
    "id": "h110",
@@ -4244,17 +4800,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "森林",
-     "reading": "삼림"
+     "reading": "삼림",
+     "mean": "나무가 울창한 숲"
     },
     {
      "hanja": "林業",
-     "reading": "임업"
+     "reading": "임업",
+     "mean": "숲을 가꾸어 나무를 얻는 일"
     },
     {
      "hanja": "林道",
-     "reading": "임도"
+     "reading": "임도",
+     "mean": "숲속의 길"
     }
-   ]
+   ],
+   "sentence": "비가 많이 오는 곳에는 울창한 森林이 있다.",
+   "sentenceWord": "森林"
   },
   {
    "id": "h111",
@@ -4281,17 +4842,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "顔面",
-     "reading": "안면"
+     "reading": "안면",
+     "mean": "얼굴"
     },
     {
      "hanja": "面談",
-     "reading": "면담"
+     "reading": "면담",
+     "mean": "마주 보고 이야기함"
     },
     {
      "hanja": "場面",
-     "reading": "장면"
+     "reading": "장면",
+     "mean": "어떤 일이 벌어지는 모습"
     }
-   ]
+   ],
+   "sentence": "영화의 마지막 場面이 기억에 남는다.",
+   "sentenceWord": "場面"
   },
   {
    "id": "h112",
@@ -4320,17 +4886,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "生命",
-     "reading": "생명"
+     "reading": "생명",
+     "mean": "살아 있는 목숨"
     },
     {
      "hanja": "命令",
-     "reading": "명령"
+     "reading": "명령",
+     "mean": "윗사람이 내리는 말"
     },
     {
      "hanja": "運命",
-     "reading": "운명"
+     "reading": "운명",
+     "mean": "정해진 삶의 길"
     }
-   ]
+   ],
+   "sentence": "작은 풀도 소중한 生命이다.",
+   "sentenceWord": "生命"
   },
   {
    "id": "h113",
@@ -4357,17 +4928,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "文章",
-     "reading": "문장"
+     "reading": "문장",
+     "mean": "말을 글로 이어 쓴 것"
     },
     {
      "hanja": "文化",
-     "reading": "문화"
+     "reading": "문화",
+     "mean": "사회가 이어 온 생활과 예술"
     },
     {
      "hanja": "文字",
-     "reading": "문자"
+     "reading": "문자",
+     "mean": "글자"
     }
-   ]
+   ],
+   "sentence": "오늘 배운 漢字로 짧은 文章을 지었다.",
+   "sentenceWord": "文章"
   },
   {
    "id": "h114",
@@ -4395,17 +4971,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "質問",
-     "reading": "질문"
+     "reading": "질문",
+     "mean": "묻는 말"
     },
     {
      "hanja": "問題",
-     "reading": "문제"
+     "reading": "문제",
+     "mean": "풀거나 해결해야 할 일"
     },
     {
      "hanja": "訪問",
-     "reading": "방문"
+     "reading": "방문",
+     "mean": "남의 집이나 곳을 찾아감"
     }
-   ]
+   ],
+   "sentence": "수업 시간에 선생님께 質問했다.",
+   "sentenceWord": "質問"
   },
   {
    "id": "h115",
@@ -4433,17 +5014,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "百萬",
-     "reading": "백만"
+     "reading": "백만",
+     "mean": "천의 천 배"
     },
     {
      "hanja": "百姓",
-     "reading": "백성"
+     "reading": "백성",
+     "mean": "나라의 국민"
     },
     {
      "hanja": "百貨",
-     "reading": "백화"
+     "reading": "백화",
+     "mean": "온갖 물건"
     }
-   ]
+   ],
+   "sentence": "그 상품은 百萬 원이나 했다.",
+   "sentenceWord": "百萬"
   },
   {
    "id": "h116",
@@ -4471,17 +5057,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "工夫",
-     "reading": "공부"
+     "reading": "공부",
+     "mean": "배워서 익히는 일"
     },
     {
      "hanja": "夫婦",
-     "reading": "부부"
+     "reading": "부부",
+     "mean": "남편과 아내"
     },
     {
      "hanja": "大夫",
-     "reading": "대부"
+     "reading": "대부",
+     "mean": "옛날 높은 벼슬을 한 사람"
     }
-   ]
+   ],
+   "sentence": "우리 부모님은 사이가 좋은 夫婦이시다.",
+   "sentenceWord": "夫婦"
   },
   {
    "id": "h117",
@@ -4510,17 +5101,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "計算",
-     "reading": "계산"
+     "reading": "계산",
+     "mean": "셈을 함"
     },
     {
      "hanja": "算術",
-     "reading": "산술"
+     "reading": "산술",
+     "mean": "셈하는 방법"
     },
     {
      "hanja": "暗算",
-     "reading": "암산"
+     "reading": "암산",
+     "mean": "머릿속으로 셈함"
     }
-   ]
+   ],
+   "sentence": "장을 본 뒤 값을 計算했다.",
+   "sentenceWord": "計算"
   },
   {
    "id": "h118",
@@ -4547,17 +5143,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "色別",
-     "reading": "색별"
+     "reading": "색별",
+     "mean": "색깔에 따라 나눔"
     },
     {
      "hanja": "色彩",
-     "reading": "색채"
+     "reading": "색채",
+     "mean": "빛깔"
     },
     {
      "hanja": "特色",
-     "reading": "특색"
+     "reading": "특색",
+     "mean": "남다른 특징"
     }
-   ]
+   ],
+   "sentence": "가을 단풍의 色彩가 참 곱다.",
+   "sentenceWord": "色彩"
   },
   {
    "id": "h119",
@@ -4584,17 +5185,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "夕陽",
-     "reading": "석양"
+     "reading": "석양",
+     "mean": "저녁 해"
     },
     {
      "hanja": "朝夕",
-     "reading": "조석"
+     "reading": "조석",
+     "mean": "아침과 저녁"
     },
     {
      "hanja": "夕食",
-     "reading": "석식"
+     "reading": "석식",
+     "mean": "저녁 밥"
     }
-   ]
+   ],
+   "sentence": "바다 위로 夕陽이 천천히 졌다.",
+   "sentenceWord": "夕陽"
   },
   {
    "id": "h120",
@@ -4622,17 +5228,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "少年",
-     "reading": "소년"
+     "reading": "소년",
+     "mean": "소년기 남자아이"
     },
     {
      "hanja": "減少",
-     "reading": "감소"
+     "reading": "감소",
+     "mean": "줄어듦"
     },
     {
      "hanja": "多少",
-     "reading": "다소"
+     "reading": "다소",
+     "mean": "조금"
     }
-   ]
+   ],
+   "sentence": "그 少年은 책을 아주 좋아한다.",
+   "sentenceWord": "少年"
   },
   {
    "id": "h121",
@@ -4660,17 +5271,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "住所",
-     "reading": "주소"
+     "reading": "주소",
+     "mean": "사는 곳의 위치"
     },
     {
      "hanja": "場所",
-     "reading": "장소"
+     "reading": "장소",
+     "mean": "자리나 곳"
     },
     {
      "hanja": "所持",
-     "reading": "소지"
+     "reading": "소지",
+     "mean": "지니고 있음"
     }
-   ]
+   ],
+   "sentence": "내 住所를 친구에게 알려 주었다.",
+   "sentenceWord": "住所"
   },
   {
    "id": "h122",
@@ -4698,17 +5314,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "數字",
-     "reading": "숫자"
+     "reading": "숫자",
+     "mean": "수를 나타내는 글자"
     },
     {
      "hanja": "數學",
-     "reading": "수학"
+     "reading": "수학",
+     "mean": "수와 셈을 다루는 학문"
     },
     {
      "hanja": "多數",
-     "reading": "다수"
+     "reading": "다수",
+     "mean": "많은 수"
     }
-   ]
+   ],
+   "sentence": "내가 좋아하는 數字는 일곱이다.",
+   "sentenceWord": "數字"
   },
   {
    "id": "h123",
@@ -4736,17 +5357,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "植物",
-     "reading": "식물"
+     "reading": "식물",
+     "mean": "땅에 뿌리를 내리고 자라는 생물"
     },
     {
      "hanja": "植樹",
-     "reading": "식수"
+     "reading": "식수",
+     "mean": "나무를 심음"
     },
     {
      "hanja": "植民",
-     "reading": "식민"
+     "reading": "식민",
+     "mean": "다른 나라 땅을 빼앗아 다스림"
     }
-   ]
+   ],
+   "sentence": "우리 집 베란다에 植物을 키운다.",
+   "sentenceWord": "植物"
   },
   {
    "id": "h124",
@@ -4773,17 +5399,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "中心",
-     "reading": "중심"
+     "reading": "중심",
+     "mean": "한가운데"
     },
     {
      "hanja": "關心",
-     "reading": "관심"
+     "reading": "관심",
+     "mean": "마음을 기울여 살핌"
     },
     {
      "hanja": "安心",
-     "reading": "안심"
+     "reading": "안심",
+     "mean": "마음을 놓음"
     }
-   ]
+   ],
+   "sentence": "나는 별과 우주에 關心이 많다.",
+   "sentenceWord": "關心"
   },
   {
    "id": "h125",
@@ -4811,17 +5442,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "言語",
-     "reading": "언어"
+     "reading": "언어",
+     "mean": "말"
     },
     {
      "hanja": "英語",
-     "reading": "영어"
+     "reading": "영어",
+     "mean": "영국과 미국 사람의 말"
     },
     {
      "hanja": "國語",
-     "reading": "국어"
+     "reading": "국어",
+     "mean": "한 나라의 말"
     }
-   ]
+   ],
+   "sentence": "오늘 國語 시간에 시를 배웠다.",
+   "sentenceWord": "國語"
   },
   {
    "id": "h126",
@@ -4849,17 +5485,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "自然",
-     "reading": "자연"
+     "reading": "자연",
+     "mean": "사람이 손대지 않은 세상"
     },
     {
      "hanja": "果然",
-     "reading": "과연"
+     "reading": "과연",
+     "mean": "정말 그런지"
     },
     {
      "hanja": "偶然",
-     "reading": "우연"
+     "reading": "우연",
+     "mean": "뜻하지 않게 일어남"
     }
-   ]
+   ],
+   "sentence": "우리는 自然을 지켜야 한다.",
+   "sentenceWord": "自然"
   },
   {
    "id": "h127",
@@ -4887,17 +5528,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "有名",
-     "reading": "유명"
+     "reading": "유명",
+     "mean": "이름이 널리 알려짐"
     },
     {
      "hanja": "所有",
-     "reading": "소유"
+     "reading": "소유",
+     "mean": "자기 것으로 가짐"
     },
     {
      "hanja": "有效",
-     "reading": "유효"
+     "reading": "유효",
+     "mean": "효력이 있음"
     }
-   ]
+   ],
+   "sentence": "그 운동선수는 아주 有名하다.",
+   "sentenceWord": "有名"
   },
   {
    "id": "h128",
@@ -4925,17 +5571,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "敎育",
-     "reading": "교육"
+     "reading": "교육",
+     "mean": "가르치고 기르는 일"
     },
     {
      "hanja": "體育",
-     "reading": "체육"
+     "reading": "체육",
+     "mean": "몸을 튼튼히 하는 교육"
     },
     {
      "hanja": "養育",
-     "reading": "양육"
+     "reading": "양육",
+     "mean": "길러 냄"
     }
-   ]
+   ],
+   "sentence": "體育 시간에는 축구를 했다.",
+   "sentenceWord": "體育"
   },
   {
    "id": "h129",
@@ -4963,17 +5614,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "邑內",
-     "reading": "읍내"
+     "reading": "읍내",
+     "mean": "읍 안"
     },
     {
      "hanja": "邑長",
-     "reading": "읍장"
+     "reading": "읍장",
+     "mean": "읍의 우두머리"
     },
     {
      "hanja": "邑外",
-     "reading": "읍외"
+     "reading": "읍외",
+     "mean": "읍 바깥"
     }
-   ]
+   ],
+   "sentence": "우리 집은 邑內에 있다.",
+   "sentenceWord": "邑內"
   },
   {
    "id": "h130",
@@ -5000,17 +5656,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "入口",
-     "reading": "입구"
+     "reading": "입구",
+     "mean": "들어가는 곳"
     },
     {
      "hanja": "收入",
-     "reading": "수입"
+     "reading": "수입",
+     "mean": "들어오는 돈"
     },
     {
      "hanja": "入學",
-     "reading": "입학"
+     "reading": "입학",
+     "mean": "학교에 들어감"
     }
-   ]
+   ],
+   "sentence": "영화관 入口에는 사람이 많았다.",
+   "sentenceWord": "入口"
   },
   {
    "id": "h131",
@@ -5038,17 +5699,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "文字",
-     "reading": "문자"
+     "reading": "문자",
+     "mean": "글자"
     },
     {
      "hanja": "字典",
-     "reading": "자전"
+     "reading": "자전",
+     "mean": "글자를 풀이해 놓은 책"
     },
     {
      "hanja": "數字",
-     "reading": "숫자"
+     "reading": "숫자",
+     "mean": "수를 나타내는 글자"
     }
-   ]
+   ],
+   "sentence": "모르는 글자는 字典에서 찾았다.",
+   "sentenceWord": "字典"
   },
   {
    "id": "h132",
@@ -5076,17 +5742,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "祖父",
-     "reading": "조부"
+     "reading": "조부",
+     "mean": "할아버지"
     },
     {
      "hanja": "祖國",
-     "reading": "조국"
+     "reading": "조국",
+     "mean": "조상 대대로 살아온 나라"
     },
     {
      "hanja": "祖先",
-     "reading": "조선"
+     "reading": "조선",
+     "mean": "조상"
     }
-   ]
+   ],
+   "sentence": "우리에게 祖國은 하나뿐이다.",
+   "sentenceWord": "祖國"
   },
   {
    "id": "h133",
@@ -5114,17 +5785,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "住所",
-     "reading": "주소"
+     "reading": "주소",
+     "mean": "사는 곳의 위치"
     },
     {
      "hanja": "居住",
-     "reading": "거주"
+     "reading": "거주",
+     "mean": "살아 묵음"
     },
     {
      "hanja": "住居",
-     "reading": "주거"
+     "reading": "주거",
+     "mean": "사는 집"
     }
-   ]
+   ],
+   "sentence": "편지를 받을 住所를 적었다.",
+   "sentenceWord": "住所"
   },
   {
    "id": "h134",
@@ -5152,17 +5828,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "主人",
-     "reading": "주인"
+     "reading": "주인",
+     "mean": "물건의 임자"
     },
     {
      "hanja": "主義",
-     "reading": "주의"
+     "reading": "주의",
+     "mean": "굳게 지키는 생각"
     },
     {
      "hanja": "民主",
-     "reading": "민주"
+     "reading": "민주",
+     "mean": "백성이 나라의 주인이 됨"
     }
-   ]
+   ],
+   "sentence": "그 집 主人은 인사성이 밝다.",
+   "sentenceWord": "主人"
   },
   {
    "id": "h135",
@@ -5190,17 +5871,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "重要",
-     "reading": "중요"
+     "reading": "중요",
+     "mean": "꼭 필요하고 소중함"
     },
     {
      "hanja": "重力",
-     "reading": "중력"
+     "reading": "중력",
+     "mean": "물건을 땅으로 끌어당기는 힘"
     },
     {
      "hanja": "尊重",
-     "reading": "존중"
+     "reading": "존중",
+     "mean": "높이고 귀하게 여김"
     }
-   ]
+   ],
+   "sentence": "약속을 지키는 것은 重要하다.",
+   "sentenceWord": "重要"
   },
   {
    "id": "h136",
@@ -5228,17 +5914,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "新聞紙",
-     "reading": "신문지"
+     "reading": "신문지",
+     "mean": "신문을 찍어 내는 종이"
     },
     {
      "hanja": "紙幣",
-     "reading": "지폐"
+     "reading": "지폐",
+     "mean": "종이로 만든 돈"
     },
     {
      "hanja": "紙張",
-     "reading": "지장"
+     "reading": "지장",
+     "mean": "종잇장"
     }
-   ]
+   ],
+   "sentence": "상자를 新聞紙로 감쌌다.",
+   "sentenceWord": "新聞紙"
   },
   {
    "id": "h137",
@@ -5266,17 +5957,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "地球",
-     "reading": "지구"
+     "reading": "지구",
+     "mean": "우리가 사는 둥근 별"
     },
     {
      "hanja": "地面",
-     "reading": "지면"
+     "reading": "지면",
+     "mean": "땅의 거죽"
     },
     {
      "hanja": "土地",
-     "reading": "토지"
+     "reading": "토지",
+     "mean": "땅"
     }
-   ]
+   ],
+   "sentence": "우리는 地球를 아껴야 한다.",
+   "sentenceWord": "地球"
   },
   {
    "id": "h138",
@@ -5304,17 +6000,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "千萬",
-     "reading": "천만"
+     "reading": "천만",
+     "mean": "천의 천 배"
     },
     {
      "hanja": "千里",
-     "reading": "천리"
+     "reading": "천리",
+     "mean": "아주 먼 거리"
     },
     {
      "hanja": "二千",
-     "reading": "이천"
+     "reading": "이천",
+     "mean": "이천"
     }
-   ]
+   ],
+   "sentence": "그의 도움은 千萬 원보다 소중했다.",
+   "sentenceWord": "千萬"
   },
   {
    "id": "h139",
@@ -5342,17 +6043,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "天地",
-     "reading": "천지"
+     "reading": "천지",
+     "mean": "하늘과 땅"
     },
     {
      "hanja": "天下",
-     "reading": "천하"
+     "reading": "천하",
+     "mean": "온 세상"
     },
     {
      "hanja": "天氣",
-     "reading": "천기"
+     "reading": "천기",
+     "mean": "그날의 하늘 기운"
     }
-   ]
+   ],
+   "sentence": "봄이 오니 天地가 새로워졌다.",
+   "sentenceWord": "天地"
   },
   {
    "id": "h140",
@@ -5379,17 +6085,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "山川",
-     "reading": "산천"
+     "reading": "산천",
+     "mean": "산과 내"
     },
     {
      "hanja": "河川",
-     "reading": "하천"
+     "reading": "하천",
+     "mean": "큰 물줄기"
     },
     {
      "hanja": "川流",
-     "reading": "천류"
+     "reading": "천류",
+     "mean": "냇물의 흐름"
     }
-   ]
+   ],
+   "sentence": "우리 고장은 山川이 아름답다.",
+   "sentenceWord": "山川"
   },
   {
    "id": "h141",
@@ -5417,17 +6128,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "草原",
-     "reading": "초원"
+     "reading": "초원",
+     "mean": "풀이 무성한 넓은 들"
     },
     {
      "hanja": "草木",
-     "reading": "초목"
+     "reading": "초목",
+     "mean": "풀과 나무"
     },
     {
      "hanja": "除草",
-     "reading": "제초"
+     "reading": "제초",
+     "mean": "풀을 뽑아 없앰"
     }
-   ]
+   ],
+   "sentence": "소들이 넓은 草原에서 풀을 뜯는다.",
+   "sentenceWord": "草原"
   },
   {
    "id": "h142",
@@ -5455,17 +6171,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "農村",
-     "reading": "농촌"
+     "reading": "농촌",
+     "mean": "농사짓는 마을"
     },
     {
      "hanja": "村長",
-     "reading": "촌장"
+     "reading": "촌장",
+     "mean": "마을의 우두머리"
     },
     {
      "hanja": "漁村",
-     "reading": "어촌"
+     "reading": "어촌",
+     "mean": "물고기를 잡아 사는 마을"
     }
-   ]
+   ],
+   "sentence": "할머니는 農村에서 사신다.",
+   "sentenceWord": "農村"
   },
   {
    "id": "h143",
@@ -5493,17 +6214,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "秋季",
-     "reading": "추계"
+     "reading": "추계",
+     "mean": "가을철"
     },
     {
      "hanja": "秋夕",
-     "reading": "추석"
+     "reading": "추석",
+     "mean": "음력 팔월 보름 한가위"
     },
     {
      "hanja": "春秋",
-     "reading": "춘추"
+     "reading": "춘추",
+     "mean": "봄과 가을"
     }
-   ]
+   ],
+   "sentence": "秋季에는 하늘이 높고 맑다.",
+   "sentenceWord": "秋季"
   },
   {
    "id": "h144",
@@ -5532,17 +6258,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "春季",
-     "reading": "춘계"
+     "reading": "춘계",
+     "mean": "봄철"
     },
     {
      "hanja": "春日",
-     "reading": "춘일"
+     "reading": "춘일",
+     "mean": "봄날"
     },
     {
      "hanja": "青春",
-     "reading": "청춘"
+     "reading": "청춘",
+     "mean": "젊은 시절"
     }
-   ]
+   ],
+   "sentence": "春季에는 꽃이 많이 핀다.",
+   "sentenceWord": "春季"
   },
   {
    "id": "h145",
@@ -5570,17 +6301,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "出口",
-     "reading": "출구"
+     "reading": "출구",
+     "mean": "나가는 곳"
     },
     {
      "hanja": "出場",
-     "reading": "출전"
+     "reading": "출전",
+     "mean": "경기나 무대에 나감"
     },
     {
      "hanja": "出發",
-     "reading": "출발"
+     "reading": "출발",
+     "mean": "떠나기 시작함"
     }
-   ]
+   ],
+   "sentence": "아침 여덟 시에 出發했다.",
+   "sentenceWord": "出發"
   },
   {
    "id": "h146",
@@ -5610,17 +6346,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "便利",
-     "reading": "편리"
+     "reading": "편리",
+     "mean": "쓰기 편함"
     },
     {
      "hanja": "便紙",
-     "reading": "편지"
+     "reading": "편지",
+     "mean": "안부를 적어 보내는 글"
     },
     {
      "hanja": "簡便",
-     "reading": "간편"
+     "reading": "간편",
+     "mean": "간단하고 편함"
     }
-   ]
+   ],
+   "sentence": "도서관이 집에서 가까워서 便利하다.",
+   "sentenceWord": "便利"
   },
   {
    "id": "h147",
@@ -5648,17 +6389,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "夏季",
-     "reading": "하계"
+     "reading": "하계",
+     "mean": "여름철"
     },
     {
      "hanja": "夏至",
-     "reading": "하지"
+     "reading": "하지",
+     "mean": "낮이 가장 긴 날"
     },
     {
      "hanja": "夏服",
-     "reading": "하복"
+     "reading": "하복",
+     "mean": "여름옷"
     }
-   ]
+   ],
+   "sentence": "夏季에는 더운 날이 많다.",
+   "sentenceWord": "夏季"
   },
   {
    "id": "h148",
@@ -5686,17 +6432,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "花園",
-     "reading": "화원"
+     "reading": "화원",
+     "mean": "꽃이 많은 정원"
     },
     {
      "hanja": "開花",
-     "reading": "개화"
+     "reading": "개화",
+     "mean": "꽃이 핌"
     },
     {
      "hanja": "雪花",
-     "reading": "설화"
+     "reading": "설화",
+     "mean": "눈송이"
     }
-   ]
+   ],
+   "sentence": "봄이 오면 꽃들이 開花한다.",
+   "sentenceWord": "開花"
   },
   {
    "id": "h149",
@@ -5724,17 +6475,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "休息",
-     "reading": "휴식"
+     "reading": "휴식",
+     "mean": "쉬는 일"
     },
     {
      "hanja": "休日",
-     "reading": "휴일"
+     "reading": "휴일",
+     "mean": "쉬는 날"
     },
     {
      "hanja": "休止",
-     "reading": "휴지"
+     "reading": "휴지",
+     "mean": "하던 일을 멈춤"
     }
-   ]
+   ],
+   "sentence": "休日에는 가족과 영화를 본다.",
+   "sentenceWord": "休日"
   },
   {
    "id": "h150",
@@ -5762,17 +6518,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "各自",
-     "reading": "각자"
+     "reading": "각자",
+     "mean": "저마다"
     },
     {
      "hanja": "各別",
-     "reading": "각별"
+     "reading": "각별",
+     "mean": "유달리 다름"
     },
     {
      "hanja": "各國",
-     "reading": "각국"
+     "reading": "각국",
+     "mean": "여러 나라"
     }
-   ]
+   ],
+   "sentence": "各自 해야 할 일을 정했다.",
+   "sentenceWord": "各自"
   },
   {
    "id": "h151",
@@ -5799,17 +6560,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "角度",
-     "reading": "각도"
+     "reading": "각도",
+     "mean": "벌어진 정도"
     },
     {
      "hanja": "三角",
-     "reading": "삼각"
+     "reading": "삼각",
+     "mean": "세 개의 각이 있는 모양"
     },
     {
      "hanja": "角質",
-     "reading": "각질"
+     "reading": "각질",
+     "mean": "피부의 겉껍질"
     }
-   ]
+   ],
+   "sentence": "피자 조각은 三角 모양이다.",
+   "sentenceWord": "三角"
   },
   {
    "id": "h152",
@@ -5837,17 +6603,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "世界",
-     "reading": "세계"
+     "reading": "세계",
+     "mean": "지구 위의 모든 나라"
     },
     {
      "hanja": "境界",
-     "reading": "경계"
+     "reading": "경계",
+     "mean": "나뉘는 지점"
     },
     {
      "hanja": "限界",
-     "reading": "한계"
+     "reading": "한계",
+     "mean": "넘을 수 없는 끝"
     }
-   ]
+   ],
+   "sentence": "世界는 넓고 신기한 곳이 많다.",
+   "sentenceWord": "世界"
   },
   {
    "id": "h153",
@@ -5875,17 +6646,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "計劃",
-     "reading": "계획"
+     "reading": "계획",
+     "mean": "앞으로 할 일을 헤아려 세움"
     },
     {
      "hanja": "計算",
-     "reading": "계산"
+     "reading": "계산",
+     "mean": "셈을 함"
     },
     {
      "hanja": "時計",
-     "reading": "시계"
+     "reading": "시계",
+     "mean": "시간을 알려 주는 기계"
     }
-   ]
+   ],
+   "sentence": "여행 計劃을 세워 보았다.",
+   "sentenceWord": "計劃"
   },
   {
    "id": "h154",
@@ -5912,17 +6688,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "高等",
-     "reading": "고등"
+     "reading": "고등",
+     "mean": "높은 등급"
     },
     {
      "hanja": "高級",
-     "reading": "고급"
+     "reading": "고급",
+     "mean": "높은 단계"
     },
     {
      "hanja": "最高",
-     "reading": "최고"
+     "reading": "최고",
+     "mean": "가장 높음"
     }
-   ]
+   ],
+   "sentence": "그는 高等學校에 다닌다.",
+   "sentenceWord": "高等"
   },
   {
    "id": "h155",
@@ -5950,17 +6731,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "公園",
-     "reading": "공원"
+     "reading": "공원",
+     "mean": "쉬고 산책하는 곳"
     },
     {
      "hanja": "公平",
-     "reading": "공평"
+     "reading": "공평",
+     "mean": "어느 쪽에 치우치지 않음"
     },
     {
      "hanja": "公共",
-     "reading": "공공"
+     "reading": "공공",
+     "mean": "여러 사람에게 함께 관계됨"
     }
-   ]
+   ],
+   "sentence": "주말에 公園에서 자전거를 탔다.",
+   "sentenceWord": "公園"
   },
   {
    "id": "h156",
@@ -5988,17 +6774,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "共同",
-     "reading": "공동"
+     "reading": "공동",
+     "mean": "여럿이 함께 함"
     },
     {
      "hanja": "共通",
-     "reading": "공통"
+     "reading": "공통",
+     "mean": "여럿에게 함께 해당됨"
     },
     {
      "hanja": "共有",
-     "reading": "공유"
+     "reading": "공유",
+     "mean": "함께 가짐"
     }
-   ]
+   ],
+   "sentence": "우리 반은 共同으로 청소했다.",
+   "sentenceWord": "共同"
   },
   {
    "id": "h157",
@@ -6026,17 +6817,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "成功",
-     "reading": "성공"
+     "reading": "성공",
+     "mean": "뜻한 일을 이룸"
     },
     {
      "hanja": "功勞",
-     "reading": "공로"
+     "reading": "공로",
+     "mean": "애쓴 공적"
     },
     {
      "hanja": "功績",
-     "reading": "공적"
+     "reading": "공적",
+     "mean": "세운 공로와 업적"
     }
-   ]
+   ],
+   "sentence": "노력하면 成功할 수 있다.",
+   "sentenceWord": "成功"
   },
   {
    "id": "h158",
@@ -6064,17 +6860,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "果實",
-     "reading": "과실"
+     "reading": "과실",
+     "mean": "열매"
     },
     {
      "hanja": "結果",
-     "reading": "결과"
+     "reading": "결과",
+     "mean": "일이 끝난 뒤의 모습"
     },
     {
      "hanja": "成果",
-     "reading": "성과"
+     "reading": "성과",
+     "mean": "이룬 좋은 결실"
     }
-   ]
+   ],
+   "sentence": "시험 結果를 기다리고 있다.",
+   "sentenceWord": "結果"
   },
   {
    "id": "h159",
@@ -6102,17 +6903,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "科學",
-     "reading": "과학"
+     "reading": "과학",
+     "mean": "자연의 이치를 밝히는 학문"
     },
     {
      "hanja": "科目",
-     "reading": "과목"
+     "reading": "과목",
+     "mean": "가르치는 한 갈래"
     },
     {
      "hanja": "敎科",
-     "reading": "교과"
+     "reading": "교과",
+     "mean": "학교에서 가르치는 과목"
     }
-   ]
+   ],
+   "sentence": "나는 科學 실험을 좋아한다.",
+   "sentenceWord": "科學"
   },
   {
    "id": "h160",
@@ -6140,17 +6946,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "光明",
-     "reading": "광명"
+     "reading": "광명",
+     "mean": "밝은 빛"
     },
     {
      "hanja": "光景",
-     "reading": "광경"
+     "reading": "광경",
+     "mean": "눈앞에 펼쳐진 모습"
     },
     {
      "hanja": "觀光",
-     "reading": "관광"
+     "reading": "관광",
+     "mean": "구경하며 놀러 다님"
     }
-   ]
+   ],
+   "sentence": "새해에는 밝은 光明이 가득하기를 바란다.",
+   "sentenceWord": "光明"
   },
   {
    "id": "h161",
@@ -6178,17 +6989,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "地球",
-     "reading": "지구"
+     "reading": "지구",
+     "mean": "우리가 사는 둥근 별"
     },
     {
      "hanja": "野球",
-     "reading": "야구"
+     "reading": "야구",
+     "mean": "공과 방망이로 하는 경기"
     },
     {
      "hanja": "球技",
-     "reading": "구기"
+     "reading": "구기",
+     "mean": "공을 쓰는 경기"
     }
-   ]
+   ],
+   "sentence": "오늘은 野球 경기가 있다.",
+   "sentenceWord": "野球"
   },
   {
    "id": "h162",
@@ -6216,17 +7032,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "今年",
-     "reading": "금년"
+     "reading": "금년",
+     "mean": "올해"
     },
     {
      "hanja": "今日",
-     "reading": "금일"
+     "reading": "금일",
+     "mean": "오늘"
     },
     {
      "hanja": "至今",
-     "reading": "지금"
+     "reading": "지금",
+     "mean": "이제까지"
     }
-   ]
+   ],
+   "sentence": "今年 겨울은 유난히 춥다.",
+   "sentenceWord": "今年"
   },
   {
    "id": "h163",
@@ -6254,17 +7075,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "急行",
-     "reading": "급행"
+     "reading": "급행",
+     "mean": "빠르게 달림"
     },
     {
      "hanja": "急所",
-     "reading": "급소"
+     "reading": "급소",
+     "mean": "몹시 아프거나 중요한 곳"
     },
     {
      "hanja": "急性",
-     "reading": "급성"
+     "reading": "급성",
+     "mean": "빨리 일어나는 성질"
     }
-   ]
+   ],
+   "sentence": "나는 지각할까 봐 急行했다.",
+   "sentenceWord": "急行"
   },
   {
    "id": "h164",
@@ -6292,17 +7118,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "短點",
-     "reading": "단점"
+     "reading": "단점",
+     "mean": "나쁜 점"
     },
     {
      "hanja": "短期",
-     "reading": "단기"
+     "reading": "단기",
+     "mean": "짧은 기간"
     },
     {
      "hanja": "短篇",
-     "reading": "단편"
+     "reading": "단편",
+     "mean": "짧은 글"
     }
-   ]
+   ],
+   "sentence": "내 短點은 가끔 산만한 것이다.",
+   "sentenceWord": "短點"
   },
   {
    "id": "h165",
@@ -6330,17 +7161,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "食堂",
-     "reading": "식당"
+     "reading": "식당",
+     "mean": "밥을 먹는 곳"
     },
     {
      "hanja": "講堂",
-     "reading": "강당"
+     "reading": "강당",
+     "mean": "많은 사람이 모이는 넓은 방"
     },
     {
      "hanja": "堂上",
-     "reading": "당상"
+     "reading": "당상",
+     "mean": "대청"
     }
-   ]
+   ],
+   "sentence": "점심때 食堂에 가서 밥을 먹었다.",
+   "sentenceWord": "食堂"
   },
   {
    "id": "h166",
@@ -6368,17 +7204,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "代表",
-     "reading": "대표"
+     "reading": "대표",
+     "mean": "여럿을 대신하는 사람"
     },
     {
      "hanja": "時代",
-     "reading": "시대"
+     "reading": "시대",
+     "mean": "한 시절"
     },
     {
      "hanja": "代替",
-     "reading": "대체"
+     "reading": "대체",
+     "mean": "다른 것으로 바꿈"
     }
-   ]
+   ],
+   "sentence": "그는 우리 반의 代表다.",
+   "sentenceWord": "代表"
   },
   {
    "id": "h167",
@@ -6406,17 +7247,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "反對",
-     "reading": "반대"
+     "reading": "반대",
+     "mean": "맞서서 다른 뜻을 나타냄"
     },
     {
      "hanja": "對外",
-     "reading": "대외"
+     "reading": "대외",
+     "mean": "밖을 향함"
     },
     {
      "hanja": "對談",
-     "reading": "대담"
+     "reading": "대담",
+     "mean": "마주 앉아 이야기함"
     }
-   ]
+   ],
+   "sentence": "친구의 의견에 反對하지 않고 들었다.",
+   "sentenceWord": "反對"
   },
   {
    "id": "h168",
@@ -6444,17 +7290,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "圖書館",
-     "reading": "도서관"
+     "reading": "도서관",
+     "mean": "책을 모아 두고 읽는 곳"
     },
     {
      "hanja": "地圖",
-     "reading": "지도"
+     "reading": "지도",
+     "mean": "땅의 모습을 그린 그림"
     },
     {
      "hanja": "圖畫",
-     "reading": "도화"
+     "reading": "도화",
+     "mean": "그림"
     }
-   ]
+   ],
+   "sentence": "우리 동네 圖書館에는 책이 많다.",
+   "sentenceWord": "圖書館"
   },
   {
    "id": "h169",
@@ -6484,17 +7335,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "讀書",
-     "reading": "독서"
+     "reading": "독서",
+     "mean": "책을 읽음"
     },
     {
      "hanja": "讀者",
-     "reading": "독자"
+     "reading": "독자",
+     "mean": "책을 읽는 사람"
     },
     {
      "hanja": "朗讀",
-     "reading": "낭독"
+     "reading": "낭독",
+     "mean": "소리 내어 읽음"
     }
-   ]
+   ],
+   "sentence": "아침에 讀書를 하면 머리가 맑아진다.",
+   "sentenceWord": "讀書"
   },
   {
    "id": "h170",
@@ -6522,17 +7378,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "兒童",
-     "reading": "아동"
+     "reading": "아동",
+     "mean": "어린이"
     },
     {
      "hanja": "童話",
-     "reading": "동화"
+     "reading": "동화",
+     "mean": "어린이를 위한 꾸며 낸 이야기"
     },
     {
      "hanja": "童心",
-     "reading": "동심"
+     "reading": "동심",
+     "mean": "어린이의 마음"
     }
-   ]
+   ],
+   "sentence": "잠자리에 들기 전에 童話를 읽는다.",
+   "sentenceWord": "童話"
   },
   {
    "id": "h171",
@@ -6560,17 +7421,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "平等",
-     "reading": "평등"
+     "reading": "평등",
+     "mean": "차별 없이 같음"
     },
     {
      "hanja": "等級",
-     "reading": "등급"
+     "reading": "등급",
+     "mean": "높낮이의 차례"
     },
     {
      "hanja": "高等",
-     "reading": "고등"
+     "reading": "고등",
+     "mean": "높은 등급"
     }
-   ]
+   ],
+   "sentence": "모든 사람은 平等하다.",
+   "sentenceWord": "平等"
   },
   {
    "id": "h172",
@@ -6602,17 +7468,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "音樂",
-     "reading": "음악"
+     "reading": "음악",
+     "mean": "소리로 마음을 표현하는 예술"
     },
     {
      "hanja": "快樂",
-     "reading": "쾌락"
+     "reading": "쾌락",
+     "mean": "즐거움"
     },
     {
      "hanja": "樂園",
-     "reading": "낙원"
+     "reading": "낙원",
+     "mean": "아주 즐거운 곳"
     }
-   ]
+   ],
+   "sentence": "나는 音樂을 들으며 공부한다.",
+   "sentenceWord": "音樂"
   },
   {
    "id": "h173",
@@ -6640,17 +7511,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "利用",
-     "reading": "이용"
+     "reading": "이용",
+     "mean": "쓸모 있게 씀"
     },
     {
      "hanja": "利益",
-     "reading": "이익"
+     "reading": "이익",
+     "mean": "얻는 이로움"
     },
     {
      "hanja": "利點",
-     "reading": "이점"
+     "reading": "이점",
+     "mean": "좋은 점"
     }
-   ]
+   ],
+   "sentence": "도서관을 利用해 숙제를 했다.",
+   "sentenceWord": "利用"
   },
   {
    "id": "h174",
@@ -6678,17 +7554,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "理由",
-     "reading": "이유"
+     "reading": "이유",
+     "mean": "까닭"
     },
     {
      "hanja": "理解",
-     "reading": "이해"
+     "reading": "이해",
+     "mean": "깨달아 앎"
     },
     {
      "hanja": "整理",
-     "reading": "정리"
+     "reading": "정리",
+     "mean": "가지런히 다듬음"
     }
-   ]
+   ],
+   "sentence": "그 일을 한 理由를 말해 보았다.",
+   "sentenceWord": "理由"
   },
   {
    "id": "h175",
@@ -6716,17 +7597,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "明白",
-     "reading": "명백"
+     "reading": "명백",
+     "mean": "분명하고 뚜렷함"
     },
     {
      "hanja": "說明",
-     "reading": "설명"
+     "reading": "설명",
+     "mean": "알아듣게 풀어 말함"
     },
     {
      "hanja": "光明",
-     "reading": "광명"
+     "reading": "광명",
+     "mean": "밝은 빛"
     }
-   ]
+   ],
+   "sentence": "선생님의 說明이 아주 이해되기 쉬웠다.",
+   "sentenceWord": "說明"
   },
   {
    "id": "h176",
@@ -6754,17 +7640,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "新聞",
-     "reading": "신문"
+     "reading": "신문",
+     "mean": "새 소식을 적어 펴내는 글"
     },
     {
      "hanja": "見聞",
-     "reading": "견문"
+     "reading": "견문",
+     "mean": "보고 들은 일"
     },
     {
      "hanja": "所聞",
-     "reading": "소문"
+     "reading": "소문",
+     "mean": "사람들 사이에 퍼진 말"
     }
-   ]
+   ],
+   "sentence": "아빠는 아침마다 新聞을 읽으신다.",
+   "sentenceWord": "新聞"
   },
   {
    "id": "h177",
@@ -6792,17 +7683,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "半數",
-     "reading": "반수"
+     "reading": "반수",
+     "mean": "절반의 수"
     },
     {
      "hanja": "過半",
-     "reading": "과반"
+     "reading": "과반",
+     "mean": "절반을 넘는 수"
     },
     {
      "hanja": "半圓",
-     "reading": "반원"
+     "reading": "반원",
+     "mean": "원의 절반"
     }
-   ]
+   ],
+   "sentence": "우리 반 半數가 축구를 좋아한다.",
+   "sentenceWord": "半數"
   },
   {
    "id": "h178",
@@ -6830,17 +7726,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "反對",
-     "reading": "반대"
+     "reading": "반대",
+     "mean": "맞서서 다른 뜻을 나타냄"
     },
     {
      "hanja": "反省",
-     "reading": "반성"
+     "reading": "반성",
+     "mean": "제 행동을 돌이켜 봄"
     },
     {
      "hanja": "反應",
-     "reading": "반응"
+     "reading": "반응",
+     "mean": "자극에 대해 나타나는 움직임"
     }
-   ]
+   ],
+   "sentence": "오늘 잘못을 反省했다.",
+   "sentenceWord": "反省"
   },
   {
    "id": "h179",
@@ -6869,17 +7770,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "班長",
-     "reading": "반장"
+     "reading": "반장",
+     "mean": "반의 우두머리"
     },
     {
      "hanja": "一班",
-     "reading": "일반"
+     "reading": "일반",
+     "mean": "한 반"
     },
     {
      "hanja": "班別",
-     "reading": "반별"
+     "reading": "반별",
+     "mean": "반에 따라 나눔"
     }
-   ]
+   ],
+   "sentence": "나는 우리 반 班長이다.",
+   "sentenceWord": "班長"
   },
   {
    "id": "h180",
@@ -6908,17 +7814,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "出發",
-     "reading": "출발"
+     "reading": "출발",
+     "mean": "떠나기 시작함"
     },
     {
      "hanja": "發明",
-     "reading": "발명"
+     "reading": "발명",
+     "mean": "새로운 물건을 만들어 냄"
     },
     {
      "hanja": "開發",
-     "reading": "개발"
+     "reading": "개발",
+     "mean": "새로운 것을 열어 만듦"
     }
-   ]
+   ],
+   "sentence": "운동장에서 出發 신호가 울렸다.",
+   "sentenceWord": "出發"
   },
   {
    "id": "h181",
@@ -6946,17 +7857,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "解放",
-     "reading": "해방"
+     "reading": "해방",
+     "mean": "얽매임에서 풀려남"
     },
     {
      "hanja": "放學",
-     "reading": "방학"
+     "reading": "방학",
+     "mean": "학기 사이에 쉬는 기간"
     },
     {
      "hanja": "放送",
-     "reading": "방송"
+     "reading": "방송",
+     "mean": "널리 알리는 방송"
     }
-   ]
+   ],
+   "sentence": "다음 주부터 放學을 한다.",
+   "sentenceWord": "放學"
   },
   {
    "id": "h182",
@@ -6984,17 +7900,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "部分",
-     "reading": "부분"
+     "reading": "부분",
+     "mean": "한 갈래"
     },
     {
      "hanja": "全部",
-     "reading": "전부"
+     "reading": "전부",
+     "mean": "모두"
     },
     {
      "hanja": "本部",
-     "reading": "본부"
+     "reading": "본부",
+     "mean": "중심이 되는 곳"
     }
-   ]
+   ],
+   "sentence": "어려운 部分은 다시 공부했다.",
+   "sentenceWord": "部分"
   },
   {
    "id": "h183",
@@ -7022,17 +7943,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "分數",
-     "reading": "분수"
+     "reading": "분수",
+     "mean": "분자와 분모로 나타낸 수"
     },
     {
      "hanja": "分別",
-     "reading": "분별"
+     "reading": "분별",
+     "mean": "가려 나눔"
     },
     {
      "hanja": "充分",
-     "reading": "충분"
+     "reading": "충분",
+     "mean": "넉넉함"
     }
-   ]
+   ],
+   "sentence": "이번 分數는 지난번보다 높았다.",
+   "sentenceWord": "分數"
   },
   {
    "id": "h184",
@@ -7060,17 +7986,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "社會",
-     "reading": "사회"
+     "reading": "사회",
+     "mean": "사람들이 모여 함께 사는 곳"
     },
     {
      "hanja": "會社",
-     "reading": "회사"
+     "reading": "회사",
+     "mean": "이익을 내려고 만든 조직"
     },
     {
      "hanja": "社長",
-     "reading": "사장"
+     "reading": "사장",
+     "mean": "회사의 우두머리"
     }
-   ]
+   ],
+   "sentence": "우리는 社會에서 지켜야 할 예절을 배운다.",
+   "sentenceWord": "社會"
   },
   {
    "id": "h185",
@@ -7098,17 +8029,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "書店",
-     "reading": "서점"
+     "reading": "서점",
+     "mean": "책을 파는 곳"
     },
     {
      "hanja": "讀書",
-     "reading": "독서"
+     "reading": "독서",
+     "mean": "책을 읽음"
     },
     {
      "hanja": "文書",
-     "reading": "문서"
+     "reading": "문서",
+     "mean": "글로 적은 자료"
     }
-   ]
+   ],
+   "sentence": "나는 저녁에 讀書를 한다.",
+   "sentenceWord": "讀書"
   },
   {
    "id": "h186",
@@ -7136,17 +8072,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "路線",
-     "reading": "노선"
+     "reading": "노선",
+     "mean": "길이나 갈래"
     },
     {
      "hanja": "直線",
-     "reading": "직선"
+     "reading": "직선",
+     "mean": "곧은 선"
     },
     {
      "hanja": "新線",
-     "reading": "신선"
+     "reading": "신선",
+     "mean": "새로 놓은 길"
     }
-   ]
+   ],
+   "sentence": "버스 路線을 확인하고 타야 한다.",
+   "sentenceWord": "路線"
   },
   {
    "id": "h187",
@@ -7174,17 +8115,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "白雪",
-     "reading": "백설"
+     "reading": "백설",
+     "mean": "흰 눈"
     },
     {
      "hanja": "雪景",
-     "reading": "설경"
+     "reading": "설경",
+     "mean": "눈이 내린 풍경"
     },
     {
      "hanja": "積雪",
-     "reading": "적설"
+     "reading": "적설",
+     "mean": "쌓인 눈"
     }
-   ]
+   ],
+   "sentence": "산봉우리에 白雪이 덮여 있다.",
+   "sentenceWord": "白雪"
   },
   {
    "id": "h188",
@@ -7212,17 +8158,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "成功",
-     "reading": "성공"
+     "reading": "성공",
+     "mean": "뜻한 일을 이룸"
     },
     {
      "hanja": "完成",
-     "reading": "완성"
+     "reading": "완성",
+     "mean": "다 이루어짐"
     },
     {
      "hanja": "成長",
-     "reading": "성장"
+     "reading": "성장",
+     "mean": "자라 남"
     }
-   ]
+   ],
+   "sentence": "끝까지 해내면 成功할 거야.",
+   "sentenceWord": "成功"
   },
   {
    "id": "h189",
@@ -7252,17 +8203,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "反省",
-     "reading": "반성"
+     "reading": "반성",
+     "mean": "제 행동을 돌이켜 봄"
     },
     {
      "hanja": "省察",
-     "reading": "성찰"
+     "reading": "성찰",
+     "mean": "제 마음을 돌이켜 봄"
     },
     {
      "hanja": "省略",
-     "reading": "생략"
+     "reading": "생략",
+     "mean": "빼고 줄임"
     }
-   ]
+   ],
+   "sentence": "매일 反省하는 시간을 가진다.",
+   "sentenceWord": "反省"
   },
   {
    "id": "h190",
@@ -7290,17 +8246,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "消滅",
-     "reading": "소멸"
+     "reading": "소멸",
+     "mean": "사라져 없어짐"
     },
     {
      "hanja": "消費",
-     "reading": "소비"
+     "reading": "소비",
+     "mean": "돈이나 물건을 씀"
     },
     {
      "hanja": "消失",
-     "reading": "소실"
+     "reading": "소실",
+     "mean": "사라져 없어짐"
     }
-   ]
+   ],
+   "sentence": "물건을 살 때 消費를 생각해야 한다.",
+   "sentenceWord": "消費"
   },
   {
    "id": "h191",
@@ -7328,17 +8289,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "美術",
-     "reading": "미술"
+     "reading": "미술",
+     "mean": "그림·조각처럼 눈으로 보는 예술"
     },
     {
      "hanja": "技術",
-     "reading": "기술"
+     "reading": "기술",
+     "mean": "잘 만드는 재주와 방법"
     },
     {
      "hanja": "手術",
-     "reading": "수술"
+     "reading": "수술",
+     "mean": "몸을 잘라 고치는 치료"
     }
-   ]
+   ],
+   "sentence": "美術 시간에 그림을 그렸다.",
+   "sentenceWord": "美術"
   },
   {
    "id": "h192",
@@ -7366,17 +8332,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "開始",
-     "reading": "시작"
+     "reading": "시작",
+     "mean": "비로소 하기 들어감"
     },
     {
      "hanja": "始作",
-     "reading": "시작"
+     "reading": "시작",
+     "mean": "일을 하기 시작함"
     },
     {
      "hanja": "終始",
-     "reading": "종시"
+     "reading": "종시",
+     "mean": "처음부터 끝까지"
     }
-   ]
+   ],
+   "sentence": "드디어 시험이 開始되었다.",
+   "sentenceWord": "開始"
   },
   {
    "id": "h193",
@@ -7403,17 +8374,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "身體",
-     "reading": "신체"
+     "reading": "신체",
+     "mean": "몸"
     },
     {
      "hanja": "自身",
-     "reading": "자신"
+     "reading": "자신",
+     "mean": "자기 몸"
     },
     {
      "hanja": "身分",
-     "reading": "신분"
+     "reading": "신분",
+     "mean": "사람의 지위"
     }
-   ]
+   ],
+   "sentence": "운동하면 身體가 튼튼해진다.",
+   "sentenceWord": "身體"
   },
   {
    "id": "h194",
@@ -7441,17 +8417,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "精神",
-     "reading": "정신"
+     "reading": "정신",
+     "mean": "마음과 기운"
     },
     {
      "hanja": "神經",
-     "reading": "신경"
+     "reading": "신경",
+     "mean": "몸의 감각을 전하는 줄"
     },
     {
      "hanja": "神話",
-     "reading": "신화"
+     "reading": "신화",
+     "mean": "옛날의 신 이야기"
     }
-   ]
+   ],
+   "sentence": "충분히 자야 精神이 맑아진다.",
+   "sentenceWord": "精神"
   },
   {
    "id": "h195",
@@ -7479,17 +8460,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "信賴",
-     "reading": "신뢰"
+     "reading": "신뢰",
+     "mean": "믿고 의지함"
     },
     {
      "hanja": "信仰",
-     "reading": "신앙"
+     "reading": "신앙",
+     "mean": "굳게 믿음"
     },
     {
      "hanja": "確信",
-     "reading": "확신"
+     "reading": "확신",
+     "mean": "확실히 굳게 믿음"
     }
-   ]
+   ],
+   "sentence": "친구는 서로 信賴해야 한다.",
+   "sentenceWord": "信賴"
   },
   {
    "id": "h196",
@@ -7517,17 +8503,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "新聞",
-     "reading": "신문"
+     "reading": "신문",
+     "mean": "새 소식을 적어 펴내는 글"
     },
     {
      "hanja": "最新",
-     "reading": "최신"
+     "reading": "최신",
+     "mean": "가장 새로움"
     },
     {
      "hanja": "新作",
-     "reading": "신작"
+     "reading": "신작",
+     "mean": "새로 만든 작품"
     }
-   ]
+   ],
+   "sentence": "아침마다 新聞을 본다.",
+   "sentenceWord": "新聞"
   },
   {
    "id": "h197",
@@ -7557,17 +8548,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "弱點",
-     "reading": "약점"
+     "reading": "약점",
+     "mean": "약한 곳"
     },
     {
      "hanja": "強弱",
-     "reading": "강약"
+     "reading": "강약",
+     "mean": "강함과 약함"
     },
     {
      "hanja": "弱者",
-     "reading": "약자"
+     "reading": "약자",
+     "mean": "약한 사람"
     }
-   ]
+   ],
+   "sentence": "경기마다 팀의 強弱이 다르다.",
+   "sentenceWord": "強弱"
   },
   {
    "id": "h198",
@@ -7595,17 +8591,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "藥局",
-     "reading": "약국"
+     "reading": "약국",
+     "mean": "약을 파는 곳"
     },
     {
      "hanja": "醫藥",
-     "reading": "의약"
+     "reading": "의약",
+     "mean": "병을 고치는 약"
     },
     {
      "hanja": "火藥",
-     "reading": "화약"
+     "reading": "화약",
+     "mean": "불로 터지게 하는 가루약"
     }
-   ]
+   ],
+   "sentence": "약사 선생님이 藥局에서 약을 주셨다.",
+   "sentenceWord": "藥局"
   },
   {
    "id": "h199",
@@ -7634,17 +8635,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "事業",
-     "reading": "사업"
+     "reading": "사업",
+     "mean": "계획을 세워 하는 일"
     },
     {
      "hanja": "職業",
-     "reading": "직업"
+     "reading": "직업",
+     "mean": "하는 일"
     },
     {
      "hanja": "産業",
-     "reading": "산업"
+     "reading": "산업",
+     "mean": "물건을 만들어 파는 일"
     }
-   ]
+   ],
+   "sentence": "커서 어떤 職業을 갖고 싶니?",
+   "sentenceWord": "職業"
   },
   {
    "id": "h200",
@@ -7672,17 +8678,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "勇氣",
-     "reading": "용기"
+     "reading": "용기",
+     "mean": "겁내지 않는 씩씩한 마음"
     },
     {
      "hanja": "勇敢",
-     "reading": "용감"
+     "reading": "용감",
+     "mean": "씩씩하고 겁이 없음"
     },
     {
      "hanja": "勇士",
-     "reading": "용사"
+     "reading": "용사",
+     "mean": "용기 있는 사람"
     }
-   ]
+   ],
+   "sentence": "나는 발표할 때 勇氣를 냈다.",
+   "sentenceWord": "勇氣"
   },
   {
    "id": "h201",
@@ -7709,17 +8720,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "使用",
-     "reading": "사용"
+     "reading": "사용",
+     "mean": "씀"
     },
     {
      "hanja": "利用",
-     "reading": "이용"
+     "reading": "이용",
+     "mean": "쓸모 있게 씀"
     },
     {
      "hanja": "費用",
-     "reading": "비용"
+     "reading": "비용",
+     "mean": "일이 드는 돈"
     }
-   ]
+   ],
+   "sentence": "이 연필은 오래 使用해도 좋다.",
+   "sentenceWord": "使用"
   },
   {
    "id": "h202",
@@ -7747,17 +8763,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "運動",
-     "reading": "운동"
+     "reading": "운동",
+     "mean": "몸을 움직여 힘을 기름"
     },
     {
      "hanja": "運轉",
-     "reading": "운전"
+     "reading": "운전",
+     "mean": "차를 몲"
     },
     {
      "hanja": "幸運",
-     "reading": "행운"
+     "reading": "행운",
+     "mean": "좋은 운수"
     }
-   ]
+   ],
+   "sentence": "매일 아침 運動을 한다.",
+   "sentenceWord": "運動"
   },
   {
    "id": "h203",
@@ -7784,17 +8805,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "音樂",
-     "reading": "음악"
+     "reading": "음악",
+     "mean": "소리로 마음을 표현하는 예술"
     },
     {
      "hanja": "音聲",
-     "reading": "음성"
+     "reading": "음성",
+     "mean": "사람의 소리"
     },
     {
      "hanja": "聲音",
-     "reading": "성음"
+     "reading": "성음",
+     "mean": "목소리"
     }
-   ]
+   ],
+   "sentence": "音樂 시간에 리코더를 불었다.",
+   "sentenceWord": "音樂"
   },
   {
    "id": "h204",
@@ -7822,17 +8848,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "飮食",
-     "reading": "음식"
+     "reading": "음식",
+     "mean": "먹을거리"
     },
     {
      "hanja": "飮料",
-     "reading": "음료"
+     "reading": "음료",
+     "mean": "마시는 것"
     },
     {
      "hanja": "飮酒",
-     "reading": "음주"
+     "reading": "음주",
+     "mean": "술을 마심"
     }
-   ]
+   ],
+   "sentence": "천천히 飮食을 먹어야 건강하다.",
+   "sentenceWord": "飮食"
   },
   {
    "id": "h205",
@@ -7860,17 +8891,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "意味",
-     "reading": "의미"
+     "reading": "의미",
+     "mean": "말이나 일이 지닌 뜻"
     },
     {
      "hanja": "意見",
-     "reading": "의견"
+     "reading": "의견",
+     "mean": "생각이나 주장"
     },
     {
      "hanja": "注意",
-     "reading": "주의"
+     "reading": "주의",
+     "mean": "조심함"
     }
-   ]
+   ],
+   "sentence": "그 한자의 意味를 알아보았다.",
+   "sentenceWord": "意味"
   },
   {
    "id": "h206",
@@ -7898,17 +8934,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "作品",
-     "reading": "작품"
+     "reading": "작품",
+     "mean": "지어낸 것"
     },
     {
      "hanja": "作業",
-     "reading": "작업"
+     "reading": "작업",
+     "mean": "일을 함"
     },
     {
      "hanja": "作成",
-     "reading": "작성"
+     "reading": "작성",
+     "mean": "글로 만들어 냄"
     }
-   ]
+   ],
+   "sentence": "내가 만든 作品을 상에 걸었다.",
+   "sentenceWord": "作品"
   },
   {
    "id": "h207",
@@ -7936,17 +8977,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "昨日",
-     "reading": "작일"
+     "reading": "작일",
+     "mean": "어제"
     },
     {
      "hanja": "昨夜",
-     "reading": "작야"
+     "reading": "작야",
+     "mean": "어젯밤"
     },
     {
      "hanja": "昨年",
-     "reading": "작년"
+     "reading": "작년",
+     "mean": "지난해"
     }
-   ]
+   ],
+   "sentence": "昨日과 오늘 날씨가 많이 다르다.",
+   "sentenceWord": "昨日"
   },
   {
    "id": "h208",
@@ -7973,17 +9019,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "才能",
-     "reading": "재능"
+     "reading": "재능",
+     "mean": "잘하는 재주"
     },
     {
      "hanja": "天才",
-     "reading": "천재"
+     "reading": "천재",
+     "mean": "아주 뛰어난 재주를 가진 사람"
     },
     {
      "hanja": "才氣",
-     "reading": "재기"
+     "reading": "재기",
+     "mean": "재주가 뛰어난 기운"
     }
-   ]
+   ],
+   "sentence": "그 친구는 그림 그리는 才能이 있다.",
+   "sentenceWord": "才能"
   },
   {
    "id": "h209",
@@ -8011,17 +9062,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "戰爭",
-     "reading": "전쟁"
+     "reading": "전쟁",
+     "mean": "나라끼리 싸움"
     },
     {
      "hanja": "挑戰",
-     "reading": "도전"
+     "reading": "도전",
+     "mean": "맞서 겨룸"
     },
     {
      "hanja": "作戰",
-     "reading": "작전"
+     "reading": "작전",
+     "mean": "싸움을 꾸미는 계획"
     }
-   ]
+   ],
+   "sentence": "우리는 戰爭이 없는 세상을 바란다.",
+   "sentenceWord": "戰爭"
   },
   {
    "id": "h210",
@@ -8049,17 +9105,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "庭園",
-     "reading": "정원"
+     "reading": "정원",
+     "mean": "꾸며 놓은 뜰"
     },
     {
      "hanja": "家庭",
-     "reading": "가정"
+     "reading": "가정",
+     "mean": "한집안"
     },
     {
      "hanja": "庭球",
-     "reading": "정구"
+     "reading": "정구",
+     "mean": "테니스"
     }
-   ]
+   ],
+   "sentence": "꽃이 핀 庭園을 산책했다.",
+   "sentenceWord": "庭園"
   },
   {
    "id": "h211",
@@ -8087,17 +9148,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "第一",
-     "reading": "제일"
+     "reading": "제일",
+     "mean": "첫째"
     },
     {
      "hanja": "第二",
-     "reading": "제이"
+     "reading": "제이",
+     "mean": "둘째"
     },
     {
      "hanja": "及第",
-     "reading": "급제"
+     "reading": "급제",
+     "mean": "시험에 붙음"
     }
-   ]
+   ],
+   "sentence": "오늘의 第一 문제를 맞혔다.",
+   "sentenceWord": "第一"
   },
   {
    "id": "h212",
@@ -8125,17 +9191,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "問題",
-     "reading": "문제"
+     "reading": "문제",
+     "mean": "풀거나 해결해야 할 일"
     },
     {
      "hanja": "主題",
-     "reading": "주제"
+     "reading": "주제",
+     "mean": "중심이 되는 생각"
     },
     {
      "hanja": "題目",
-     "reading": "제목"
+     "reading": "제목",
+     "mean": "글의 이름"
     }
-   ]
+   ],
+   "sentence": "이 問題는 조금 어렵다.",
+   "sentenceWord": "問題"
   },
   {
    "id": "h213",
@@ -8163,17 +9234,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "注意",
-     "reading": "주의"
+     "reading": "주의",
+     "mean": "조심함"
     },
     {
      "hanja": "注目",
-     "reading": "주목"
+     "reading": "주목",
+     "mean": "한 곳을 똑바로 봄"
     },
     {
      "hanja": "注入",
-     "reading": "주입"
+     "reading": "주입",
+     "mean": "안으로 부어 넣음"
     }
-   ]
+   ],
+   "sentence": "길을 건널 때 注意해야 한다.",
+   "sentenceWord": "注意"
   },
   {
    "id": "h214",
@@ -8201,17 +9277,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "集合",
-     "reading": "집합"
+     "reading": "집합",
+     "mean": "여럿이 모임"
     },
     {
      "hanja": "蒐集",
-     "reading": "수집"
+     "reading": "수집",
+     "mean": "모음"
     },
     {
      "hanja": "集中",
-     "reading": "집중"
+     "reading": "집중",
+     "mean": "한 곳에 마음을 모음"
     }
-   ]
+   ],
+   "sentence": "아침 여덟 시에 集合한다.",
+   "sentenceWord": "集合"
   },
   {
    "id": "h215",
@@ -8239,17 +9320,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "窓門",
-     "reading": "창문"
+     "reading": "창문",
+     "mean": "창"
     },
     {
      "hanja": "窓外",
-     "reading": "창외"
+     "reading": "창외",
+     "mean": "창 밖"
     },
     {
      "hanja": "同窓",
-     "reading": "동창"
+     "reading": "동창",
+     "mean": "같은 학교에서 배운 사람"
     }
-   ]
+   ],
+   "sentence": "비가 와서 窓門을 닫았다.",
+   "sentenceWord": "窓門"
   },
   {
    "id": "h216",
@@ -8277,17 +9363,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "淸潔",
-     "reading": "청결"
+     "reading": "청결",
+     "mean": "깨끗함"
     },
     {
      "hanja": "淸掃",
-     "reading": "청소"
+     "reading": "청소",
+     "mean": "쓸고 닦음"
     },
     {
      "hanja": "淸水",
-     "reading": "청수"
+     "reading": "청수",
+     "mean": "맑은 물"
     }
-   ]
+   ],
+   "sentence": "수업이 끝나고 淸掃를 했다.",
+   "sentenceWord": "淸掃"
   },
   {
    "id": "h217",
@@ -8315,17 +9406,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "身體",
-     "reading": "신체"
+     "reading": "신체",
+     "mean": "몸"
     },
     {
      "hanja": "團體",
-     "reading": "단체"
+     "reading": "단체",
+     "mean": "여럿이 모인 무리"
     },
     {
      "hanja": "體操",
-     "reading": "체조"
+     "reading": "체조",
+     "mean": "맨손으로 하는 운동"
     }
-   ]
+   ],
+   "sentence": "건강한 身體를 갖고 싶다.",
+   "sentenceWord": "身體"
   },
   {
    "id": "h218",
@@ -8353,17 +9449,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "發表",
-     "reading": "발표"
+     "reading": "발표",
+     "mean": "여러 사람 앞에 알림"
     },
     {
      "hanja": "表現",
-     "reading": "표현"
+     "reading": "표현",
+     "mean": "마음이나 생각을 드러냄"
     },
     {
      "hanja": "代表",
-     "reading": "대표"
+     "reading": "대표",
+     "mean": "여럿을 대신하는 사람"
     }
-   ]
+   ],
+   "sentence": "모둠의 결과를 發表했다.",
+   "sentenceWord": "發表"
   },
   {
    "id": "h219",
@@ -8390,17 +9491,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "風景",
-     "reading": "풍경"
+     "reading": "풍경",
+     "mean": "자연의 모습"
     },
     {
      "hanja": "風俗",
-     "reading": "풍속"
+     "reading": "풍속",
+     "mean": "한 사회의 풍습"
     },
     {
      "hanja": "風力",
-     "reading": "풍력"
+     "reading": "풍력",
+     "mean": "바람의 힘"
     }
-   ]
+   ],
+   "sentence": "창밖의 風景이 아름답다.",
+   "sentenceWord": "風景"
   },
   {
    "id": "h220",
@@ -8429,17 +9535,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "幸福",
-     "reading": "행복"
+     "reading": "행복",
+     "mean": "마음이 흐뭇하고 즐거움"
     },
     {
      "hanja": "幸運",
-     "reading": "행운"
+     "reading": "행운",
+     "mean": "좋은 운수"
     },
     {
      "hanja": "不幸",
-     "reading": "불행"
+     "reading": "불행",
+     "mean": "행복하지 않음"
     }
-   ]
+   ],
+   "sentence": "가족과 함께할 때 幸福하다.",
+   "sentenceWord": "幸福"
   },
   {
    "id": "h221",
@@ -8467,17 +9578,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "現在",
-     "reading": "현재"
+     "reading": "현재",
+     "mean": "바로 이때"
     },
     {
      "hanja": "表現",
-     "reading": "표현"
+     "reading": "표현",
+     "mean": "마음이나 생각을 드러냄"
     },
     {
      "hanja": "發現",
-     "reading": "발견"
+     "reading": "발견",
+     "mean": "찾아냄"
     }
-   ]
+   ],
+   "sentence": "現在는 겨울 방학이다.",
+   "sentenceWord": "現在"
   },
   {
    "id": "h222",
@@ -8505,17 +9621,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "形態",
-     "reading": "형태"
+     "reading": "형태",
+     "mean": "생김새"
     },
     {
      "hanja": "形成",
-     "reading": "형성"
+     "reading": "형성",
+     "mean": "이루어짐"
     },
     {
      "hanja": "圖形",
-     "reading": "도형"
+     "reading": "도형",
+     "mean": "그림 모양"
     }
-   ]
+   ],
+   "sentence": "구름은 여러 形態로 변한다.",
+   "sentenceWord": "形態"
   },
   {
    "id": "h223",
@@ -8543,17 +9664,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "平和",
-     "reading": "평화"
+     "reading": "평화",
+     "mean": "다툼 없이 조용함"
     },
     {
      "hanja": "和解",
-     "reading": "화해"
+     "reading": "화해",
+     "mean": "사이가 풀려 화목해짐"
     },
     {
      "hanja": "和音",
-     "reading": "화음"
+     "reading": "화음",
+     "mean": "어울리는 소리"
     }
-   ]
+   ],
+   "sentence": "세상이 平和해지기를 바란다.",
+   "sentenceWord": "平和"
   },
   {
    "id": "h224",
@@ -8581,17 +9707,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "會社",
-     "reading": "회사"
+     "reading": "회사",
+     "mean": "이익을 내려고 만든 조직"
     },
     {
      "hanja": "會議",
-     "reading": "회의"
+     "reading": "회의",
+     "mean": "여럿이 모여 의논함"
     },
     {
      "hanja": "機會",
-     "reading": "기회"
+     "reading": "기회",
+     "mean": "알맞은 때"
     }
-   ]
+   ],
+   "sentence": "어른들은 會議를 하고 계신다.",
+   "sentenceWord": "會議"
   },
   {
    "id": "h225",
@@ -8629,7 +9760,9 @@ window.HANJA_DATA = {
      "hanja": "感情",
      "reading": "감정"
     }
-   ]
+   ],
+   "sentence": "도와주신 분들께 感謝한다.",
+   "sentenceWord": "感謝"
   },
   {
    "id": "h226",
@@ -8668,7 +9801,9 @@ window.HANJA_DATA = {
      "hanja": "最強",
      "reading": "최강"
     }
-   ]
+   ],
+   "sentence": "선풍기의 強力한 바람이 시원했다.",
+   "sentenceWord": "強力"
   },
   {
    "id": "h227",
@@ -8696,7 +9831,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "開始",
-     "reading": "시작"
+     "reading": "시작",
+     "mean": "비로소 하기 들어감"
     },
     {
      "hanja": "開放",
@@ -8706,7 +9842,9 @@ window.HANJA_DATA = {
      "hanja": "開閉",
      "reading": "개폐"
     }
-   ]
+   ],
+   "sentence": "체육 대회가 開始되었다.",
+   "sentenceWord": "開始"
   },
   {
    "id": "h228",
@@ -8745,7 +9883,9 @@ window.HANJA_DATA = {
      "hanja": "京鄕",
      "reading": "경향"
     }
-   ]
+   ],
+   "sentence": "東京은 일본의 수도다.",
+   "sentenceWord": "東京"
   },
   {
    "id": "h229",
@@ -8783,7 +9923,9 @@ window.HANJA_DATA = {
      "hanja": "考古",
      "reading": "고고"
     }
-   ]
+   ],
+   "sentence": "博物館에서 古代 유물을 보았다.",
+   "sentenceWord": "古代"
   },
   {
    "id": "h230",
@@ -8821,7 +9963,9 @@ window.HANJA_DATA = {
      "hanja": "辛苦",
      "reading": "신고"
     }
-   ]
+   ],
+   "sentence": "어머니의 苦心으로 이번 시험을 잘 봤다.",
+   "sentenceWord": "苦心"
   },
   {
    "id": "h231",
@@ -8859,7 +10003,9 @@ window.HANJA_DATA = {
      "hanja": "交流",
      "reading": "교류"
     }
-   ]
+   ],
+   "sentence": "등교할 때 交通 규칙을 지킨다.",
+   "sentenceWord": "交通"
   },
   {
    "id": "h232",
@@ -8897,7 +10043,9 @@ window.HANJA_DATA = {
      "hanja": "市區",
      "reading": "시구"
     }
-   ]
+   ],
+   "sentence": "두 그림의 區別을 찾아보았다.",
+   "sentenceWord": "區別"
   },
   {
    "id": "h233",
@@ -8935,7 +10083,9 @@ window.HANJA_DATA = {
      "hanja": "郡廳",
      "reading": "군청"
     }
-   ]
+   ],
+   "sentence": "우리 집은 郡內에 있다.",
+   "sentenceWord": "郡內"
   },
   {
    "id": "h234",
@@ -8973,7 +10123,9 @@ window.HANJA_DATA = {
      "hanja": "根源",
      "reading": "근원"
     }
-   ]
+   ],
+   "sentence": "몸이 건강한 것이 根本이다.",
+   "sentenceWord": "根本"
   },
   {
    "id": "h235",
@@ -9011,7 +10163,9 @@ window.HANJA_DATA = {
      "hanja": "最近",
      "reading": "최근"
     }
-   ]
+   ],
+   "sentence": "우리 집 近處에 도서관이 있다.",
+   "sentenceWord": "近處"
   },
   {
    "id": "h236",
@@ -9039,17 +10193,21 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "等級",
-     "reading": "등급"
+     "reading": "등급",
+     "mean": "높낮이의 차례"
     },
     {
      "hanja": "高級",
-     "reading": "고급"
+     "reading": "고급",
+     "mean": "높은 단계"
     },
     {
      "hanja": "級長",
      "reading": "급장"
     }
-   ]
+   ],
+   "sentence": "재료의 等級에 따라 값이 다르다.",
+   "sentenceWord": "等級"
   },
   {
    "id": "h237",
@@ -9077,7 +10235,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "多數",
-     "reading": "다수"
+     "reading": "다수",
+     "mean": "많은 수"
     },
     {
      "hanja": "多樣",
@@ -9087,7 +10246,9 @@ window.HANJA_DATA = {
      "hanja": "多年",
      "reading": "다년"
     }
-   ]
+   ],
+   "sentence": "多數의 사람들이 찬성했다.",
+   "sentenceWord": "多數"
   },
   {
    "id": "h238",
@@ -9125,7 +10286,9 @@ window.HANJA_DATA = {
      "hanja": "待機",
      "reading": "대기"
     }
-   ]
+   ],
+   "sentence": "이번 소풍을 많이 期待한다.",
+   "sentenceWord": "期待"
   },
   {
    "id": "h239",
@@ -9166,7 +10329,9 @@ window.HANJA_DATA = {
      "hanja": "程度",
      "reading": "정도"
     }
-   ]
+   ],
+   "sentence": "오늘 溫度는 어제보다 높다.",
+   "sentenceWord": "溫度"
   },
   {
    "id": "h240",
@@ -9198,13 +10363,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "先頭",
-     "reading": "선두"
+     "reading": "선두",
+     "mean": "맨 앞"
     },
     {
      "hanja": "街頭",
      "reading": "가두"
     }
-   ]
+   ],
+   "sentence": "어제부터 頭痛이 심하다.",
+   "sentenceWord": "頭痛"
   },
   {
    "id": "h241",
@@ -9242,7 +10410,9 @@ window.HANJA_DATA = {
      "hanja": "事例",
      "reading": "사례"
     }
-   ]
+   ],
+   "sentence": "선생님이 例文을 읽어 주셨다.",
+   "sentenceWord": "例文"
   },
   {
    "id": "h242",
@@ -9280,7 +10450,9 @@ window.HANJA_DATA = {
      "hanja": "禮物",
      "reading": "예물"
     }
-   ]
+   ],
+   "sentence": "바른 禮儀를 지키려고 노력한다.",
+   "sentenceWord": "禮儀"
   },
   {
    "id": "h243",
@@ -9308,7 +10480,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "道路",
-     "reading": "도로"
+     "reading": "도로",
+     "mean": "사람과 차가 다니는 길"
     },
     {
      "hanja": "路上",
@@ -9318,7 +10491,9 @@ window.HANJA_DATA = {
      "hanja": "進路",
      "reading": "진로"
     }
-   ]
+   ],
+   "sentence": "비 온 뒤 道路가 미끄럽다.",
+   "sentenceWord": "道路"
   },
   {
    "id": "h244",
@@ -9356,7 +10531,9 @@ window.HANJA_DATA = {
      "hanja": "綠地",
      "reading": "녹지"
     }
-   ]
+   ],
+   "sentence": "봄이 되면 잎이 綠色으로 변한다.",
+   "sentenceWord": "綠色"
   },
   {
    "id": "h245",
@@ -9394,7 +10571,9 @@ window.HANJA_DATA = {
      "hanja": "李子",
      "reading": "이자"
     }
-   ]
+   ],
+   "sentence": "봄에 李花가 하얗게 피었다.",
+   "sentenceWord": "李花"
   },
   {
    "id": "h246",
@@ -9425,13 +10604,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "注目",
-     "reading": "주목"
+     "reading": "주목",
+     "mean": "한 곳을 똑바로 봄"
     },
     {
      "hanja": "目的",
      "reading": "목적"
     }
-   ]
+   ],
+   "sentence": "여행의 目的은 쉬는 것이었다.",
+   "sentenceWord": "目的"
   },
   {
    "id": "h247",
@@ -9459,7 +10641,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "美術",
-     "reading": "미술"
+     "reading": "미술",
+     "mean": "그림·조각처럼 눈으로 보는 예술"
     },
     {
      "hanja": "美貌",
@@ -9469,7 +10652,9 @@ window.HANJA_DATA = {
      "hanja": "讚美",
      "reading": "찬미"
     }
-   ]
+   ],
+   "sentence": "美術館에서 멋진 그림을 보았다.",
+   "sentenceWord": "美術"
   },
   {
    "id": "h248",
@@ -9500,13 +10685,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "白米",
-     "reading": "백미"
+     "reading": "백미",
+     "mean": "흰쌀"
     },
     {
      "hanja": "米國",
      "reading": "미국"
     }
-   ]
+   ],
+   "sentence": "우리 집에서는 白米를 먹는다.",
+   "sentenceWord": "白米"
   },
   {
    "id": "h249",
@@ -9544,7 +10732,9 @@ window.HANJA_DATA = {
      "hanja": "朴直",
      "reading": "박직"
     }
-   ]
+   ],
+   "sentence": "그 아이는 마음이 純朴하다.",
+   "sentenceWord": "純朴"
   },
   {
    "id": "h250",
@@ -9582,7 +10772,9 @@ window.HANJA_DATA = {
      "hanja": "番地",
      "reading": "번지"
     }
-   ]
+   ],
+   "sentence": "앉을 자리의 番號를 확인했다.",
+   "sentenceWord": "番號"
   },
   {
    "id": "h251",
@@ -9618,9 +10810,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "分別",
-     "reading": "분별"
+     "reading": "분별",
+     "mean": "가려 나눔"
     }
-   ]
+   ],
+   "sentence": "오늘은 特別한 날이다.",
+   "sentenceWord": "特別"
   },
   {
    "id": "h252",
@@ -9658,7 +10853,9 @@ window.HANJA_DATA = {
      "hanja": "病人",
      "reading": "병인"
     }
-   ]
+   ],
+   "sentence": "감기에 걸려 病院에 갔다.",
+   "sentenceWord": "病院"
   },
   {
    "id": "h253",
@@ -9696,7 +10893,9 @@ window.HANJA_DATA = {
      "hanja": "服從",
      "reading": "복종"
     }
-   ]
+   ],
+   "sentence": "추워서 두꺼운 衣服을 입었다.",
+   "sentenceWord": "衣服"
   },
   {
    "id": "h254",
@@ -9728,13 +10927,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "日本",
-     "reading": "일본"
+     "reading": "일본",
+     "mean": "우리나라 동쪽의 섬나라"
     },
     {
      "hanja": "本國",
      "reading": "본국"
     }
-   ]
+   ],
+   "sentence": "문제의 根本을 찾았다.",
+   "sentenceWord": "根本"
   },
   {
    "id": "h255",
@@ -9762,7 +10964,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "使用",
-     "reading": "사용"
+     "reading": "사용",
+     "mean": "씀"
     },
     {
      "hanja": "天使",
@@ -9772,7 +10975,9 @@ window.HANJA_DATA = {
      "hanja": "使節",
      "reading": "사절"
     }
-   ]
+   ],
+   "sentence": "이 도구를 잘 使用하면 편리하다.",
+   "sentenceWord": "使用"
   },
   {
    "id": "h256",
@@ -9810,7 +11015,9 @@ window.HANJA_DATA = {
      "hanja": "必死",
      "reading": "필사"
     }
-   ]
+   ],
+   "sentence": "그 식물은 물을 못 받아 死亡했다.",
+   "sentenceWord": "死亡"
   },
   {
    "id": "h257",
@@ -9849,7 +11056,9 @@ window.HANJA_DATA = {
      "hanja": "席次",
      "reading": "석차"
     }
-   ]
+   ],
+   "sentence": "오늘 아침 出席을 확인했다.",
+   "sentenceWord": "出席"
   },
   {
    "id": "h258",
@@ -9886,7 +11095,9 @@ window.HANJA_DATA = {
      "hanja": "化石",
      "reading": "화석"
     }
-   ]
+   ],
+   "sentence": "옛날 기차는 石炭으로 움직였다.",
+   "sentenceWord": "石炭"
   },
   {
    "id": "h259",
@@ -9924,7 +11135,9 @@ window.HANJA_DATA = {
      "hanja": "速力",
      "reading": "속력"
     }
-   ]
+   ],
+   "sentence": "달리기의 速度를 높였다.",
+   "sentenceWord": "速度"
   },
   {
    "id": "h260",
@@ -9962,7 +11175,9 @@ window.HANJA_DATA = {
      "hanja": "孫女",
      "reading": "손녀"
     }
-   ]
+   ],
+   "sentence": "할머니께서 孫子에게 사탕을 주셨다.",
+   "sentenceWord": "孫子"
   },
   {
    "id": "h261",
@@ -9990,17 +11205,21 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "樹木",
-     "reading": "수목"
+     "reading": "수목",
+     "mean": "나무"
     },
     {
      "hanja": "植樹",
-     "reading": "식수"
+     "reading": "식수",
+     "mean": "나무를 심음"
     },
     {
      "hanja": "樹林",
      "reading": "수림"
     }
-   ]
+   ],
+   "sentence": "가로수로 樹木을 심었다.",
+   "sentenceWord": "樹木"
   },
   {
    "id": "h262",
@@ -10028,7 +11247,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "學習",
-     "reading": "학습"
+     "reading": "학습",
+     "mean": "배워서 익힘"
     },
     {
      "hanja": "練習",
@@ -10038,7 +11258,9 @@ window.HANJA_DATA = {
      "hanja": "習性",
      "reading": "습성"
     }
-   ]
+   ],
+   "sentence": "매일 學習을 조금씩 한다.",
+   "sentenceWord": "學習"
   },
   {
    "id": "h263",
@@ -10076,7 +11298,9 @@ window.HANJA_DATA = {
      "hanja": "優勝",
      "reading": "우승"
     }
-   ]
+   ],
+   "sentence": "우리 팀이 드디어 勝利했다.",
+   "sentenceWord": "勝利"
   },
   {
    "id": "h264",
@@ -10114,7 +11338,9 @@ window.HANJA_DATA = {
      "hanja": "方式",
      "reading": "방식"
     }
-   ]
+   ],
+   "sentence": "졸업 式典이 學校에서 열렸다.",
+   "sentenceWord": "式典"
   },
   {
    "id": "h265",
@@ -10152,7 +11378,9 @@ window.HANJA_DATA = {
      "hanja": "失望",
      "reading": "실망"
     }
-   ]
+   ],
+   "sentence": "한 번 失敗해도 다시 도전한다.",
+   "sentenceWord": "失敗"
   },
   {
    "id": "h266",
@@ -10192,7 +11420,9 @@ window.HANJA_DATA = {
      "hanja": "戀愛",
      "reading": "연애"
     }
-   ]
+   ],
+   "sentence": "우리는 愛國의 마음을 배웠다.",
+   "sentenceWord": "愛國"
   },
   {
    "id": "h267",
@@ -10231,7 +11461,9 @@ window.HANJA_DATA = {
      "hanja": "今夜",
      "reading": "금야"
     }
-   ]
+   ],
+   "sentence": "夜間에 도서관은 조용하다.",
+   "sentenceWord": "夜間"
   },
   {
    "id": "h268",
@@ -10263,13 +11495,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "野球",
-     "reading": "야구"
+     "reading": "야구",
+     "mean": "공과 방망이로 하는 경기"
     },
     {
      "hanja": "視野",
      "reading": "시야"
     }
-   ]
+   ],
+   "sentence": "우리 반은 野球를 좋아한다.",
+   "sentenceWord": "野球"
   },
   {
    "id": "h269",
@@ -10307,7 +11542,9 @@ window.HANJA_DATA = {
      "hanja": "陽地",
      "reading": "양지"
     }
-   ]
+   ],
+   "sentence": "아침 太陽이 동쪽에서 떠오른다.",
+   "sentenceWord": "太陽"
   },
   {
    "id": "h270",
@@ -10335,7 +11572,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "海洋",
-     "reading": "해양"
+     "reading": "해양",
+     "mean": "넓고 깊은 바다"
     },
     {
      "hanja": "大洋",
@@ -10345,7 +11583,9 @@ window.HANJA_DATA = {
      "hanja": "西洋",
      "reading": "서양"
     }
-   ]
+   ],
+   "sentence": "海洋 생물에 대해 배웠다.",
+   "sentenceWord": "海洋"
   },
   {
    "id": "h271",
@@ -10372,7 +11612,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "言語",
-     "reading": "언어"
+     "reading": "언어",
+     "mean": "말"
     },
     {
      "hanja": "宣言",
@@ -10382,7 +11623,9 @@ window.HANJA_DATA = {
      "hanja": "名言",
      "reading": "명언"
     }
-   ]
+   ],
+   "sentence": "言語에는 여러 가지가 있다.",
+   "sentenceWord": "言語"
   },
   {
    "id": "h272",
@@ -10414,13 +11657,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "英語",
-     "reading": "영어"
+     "reading": "영어",
+     "mean": "영국과 미국 사람의 말"
     },
     {
      "hanja": "英俊",
      "reading": "영준"
     }
-   ]
+   ],
+   "sentence": "나는 英語 공부를 좋아한다.",
+   "sentenceWord": "英語"
   },
   {
    "id": "h273",
@@ -10458,7 +11704,9 @@ window.HANJA_DATA = {
      "hanja": "永劫",
      "reading": "영겁"
     }
-   ]
+   ],
+   "sentence": "두 사람의 우정은 永遠할 것이다.",
+   "sentenceWord": "永遠"
   },
   {
    "id": "h274",
@@ -10496,7 +11744,9 @@ window.HANJA_DATA = {
      "hanja": "溫暖",
      "reading": "온난"
     }
-   ]
+   ],
+   "sentence": "물의 溫度를 재어 보았다.",
+   "sentenceWord": "溫度"
   },
   {
    "id": "h275",
@@ -10524,17 +11774,22 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "公園",
-     "reading": "공원"
+     "reading": "공원",
+     "mean": "쉬고 산책하는 곳"
     },
     {
      "hanja": "庭園",
-     "reading": "정원"
+     "reading": "정원",
+     "mean": "꾸며 놓은 뜰"
     },
     {
      "hanja": "樂園",
-     "reading": "낙원"
+     "reading": "낙원",
+     "mean": "아주 즐거운 곳"
     }
-   ]
+   ],
+   "sentence": "집 근처 公園에서 산책했다.",
+   "sentenceWord": "公園"
   },
   {
    "id": "h276",
@@ -10572,7 +11827,9 @@ window.HANJA_DATA = {
      "hanja": "永遠",
      "reading": "영원"
     }
-   ]
+   ],
+   "sentence": "그림의 遠近을 살펴 그렸다.",
+   "sentenceWord": "遠近"
   },
   {
    "id": "h277",
@@ -10600,7 +11857,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "理由",
-     "reading": "이유"
+     "reading": "이유",
+     "mean": "까닭"
     },
     {
      "hanja": "自由",
@@ -10610,7 +11868,9 @@ window.HANJA_DATA = {
      "hanja": "由來",
      "reading": "유래"
     }
-   ]
+   ],
+   "sentence": "늦은 理由를 선생님께 말씀드렸다.",
+   "sentenceWord": "理由"
   },
   {
    "id": "h278",
@@ -10648,7 +11908,9 @@ window.HANJA_DATA = {
      "hanja": "油類",
      "reading": "유류"
     }
-   ]
+   ],
+   "sentence": "자동차는 石油로 움직인다.",
+   "sentenceWord": "石油"
   },
   {
    "id": "h279",
@@ -10686,7 +11948,9 @@ window.HANJA_DATA = {
      "hanja": "白銀",
      "reading": "백은"
     }
-   ]
+   ],
+   "sentence": "엄마는 銀行에 다녀오셨다.",
+   "sentenceWord": "銀行"
   },
   {
    "id": "h280",
@@ -10724,7 +11988,9 @@ window.HANJA_DATA = {
      "hanja": "醫學",
      "reading": "의학"
     }
-   ]
+   ],
+   "sentence": "나는 나중에 醫師가 되고 싶다.",
+   "sentenceWord": "醫師"
   },
   {
    "id": "h281",
@@ -10761,7 +12027,9 @@ window.HANJA_DATA = {
      "hanja": "衣食",
      "reading": "의식"
     }
-   ]
+   ],
+   "sentence": "새 衣服을 입으니 기분이 좋다.",
+   "sentenceWord": "衣服"
   },
   {
    "id": "h282",
@@ -10797,9 +12065,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "記者",
-     "reading": "기자"
+     "reading": "기자",
+     "mean": "소식을 취재해 기사로 쓰는 사람"
     }
-   ]
+   ],
+   "sentence": "그분은 이 분야의 學者이시다.",
+   "sentenceWord": "學者"
   },
   {
    "id": "h283",
@@ -10827,7 +12098,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "文章",
-     "reading": "문장"
+     "reading": "문장",
+     "mean": "말을 글로 이어 쓴 것"
     },
     {
      "hanja": "章節",
@@ -10837,7 +12109,9 @@ window.HANJA_DATA = {
      "hanja": "樂章",
      "reading": "악장"
     }
-   ]
+   ],
+   "sentence": "내가 쓴 文章을 선생님께 보여 드렸다.",
+   "sentenceWord": "文章"
   },
   {
    "id": "h284",
@@ -10865,7 +12139,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "現在",
-     "reading": "현재"
+     "reading": "현재",
+     "mean": "바로 이때"
     },
     {
      "hanja": "在學",
@@ -10875,7 +12150,9 @@ window.HANJA_DATA = {
      "hanja": "存在",
      "reading": "존재"
     }
-   ]
+   ],
+   "sentence": "現在는 쉬는 시간이다.",
+   "sentenceWord": "現在"
   },
   {
    "id": "h285",
@@ -10907,13 +12184,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "安定",
-     "reading": "안정"
+     "reading": "안정",
+     "mean": "흔들리지 않고 고름"
     },
     {
      "hanja": "定期",
      "reading": "정기"
     }
-   ]
+   ],
+   "sentence": "점심 메뉴를 決定했다.",
+   "sentenceWord": "決定"
   },
   {
    "id": "h286",
@@ -10941,7 +12221,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "朝夕",
-     "reading": "조석"
+     "reading": "조석",
+     "mean": "아침과 저녁"
     },
     {
      "hanja": "早朝",
@@ -10951,7 +12232,9 @@ window.HANJA_DATA = {
      "hanja": "朝鮮",
      "reading": "조선"
     }
-   ]
+   ],
+   "sentence": "옛날 朝鮮에는 훌륭한 사람들이 많았다.",
+   "sentenceWord": "朝鮮"
   },
   {
    "id": "h287",
@@ -10979,17 +12262,21 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "家族",
-     "reading": "가족"
+     "reading": "가족",
+     "mean": "한집안 식구들"
     },
     {
      "hanja": "民族",
-     "reading": "민족"
+     "reading": "민족",
+     "mean": "같은 말과 역사를 가진 겨레"
     },
     {
      "hanja": "種族",
      "reading": "종족"
     }
-   ]
+   ],
+   "sentence": "우리 家族은 다섯 명이다.",
+   "sentenceWord": "家族"
   },
   {
    "id": "h288",
@@ -11028,7 +12315,9 @@ window.HANJA_DATA = {
      "hanja": "晝寢",
      "reading": "주침"
     }
-   ]
+   ],
+   "sentence": "그 일은 晝夜를 가리지 않고 이어졌다.",
+   "sentenceWord": "晝夜"
   },
   {
    "id": "h289",
@@ -11065,9 +12354,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "母親",
-     "reading": "모친"
+     "reading": "모친",
+     "mean": "어머니"
     }
-   ]
+   ],
+   "sentence": "도서관 선생님은 참 親切하다.",
+   "sentenceWord": "親切"
   },
   {
    "id": "h290",
@@ -11105,7 +12397,9 @@ window.HANJA_DATA = {
      "hanja": "太平",
      "reading": "태평"
     }
-   ]
+   ],
+   "sentence": "太陽이 높이 떴다.",
+   "sentenceWord": "太陽"
   },
   {
    "id": "h291",
@@ -11143,7 +12437,9 @@ window.HANJA_DATA = {
      "hanja": "普通",
      "reading": "보통"
     }
-   ]
+   ],
+   "sentence": "우리 동네는 交通이 편리하다.",
+   "sentenceWord": "交通"
   },
   {
    "id": "h292",
@@ -11175,13 +12471,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "特色",
-     "reading": "특색"
+     "reading": "특색",
+     "mean": "남다른 특징"
     },
     {
      "hanja": "特長",
      "reading": "특장"
     }
-   ]
+   ],
+   "sentence": "오늘은 特別히 일찍 일어났다.",
+   "sentenceWord": "特別"
   },
   {
    "id": "h293",
@@ -11219,7 +12518,9 @@ window.HANJA_DATA = {
      "hanja": "合計",
      "reading": "합계"
     }
-   ]
+   ],
+   "sentence": "우리 반은 合唱을 했다.",
+   "sentenceWord": "合唱"
   },
   {
    "id": "h294",
@@ -11248,7 +12549,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "行動",
-     "reading": "행동"
+     "reading": "행동",
+     "mean": "몸을 움직여 하는 일"
     },
     {
      "hanja": "旅行",
@@ -11258,7 +12560,9 @@ window.HANJA_DATA = {
      "hanja": "銀行",
      "reading": "은행"
     }
-   ]
+   ],
+   "sentence": "생각한 대로 行動해야 한다.",
+   "sentenceWord": "行動"
   },
   {
    "id": "h295",
@@ -11286,7 +12590,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "方向",
-     "reading": "방향"
+     "reading": "방향",
+     "mean": "나아가는 쪽"
     },
     {
      "hanja": "向上",
@@ -11296,7 +12601,9 @@ window.HANJA_DATA = {
      "hanja": "傾向",
      "reading": "경향"
     }
-   ]
+   ],
+   "sentence": "내가 가는 方向이 맞는지 확인했다.",
+   "sentenceWord": "方向"
   },
   {
    "id": "h296",
@@ -11334,7 +12641,9 @@ window.HANJA_DATA = {
      "hanja": "稱號",
      "reading": "칭호"
     }
-   ]
+   ],
+   "sentence": "전화 番號를 물어보았다.",
+   "sentenceWord": "番號"
   },
   {
    "id": "h297",
@@ -11375,7 +12684,9 @@ window.HANJA_DATA = {
      "hanja": "畫家",
      "reading": "화가"
     }
-   ]
+   ],
+   "sentence": "주말에 家族과 映畫를 보았다.",
+   "sentenceWord": "映畫"
   },
   {
    "id": "h298",
@@ -11406,13 +12717,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "黃金",
-     "reading": "황금"
+     "reading": "황금",
+     "mean": "누렇게 빛나는 금"
     },
     {
      "hanja": "黃昏",
      "reading": "황혼"
     }
-   ]
+   ],
+   "sentence": "은행나무 잎이 黃色으로 물들었다.",
+   "sentenceWord": "黃色"
   },
   {
    "id": "h299",
@@ -11450,7 +12764,9 @@ window.HANJA_DATA = {
      "hanja": "敎訓",
      "reading": "교훈"
     }
-   ]
+   ],
+   "sentence": "운동회를 위해 열심히 訓練했다.",
+   "sentenceWord": "訓練"
   },
   {
    "id": "h300",
@@ -11488,7 +12804,9 @@ window.HANJA_DATA = {
      "hanja": "物價",
      "reading": "물가"
     }
-   ]
+   ],
+   "sentence": "과일의 價格이 많이 올랐다.",
+   "sentenceWord": "價格"
   },
   {
    "id": "h301",
@@ -11526,7 +12844,9 @@ window.HANJA_DATA = {
      "hanja": "客地",
      "reading": "객지"
     }
-   ]
+   ],
+   "sentence": "호텔 客室은 아주 깨끗했다.",
+   "sentenceWord": "客室"
   },
   {
    "id": "h302",
@@ -11564,7 +12884,9 @@ window.HANJA_DATA = {
      "hanja": "格言",
      "reading": "격언"
     }
-   ]
+   ],
+   "sentence": "대회에 나갈 資格을 확인했다.",
+   "sentenceWord": "資格"
   },
   {
    "id": "h303",
@@ -11598,13 +12920,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "意見",
-     "reading": "의견"
+     "reading": "의견",
+     "mean": "생각이나 주장"
     },
     {
      "hanja": "發見",
      "reading": "발견"
     }
-   ]
+   ],
+   "sentence": "우리는 박물관으로 見學을 갔다.",
+   "sentenceWord": "見學"
   },
   {
    "id": "h304",
@@ -11632,7 +12957,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "結果",
-     "reading": "결과"
+     "reading": "결과",
+     "mean": "일이 끝난 뒤의 모습"
     },
     {
      "hanja": "結晶",
@@ -11642,7 +12968,9 @@ window.HANJA_DATA = {
      "hanja": "團結",
      "reading": "단결"
     }
-   ]
+   ],
+   "sentence": "노력한 結果를 받아들였다.",
+   "sentenceWord": "結果"
   },
   {
    "id": "h305",
@@ -11680,7 +13008,9 @@ window.HANJA_DATA = {
      "hanja": "決心",
      "reading": "결심"
     }
-   ]
+   ],
+   "sentence": "위원회에서 決定을 내렸다.",
+   "sentenceWord": "決定"
   },
   {
    "id": "h306",
@@ -11718,7 +13048,9 @@ window.HANJA_DATA = {
      "hanja": "恭敬",
      "reading": "공경"
     }
-   ]
+   ],
+   "sentence": "나는 선생님을 尊敬한다.",
+   "sentenceWord": "尊敬"
   },
   {
    "id": "h307",
@@ -11756,7 +13088,9 @@ window.HANJA_DATA = {
      "hanja": "警告",
      "reading": "경고"
     }
-   ]
+   ],
+   "sentence": "모둠 대표가 결과를 報告했다.",
+   "sentenceWord": "報告"
   },
   {
    "id": "h308",
@@ -11794,7 +13128,9 @@ window.HANJA_DATA = {
      "hanja": "放課後",
      "reading": "방과후"
     }
-   ]
+   ],
+   "sentence": "오늘의 課程을 다 마쳤다.",
+   "sentenceWord": "課程"
   },
   {
    "id": "h309",
@@ -11832,7 +13168,9 @@ window.HANJA_DATA = {
      "hanja": "過失",
      "reading": "과실"
     }
-   ]
+   ],
+   "sentence": "過去의 일은 잊고 앞을 보자.",
+   "sentenceWord": "過去"
   },
   {
    "id": "h310",
@@ -11870,7 +13208,9 @@ window.HANJA_DATA = {
      "hanja": "景觀",
      "reading": "경관"
     }
-   ]
+   ],
+   "sentence": "개미를 자세히 觀察했다.",
+   "sentenceWord": "觀察"
   },
   {
    "id": "h311",
@@ -11902,13 +13242,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "關心",
-     "reading": "관심"
+     "reading": "관심",
+     "mean": "마음을 기울여 살핌"
     },
     {
      "hanja": "關門",
      "reading": "관문"
     }
-   ]
+   ],
+   "sentence": "나는 환경 문제에 關心이 많다.",
+   "sentenceWord": "關心"
   },
   {
    "id": "h312",
@@ -11946,7 +13289,9 @@ window.HANJA_DATA = {
      "hanja": "廣告",
      "reading": "광고"
     }
-   ]
+   ],
+   "sentence": "시청 앞 廣場에서 축제가 열렸다.",
+   "sentenceWord": "廣場"
   },
   {
    "id": "h313",
@@ -11984,7 +13329,9 @@ window.HANJA_DATA = {
      "hanja": "器具",
      "reading": "기구"
     }
-   ]
+   ],
+   "sentence": "공연에 쓸 道具를 만들었다.",
+   "sentenceWord": "道具"
   },
   {
    "id": "h314",
@@ -12023,7 +13370,9 @@ window.HANJA_DATA = {
      "hanja": "舊書",
      "reading": "구서"
     }
-   ]
+   ],
+   "sentence": "그 건물은 舊式으로 지어졌다.",
+   "sentenceWord": "舊式"
   },
   {
    "id": "h315",
@@ -12061,7 +13410,9 @@ window.HANJA_DATA = {
      "hanja": "局面",
      "reading": "국면"
     }
-   ]
+   ],
+   "sentence": "편지를 부치러 郵便局에 갔다.",
+   "sentenceWord": "郵便局"
   },
   {
    "id": "h316",
@@ -12099,7 +13450,9 @@ window.HANJA_DATA = {
      "hanja": "基本",
      "reading": "기본"
     }
-   ]
+   ],
+   "sentence": "한자를 基礎부터 차근차근 배운다.",
+   "sentenceWord": "基礎"
   },
   {
    "id": "h317",
@@ -12126,7 +13479,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "自己",
-     "reading": "자기"
+     "reading": "자기",
+     "mean": "자기 자신"
     },
     {
      "hanja": "利己",
@@ -12136,7 +13490,9 @@ window.HANJA_DATA = {
      "hanja": "己身",
      "reading": "기신"
     }
-   ]
+   ],
+   "sentence": "나는 自己 소개를 했다.",
+   "sentenceWord": "自己"
   },
   {
    "id": "h318",
@@ -12174,7 +13530,9 @@ window.HANJA_DATA = {
      "hanja": "記念",
      "reading": "기념"
     }
-   ]
+   ],
+   "sentence": "오늘을 記念해 사진을 찍었다.",
+   "sentenceWord": "記念"
   },
   {
    "id": "h319",
@@ -12211,9 +13569,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "才能",
-     "reading": "재능"
+     "reading": "재능",
+     "mean": "잘하는 재주"
     }
-   ]
+   ],
+   "sentence": "사람마다 잘하는 能力이 다르다.",
+   "sentenceWord": "能力"
   },
   {
    "id": "h320",
@@ -12241,7 +13602,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "團體",
-     "reading": "단체"
+     "reading": "단체",
+     "mean": "여럿이 모인 무리"
     },
     {
      "hanja": "團結",
@@ -12251,7 +13613,9 @@ window.HANJA_DATA = {
      "hanja": "軍團",
      "reading": "군단"
     }
-   ]
+   ],
+   "sentence": "우리 團體는 공원에서 봉사했다.",
+   "sentenceWord": "團體"
   },
   {
    "id": "h321",
@@ -12289,7 +13653,9 @@ window.HANJA_DATA = {
      "hanja": "擔當",
      "reading": "담당"
     }
-   ]
+   ],
+   "sentence": "운동은 몸에 適當하게 하는 것이 좋다.",
+   "sentenceWord": "適當"
   },
   {
    "id": "h322",
@@ -12329,7 +13695,9 @@ window.HANJA_DATA = {
      "hanja": "美德",
      "reading": "미덕"
     }
-   ]
+   ],
+   "sentence": "우리는 道德을 지키며 살아야 한다.",
+   "sentenceWord": "道德"
   },
   {
    "id": "h323",
@@ -12367,7 +13735,9 @@ window.HANJA_DATA = {
      "hanja": "到處",
      "reading": "도처"
     }
-   ]
+   ],
+   "sentence": "기차가 정시에 到着했다.",
+   "sentenceWord": "到着"
   },
   {
    "id": "h324",
@@ -12399,13 +13769,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "獨立",
-     "reading": "독립"
+     "reading": "독립",
+     "mean": "혼자서 제 힘으로 섬"
     },
     {
      "hanja": "獨自",
      "reading": "독자"
     }
-   ]
+   ],
+   "sentence": "그 그림은 獨特한 느낌을 준다.",
+   "sentenceWord": "獨特"
   },
   {
    "id": "h325",
@@ -12433,7 +13806,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "朗讀",
-     "reading": "낭독"
+     "reading": "낭독",
+     "mean": "소리 내어 읽음"
     },
     {
      "hanja": "明朗",
@@ -12443,7 +13817,9 @@ window.HANJA_DATA = {
      "hanja": "朗報",
      "reading": "낭보"
     }
-   ]
+   ],
+   "sentence": "시를 소리 내어 朗讀했다.",
+   "sentenceWord": "朗讀"
   },
   {
    "id": "h326",
@@ -12481,7 +13857,9 @@ window.HANJA_DATA = {
      "hanja": "改良",
      "reading": "개량"
     }
-   ]
+   ],
+   "sentence": "나는 良心에 거리낌 없이 행동했다.",
+   "sentenceWord": "良心"
   },
   {
    "id": "h327",
@@ -12519,7 +13897,9 @@ window.HANJA_DATA = {
      "hanja": "旅館",
      "reading": "여관"
     }
-   ]
+   ],
+   "sentence": "오랜만에 旅行을 떠났다.",
+   "sentenceWord": "旅行"
   },
   {
    "id": "h328",
@@ -12558,7 +13938,9 @@ window.HANJA_DATA = {
      "hanja": "履歷",
      "reading": "이력"
     }
-   ]
+   ],
+   "sentence": "나는 歷史를 배우는 것이 재미있다.",
+   "sentenceWord": "歷史"
   },
   {
    "id": "h329",
@@ -12596,7 +13978,9 @@ window.HANJA_DATA = {
      "hanja": "練磨",
      "reading": "연마"
     }
-   ]
+   ],
+   "sentence": "매일 피아노를 練習한다.",
+   "sentenceWord": "練習"
   },
   {
    "id": "h330",
@@ -12633,9 +14017,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "功勞",
-     "reading": "공로"
+     "reading": "공로",
+     "mean": "애쓴 공적"
     }
-   ]
+   ],
+   "sentence": "우리 집은 모두 함께 勞動을 나눈다.",
+   "sentenceWord": "勞動"
   },
   {
    "id": "h331",
@@ -12673,7 +14060,9 @@ window.HANJA_DATA = {
      "hanja": "合流",
      "reading": "합류"
     }
-   ]
+   ],
+   "sentence": "그 노래는 아이들 사이에 流行했다.",
+   "sentenceWord": "流行"
   },
   {
    "id": "h332",
@@ -12712,7 +14101,9 @@ window.HANJA_DATA = {
      "hanja": "人類",
      "reading": "인류"
     }
-   ]
+   ],
+   "sentence": "시장에는 과일 種類가 많다.",
+   "sentenceWord": "種類"
   },
   {
    "id": "h333",
@@ -12750,7 +14141,9 @@ window.HANJA_DATA = {
      "hanja": "上陸",
      "reading": "상륙"
     }
-   ]
+   ],
+   "sentence": "나는 넓은 大陸에 가 보고 싶다.",
+   "sentenceWord": "大陸"
   },
   {
    "id": "h334",
@@ -12789,7 +14182,9 @@ window.HANJA_DATA = {
      "hanja": "失望",
      "reading": "실망"
     }
-   ]
+   ],
+   "sentence": "내 希望은 우주비행사가 되는 것이다.",
+   "sentenceWord": "希望"
   },
   {
    "id": "h335",
@@ -12817,7 +14212,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "方法",
-     "reading": "방법"
+     "reading": "방법",
+     "mean": "일을 해내는 방식"
     },
     {
      "hanja": "法律",
@@ -12827,7 +14223,9 @@ window.HANJA_DATA = {
      "hanja": "文法",
      "reading": "문법"
     }
-   ]
+   ],
+   "sentence": "문제를 푸는 좋은 方法을 찾았다.",
+   "sentenceWord": "方法"
   },
   {
    "id": "h336",
@@ -12866,7 +14264,9 @@ window.HANJA_DATA = {
      "hanja": "變動",
      "reading": "변동"
     }
-   ]
+   ],
+   "sentence": "날씨가 갑자기 變化했다.",
+   "sentenceWord": "變化"
   },
   {
    "id": "h337",
@@ -12904,7 +14304,9 @@ window.HANJA_DATA = {
      "hanja": "出兵",
      "reading": "출병"
     }
-   ]
+   ],
+   "sentence": "옛날에는 兵士들이 나라를 지켰다.",
+   "sentenceWord": "兵士"
   },
   {
    "id": "h338",
@@ -12932,7 +14334,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "幸福",
-     "reading": "행복"
+     "reading": "행복",
+     "mean": "마음이 흐뭇하고 즐거움"
     },
     {
      "hanja": "祝福",
@@ -12942,7 +14345,9 @@ window.HANJA_DATA = {
      "hanja": "福祉",
      "reading": "복지"
     }
-   ]
+   ],
+   "sentence": "작은 일에도 幸福을 느낀다.",
+   "sentenceWord": "幸福"
   },
   {
    "id": "h339",
@@ -12980,7 +14385,9 @@ window.HANJA_DATA = {
      "hanja": "供奉",
      "reading": "공봉"
     }
-   ]
+   ],
+   "sentence": "나는 동네에서 奉仕를 했다.",
+   "sentenceWord": "奉仕"
   },
   {
    "id": "h340",
@@ -13018,7 +14425,9 @@ window.HANJA_DATA = {
      "hanja": "女史",
      "reading": "여사"
     }
-   ]
+   ],
+   "sentence": "우리 나라의 歷史는 아주 길다.",
+   "sentenceWord": "歷史"
   },
   {
    "id": "h341",
@@ -13055,7 +14464,9 @@ window.HANJA_DATA = {
      "hanja": "學士",
      "reading": "학사"
     }
-   ]
+   ],
+   "sentence": "선수들의 士氣가 높았다.",
+   "sentenceWord": "士氣"
   },
   {
    "id": "h342",
@@ -13093,7 +14504,9 @@ window.HANJA_DATA = {
      "hanja": "出仕",
      "reading": "출사"
     }
-   ]
+   ],
+   "sentence": "도서관에서 奉仕 활동을 했다.",
+   "sentenceWord": "奉仕"
   },
   {
    "id": "h343",
@@ -13125,13 +14538,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "産業",
-     "reading": "산업"
+     "reading": "산업",
+     "mean": "물건을 만들어 파는 일"
     },
     {
      "hanja": "財産",
      "reading": "재산"
     }
-   ]
+   ],
+   "sentence": "이 공장은 신발을 生産한다.",
+   "sentenceWord": "生産"
   },
   {
    "id": "h344",
@@ -13170,7 +14586,9 @@ window.HANJA_DATA = {
      "hanja": "商業",
      "reading": "상업"
     }
-   ]
+   ],
+   "sentence": "가게에 새 商品이 들어왔다.",
+   "sentenceWord": "商品"
   },
   {
    "id": "h345",
@@ -13208,7 +14626,9 @@ window.HANJA_DATA = {
      "hanja": "相對",
      "reading": "상대"
     }
-   ]
+   ],
+   "sentence": "고민을 친구와 相談했다.",
+   "sentenceWord": "相談"
   },
   {
    "id": "h346",
@@ -13246,7 +14666,9 @@ window.HANJA_DATA = {
      "hanja": "生鮮",
      "reading": "생선"
     }
-   ]
+   ],
+   "sentence": "아침에 딴 채소는 아주 新鮮했다.",
+   "sentenceWord": "新鮮"
   },
   {
    "id": "h347",
@@ -13284,7 +14706,9 @@ window.HANJA_DATA = {
      "hanja": "仙境",
      "reading": "선경"
     }
-   ]
+   ],
+   "sentence": "옛날 이야기에는 神仙이 자주 나온다.",
+   "sentenceWord": "神仙"
   },
   {
    "id": "h348",
@@ -13314,7 +14738,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "說明",
-     "reading": "설명"
+     "reading": "설명",
+     "mean": "알아듣게 풀어 말함"
     },
     {
      "hanja": "演說",
@@ -13322,9 +14747,12 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "小說",
-     "reading": "소설"
+     "reading": "소설",
+     "mean": "꾸며 낸 이야기를 글로 쓴 것"
     }
-   ]
+   ],
+   "sentence": "재미있는 小說을 빌렸다.",
+   "sentenceWord": "小說"
   },
   {
    "id": "h349",
@@ -13362,7 +14790,9 @@ window.HANJA_DATA = {
      "hanja": "性質",
      "reading": "성질"
     }
-   ]
+   ],
+   "sentence": "내 性格은 밝은 편이다.",
+   "sentenceWord": "性格"
   },
   {
    "id": "h350",
@@ -13400,7 +14830,9 @@ window.HANJA_DATA = {
      "hanja": "洗車",
      "reading": "세차"
     }
-   ]
+   ],
+   "sentence": "아빠가 차를 끌고 洗車를 하러 가셨다.",
+   "sentenceWord": "洗車"
   },
   {
    "id": "h351",
@@ -13432,13 +14864,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "年歲",
-     "reading": "연세"
+     "reading": "연세",
+     "mean": "나이를 높여 이르는 말"
     },
     {
      "hanja": "歲時",
      "reading": "세시"
     }
-   ]
+   ],
+   "sentence": "歲月이 흐르니 키가 많이 컸다.",
+   "sentenceWord": "歲月"
   },
   {
    "id": "h352",
@@ -13476,7 +14911,9 @@ window.HANJA_DATA = {
      "hanja": "束縛",
      "reading": "속박"
     }
-   ]
+   ],
+   "sentence": "친구와 約束을 지켰다.",
+   "sentenceWord": "約束"
   },
   {
    "id": "h353",
@@ -13513,7 +14950,9 @@ window.HANJA_DATA = {
      "hanja": "首相",
      "reading": "수상"
     }
-   ]
+   ],
+   "sentence": "서울은 우리나라의 首都다.",
+   "sentenceWord": "首都"
   },
   {
    "id": "h354",
@@ -13554,7 +14993,9 @@ window.HANJA_DATA = {
      "hanja": "住宿",
      "reading": "주숙"
     }
-   ]
+   ],
+   "sentence": "여행에서 묵은 宿所는 깨끗했다.",
+   "sentenceWord": "宿所"
   },
   {
    "id": "h355",
@@ -13592,7 +15033,9 @@ window.HANJA_DATA = {
      "hanja": "順應",
      "reading": "순응"
     }
-   ]
+   ],
+   "sentence": "번호를 順序대로 불렀다.",
+   "sentenceWord": "順序"
   },
   {
    "id": "h356",
@@ -13630,7 +15073,9 @@ window.HANJA_DATA = {
      "hanja": "常識",
      "reading": "상식"
     }
-   ]
+   ],
+   "sentence": "책을 읽으면 知識이 늘어난다.",
+   "sentenceWord": "知識"
   },
   {
    "id": "h357",
@@ -13667,7 +15112,9 @@ window.HANJA_DATA = {
      "hanja": "臣民",
      "reading": "신민"
     }
-   ]
+   ],
+   "sentence": "옛날 임금은 臣下의 말을 들었다.",
+   "sentenceWord": "臣下"
   },
   {
    "id": "h358",
@@ -13699,13 +15146,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "果實",
-     "reading": "과실"
+     "reading": "과실",
+     "mean": "열매"
     },
     {
      "hanja": "誠實",
      "reading": "성실"
     }
-   ]
+   ],
+   "sentence": "과학 시간에 實驗을 했다.",
+   "sentenceWord": "實驗"
   },
   {
    "id": "h359",
@@ -13733,7 +15183,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "兒童",
-     "reading": "아동"
+     "reading": "아동",
+     "mean": "어린이"
     },
     {
      "hanja": "幼兒",
@@ -13743,7 +15194,9 @@ window.HANJA_DATA = {
      "hanja": "兒女",
      "reading": "자녀"
     }
-   ]
+   ],
+   "sentence": "圖書館에는 兒童 책이 많다.",
+   "sentenceWord": "兒童"
   },
   {
    "id": "h360",
@@ -13783,7 +15236,9 @@ window.HANJA_DATA = {
      "hanja": "惡影響",
      "reading": "악영향"
     }
-   ]
+   ],
+   "sentence": "나쁜 말은 惡影響을 준다.",
+   "sentenceWord": "惡影響"
   },
   {
    "id": "h361",
@@ -13821,7 +15276,9 @@ window.HANJA_DATA = {
      "hanja": "節約",
      "reading": "절약"
     }
-   ]
+   ],
+   "sentence": "나는 約束을 꼭 지킨다.",
+   "sentenceWord": "約束"
   },
   {
    "id": "h362",
@@ -13853,13 +15310,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "養育",
-     "reading": "양육"
+     "reading": "양육",
+     "mean": "길러 냄"
     },
     {
      "hanja": "培養",
      "reading": "배양"
     }
-   ]
+   ],
+   "sentence": "골고루 먹어야 營養이 좋다.",
+   "sentenceWord": "營養"
   },
   {
    "id": "h363",
@@ -13887,7 +15347,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "重要",
-     "reading": "중요"
+     "reading": "중요",
+     "mean": "꼭 필요하고 소중함"
     },
     {
      "hanja": "必要",
@@ -13897,7 +15358,9 @@ window.HANJA_DATA = {
      "hanja": "要約",
      "reading": "요약"
     }
-   ]
+   ],
+   "sentence": "이 물건은 必要하지 않다.",
+   "sentenceWord": "必要"
   },
   {
    "id": "h364",
@@ -13935,7 +15398,9 @@ window.HANJA_DATA = {
      "hanja": "友人",
      "reading": "우인"
     }
-   ]
+   ],
+   "sentence": "우리는 오래된 友情을 지켰다.",
+   "sentenceWord": "友情"
   },
   {
    "id": "h365",
@@ -13972,7 +15437,9 @@ window.HANJA_DATA = {
      "hanja": "春雨",
      "reading": "춘우"
     }
-   ]
+   ],
+   "sentence": "비가 와서 雨傘을 챙겼다.",
+   "sentenceWord": "雨傘"
   },
   {
    "id": "h366",
@@ -14010,7 +15477,9 @@ window.HANJA_DATA = {
      "hanja": "星雲",
      "reading": "성운"
     }
-   ]
+   ],
+   "sentence": "하늘에 白雲이 떠 있다.",
+   "sentenceWord": "白雲"
   },
   {
    "id": "h367",
@@ -14048,7 +15517,9 @@ window.HANJA_DATA = {
      "hanja": "次元",
      "reading": "차원"
     }
-   ]
+   ],
+   "sentence": "元來 그 문제는 어려웠다.",
+   "sentenceWord": "元來"
   },
   {
    "id": "h368",
@@ -14086,7 +15557,9 @@ window.HANJA_DATA = {
      "hanja": "偉業",
      "reading": "위업"
     }
-   ]
+   ],
+   "sentence": "그분은 偉大한 사람이다.",
+   "sentenceWord": "偉大"
   },
   {
    "id": "h369",
@@ -14114,17 +15587,21 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "以上",
-     "reading": "이상"
+     "reading": "이상",
+     "mean": "그보다 더 넘음"
     },
     {
      "hanja": "以下",
-     "reading": "이하"
+     "reading": "이하",
+     "mean": "그보다 아래"
     },
     {
      "hanja": "以外",
      "reading": "이외"
     }
-   ]
+   ],
+   "sentence": "점수가 90점 以上이면 합격이다.",
+   "sentenceWord": "以上"
   },
   {
    "id": "h370",
@@ -14162,7 +15639,9 @@ window.HANJA_DATA = {
      "hanja": "任意",
      "reading": "임의"
     }
-   ]
+   ],
+   "sentence": "제 일에는 責任을 진다.",
+   "sentenceWord": "責任"
   },
   {
    "id": "h371",
@@ -14200,7 +15679,9 @@ window.HANJA_DATA = {
      "hanja": "財政",
      "reading": "재정"
     }
-   ]
+   ],
+   "sentence": "그는 건강이 가장 큰 財産이라고 했다.",
+   "sentenceWord": "財産"
   },
   {
    "id": "h372",
@@ -14238,7 +15719,9 @@ window.HANJA_DATA = {
      "hanja": "人材",
      "reading": "인재"
     }
-   ]
+   ],
+   "sentence": "요리할 材料를 준비했다.",
+   "sentenceWord": "材料"
   },
   {
    "id": "h373",
@@ -14276,7 +15759,9 @@ window.HANJA_DATA = {
      "hanja": "的中",
      "reading": "적중"
     }
-   ]
+   ],
+   "sentence": "이번 모임의 目的은 봉사다.",
+   "sentenceWord": "目的"
   },
   {
    "id": "h374",
@@ -14314,7 +15799,9 @@ window.HANJA_DATA = {
      "hanja": "宣傳",
      "reading": "선전"
     }
-   ]
+   ],
+   "sentence": "옛 傳說에 용이 나온다.",
+   "sentenceWord": "傳說"
   },
   {
    "id": "h375",
@@ -14342,7 +15829,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "字典",
-     "reading": "자전"
+     "reading": "자전",
+     "mean": "글자를 풀이해 놓은 책"
     },
     {
      "hanja": "經典",
@@ -14352,7 +15840,9 @@ window.HANJA_DATA = {
      "hanja": "典禮",
      "reading": "전례"
     }
-   ]
+   ],
+   "sentence": "字典에서 글자를 찾았다.",
+   "sentenceWord": "字典"
   },
   {
    "id": "h376",
@@ -14390,7 +15880,9 @@ window.HANJA_DATA = {
      "hanja": "展示",
      "reading": "전시"
     }
-   ]
+   ],
+   "sentence": "미술관에서 그림을 展示한다.",
+   "sentenceWord": "展示"
   },
   {
    "id": "h377",
@@ -14428,7 +15920,9 @@ window.HANJA_DATA = {
      "hanja": "節日",
      "reading": "절일"
     }
-   ]
+   ],
+   "sentence": "봄은 내가 좋아하는 季節이다.",
+   "sentenceWord": "季節"
   },
   {
    "id": "h378",
@@ -14468,7 +15962,9 @@ window.HANJA_DATA = {
      "hanja": "切斷",
      "reading": "절단"
     }
-   ]
+   ],
+   "sentence": "선생님은 우리에게 親切하게 대해 주신다.",
+   "sentenceWord": "親切"
   },
   {
    "id": "h379",
@@ -14500,13 +15996,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "書店",
-     "reading": "서점"
+     "reading": "서점",
+     "mean": "책을 파는 곳"
     },
     {
      "hanja": "商店",
      "reading": "상점"
     }
-   ]
+   ],
+   "sentence": "가게 店員에게 물건을 물었다.",
+   "sentenceWord": "店員"
   },
   {
    "id": "h380",
@@ -14544,7 +16043,9 @@ window.HANJA_DATA = {
      "hanja": "情報",
      "reading": "정보"
     }
-   ]
+   ],
+   "sentence": "그 말을 듣고 感情이 상했다.",
+   "sentenceWord": "感情"
   },
   {
    "id": "h381",
@@ -14582,7 +16083,9 @@ window.HANJA_DATA = {
      "hanja": "音調",
      "reading": "음조"
     }
-   ]
+   ],
+   "sentence": "우리는 주변의 식물을 調查했다.",
+   "sentenceWord": "調查"
   },
   {
    "id": "h382",
@@ -14621,7 +16124,9 @@ window.HANJA_DATA = {
      "hanja": "卒中",
      "reading": "졸중"
     }
-   ]
+   ],
+   "sentence": "내년에 초등학교를 卒業한다.",
+   "sentenceWord": "卒業"
   },
   {
    "id": "h383",
@@ -14659,7 +16164,9 @@ window.HANJA_DATA = {
      "hanja": "種子",
      "reading": "종자"
     }
-   ]
+   ],
+   "sentence": "꽃도 種類가 여러 가지다.",
+   "sentenceWord": "種類"
   },
   {
    "id": "h384",
@@ -14691,13 +16198,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "每週",
-     "reading": "매주"
+     "reading": "매주",
+     "mean": "주마다"
     },
     {
      "hanja": "週日",
      "reading": "주일"
     }
-   ]
+   ],
+   "sentence": "週末에는 가족과 함께 시간을 보낸다.",
+   "sentenceWord": "週末"
   },
   {
    "id": "h385",
@@ -14735,7 +16245,9 @@ window.HANJA_DATA = {
      "hanja": "州郡",
      "reading": "주군"
     }
-   ]
+   ],
+   "sentence": "일본의 九州에 가 보고 싶다.",
+   "sentenceWord": "九州"
   },
   {
    "id": "h386",
@@ -14773,7 +16285,9 @@ window.HANJA_DATA = {
      "hanja": "告知",
      "reading": "고지"
     }
-   ]
+   ],
+   "sentence": "도서관에는 知識의 보물이 있다.",
+   "sentenceWord": "知識"
   },
   {
    "id": "h387",
@@ -14802,7 +16316,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "質問",
-     "reading": "질문"
+     "reading": "질문",
+     "mean": "묻는 말"
     },
     {
      "hanja": "性質",
@@ -14812,7 +16327,9 @@ window.HANJA_DATA = {
      "hanja": "品質",
      "reading": "품질"
     }
-   ]
+   ],
+   "sentence": "선생님께 質問을 드렸다.",
+   "sentenceWord": "質問"
   },
   {
    "id": "h388",
@@ -14850,7 +16367,9 @@ window.HANJA_DATA = {
      "hanja": "着實",
      "reading": "착실"
     }
-   ]
+   ],
+   "sentence": "버스가 드디어 到着했다.",
+   "sentenceWord": "到着"
   },
   {
    "id": "h389",
@@ -14889,7 +16408,9 @@ window.HANJA_DATA = {
      "hanja": "參觀",
      "reading": "참관"
     }
-   ]
+   ],
+   "sentence": "우리는 대회에 參加했다.",
+   "sentenceWord": "參加"
   },
   {
    "id": "h390",
@@ -14927,7 +16448,9 @@ window.HANJA_DATA = {
      "hanja": "自責",
      "reading": "자책"
     }
-   ]
+   ],
+   "sentence": "모두가 자기 일에 責任을 다했다.",
+   "sentenceWord": "責任"
   },
   {
    "id": "h391",
@@ -14965,7 +16488,9 @@ window.HANJA_DATA = {
      "hanja": "補充",
      "reading": "보충"
     }
-   ]
+   ],
+   "sentence": "공책을 補充하러 문방구에 갔다.",
+   "sentenceWord": "補充"
   },
   {
    "id": "h392",
@@ -15003,7 +16528,9 @@ window.HANJA_DATA = {
      "hanja": "自宅",
      "reading": "자택"
     }
-   ]
+   ],
+   "sentence": "우리 집은 아담한 住宅이다.",
+   "sentenceWord": "住宅"
   },
   {
    "id": "h393",
@@ -15032,7 +16559,8 @@ window.HANJA_DATA = {
    "words": [
     {
      "hanja": "物品",
-     "reading": "물품"
+     "reading": "물품",
+     "mean": "물건"
     },
     {
      "hanja": "品質",
@@ -15042,7 +16570,9 @@ window.HANJA_DATA = {
      "hanja": "商品",
      "reading": "상품"
     }
-   ]
+   ],
+   "sentence": "이 가게 商品은 값이 알맞다.",
+   "sentenceWord": "商品"
   },
   {
    "id": "h394",
@@ -15080,7 +16610,9 @@ window.HANJA_DATA = {
      "hanja": "必須",
      "reading": "필수"
     }
-   ]
+   ],
+   "sentence": "잠은 우리에게 꼭 必要하다.",
+   "sentenceWord": "必要"
   },
   {
    "id": "h395",
@@ -15118,7 +16650,9 @@ window.HANJA_DATA = {
      "hanja": "隨筆",
      "reading": "수필"
     }
-   ]
+   ],
+   "sentence": "수업 내용을 공책에 筆記했다.",
+   "sentenceWord": "筆記"
   },
   {
    "id": "h396",
@@ -15157,7 +16691,9 @@ window.HANJA_DATA = {
      "hanja": "害惡",
      "reading": "해악"
     }
-   ]
+   ],
+   "sentence": "태풍으로 큰 被害가 났다.",
+   "sentenceWord": "被害"
   },
   {
    "id": "h397",
@@ -15189,13 +16725,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "文化",
-     "reading": "문화"
+     "reading": "문화",
+     "mean": "사회가 이어 온 생활과 예술"
     },
     {
      "hanja": "化學",
      "reading": "화학"
     }
-   ]
+   ],
+   "sentence": "우리는 다른 나라의 文化를 배운다.",
+   "sentenceWord": "文化"
   },
   {
    "id": "h398",
@@ -15227,13 +16766,16 @@ window.HANJA_DATA = {
     },
     {
      "hanja": "有效",
-     "reading": "유효"
+     "reading": "유효",
+     "mean": "효력이 있음"
     },
     {
      "hanja": "效力",
      "reading": "효력"
     }
-   ]
+   ],
+   "sentence": "이 약은 效果가 바로 나타났다.",
+   "sentenceWord": "效果"
   },
   {
    "id": "h399",
@@ -15271,7 +16813,9 @@ window.HANJA_DATA = {
      "hanja": "吉凶",
      "reading": "길흉"
     }
-   ]
+   ],
+   "sentence": "警察官은 凶器를 찾았다.",
+   "sentenceWord": "凶器"
   }
  ]
 };

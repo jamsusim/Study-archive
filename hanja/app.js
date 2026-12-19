@@ -96,14 +96,18 @@
 
   /* ---------- 저장 상태 ---------- */
   function defaultState() {
-    return { mastered: {}, daily: {}, records: [], wrongNotes: [], mockAttempts: [] };
+    return { mastered: {}, unknown: {}, daily: {}, records: [], wrongNotes: [], mockAttempts: [] };
   }
   let state = readJSON(STATE_KEY, null);
   if (!state || typeof state !== 'object') state = defaultState();
   ['mastered', 'daily', 'records', 'wrongNotes', 'mockAttempts'].forEach(function (k) {
     if (!state[k] || typeof state[k] !== 'object') state[k] = (k === 'mastered' || k === 'daily') ? {} : [];
   });
+  if (!state.unknown || typeof state.unknown !== 'object' || Array.isArray(state.unknown)) state.unknown = {};
   function saveState() { return writeJSON(STATE_KEY, state); }
+  function unknownIds() {
+    return HANJA.filter(function (h) { return state.unknown[h.id]; }).map(function (h) { return h.id; });
+  }
 
   function ensureDaily(date) {
     if (!state.daily[date]) {
@@ -232,9 +236,62 @@
 
   function wordsBoxHtml(h) {
     const rows = h.words.map(function (w) {
-      return `<div class="word-row"><span class="word-hanja">${escapeHtml(w.hanja)}</span><span class="word-reading">${escapeHtml(w.reading)}</span></div>`;
+      return `<div class="word-row"><span class="word-hanja">${escapeHtml(w.hanja)}</span><span class="word-reading">${escapeHtml(w.reading)}</span>${w.mean ? `<span class="word-mean">${escapeHtml(w.mean)}</span>` : ''}</div>`;
     }).join('');
     return `<div class="words-box"><span class="comp-label">활용 한자어</span><div class="words-list">${rows}</div></div>`;
+  }
+
+  function highlightedSentenceHtml(h) {
+    const sent = h.sentence || '';
+    const mark = h.sentenceWord || '';
+    if (!sent) return '';
+    if (!mark || sent.indexOf(mark) === -1) return escapeHtml(sent);
+    return sent.split(mark).map(escapeHtml).join(`<mark class="q-mark">${escapeHtml(mark)}</mark>`);
+  }
+
+  /* ---------- 플래시카드 (복습·신출·모르는 한자 모음) ---------- */
+  let flashOpenFor = null;
+
+  function flashCardFrontHtml(h, opts) {
+    const open = flashOpenFor === h.id;
+    const inner = `
+      <span class="flash-topline"><span class="flash-kind">${escapeHtml(opts.kindLabel || '플래시카드')}</span><span class="flash-count">${opts.idx + 1} / ${opts.total}</span></span>
+      <span class="flash-hanja" aria-hidden="true">${escapeHtml(h.char)}</span>
+      <span class="flash-sentence">${highlightedSentenceHtml(h)}</span>`;
+    if (!open) {
+      return `<button type="button" class="flash-card" data-action="flash-flip" data-id="${h.id}" aria-label="${escapeHtml(h.char)} 카드를 눌러 뜻과 소리 보기">
+        ${inner}
+        <span class="flash-tap">카드를 탭하면 뜻·음·설명이 나타나요</span>
+      </button>`;
+    }
+    return `<div class="flash-card flipped">
+      ${inner}
+      <span class="flash-tap open">답을 확인했어요. 알고 있었나요?</span>
+    </div>`;
+  }
+
+  function flashKnownUnknownHtml(opts) {
+    const mode = opts.mode || 'mission';
+    const kindAttr = opts.kind ? ` data-kind="${escapeHtml(opts.kind)}"` : '';
+    return `<div class="flash-actions">
+      <button type="button" class="btn btn-jade flash-btn" data-action="flash-known" data-mode="${mode}"${kindAttr} data-id="${opts.id}">○ 안다</button>
+      <button type="button" class="btn btn-soft flash-btn unknown" data-action="flash-unknown" data-mode="${mode}"${kindAttr} data-id="${opts.id}">✕ 모른다</button>
+    </div>
+    <p class="flash-hint">‘모른다’로 고른 한자는 <b>모르는 한자 모음</b>에 담겨 따로 반복할 수 있어요.</p>`;
+  }
+
+  function renderFlashCard(h, opts) {
+    const open = flashOpenFor === h.id;
+    return `<div class="card learn-card flash-learn-card">
+      <div class="progress-line">
+        <div class="progress-track"><div class="progress-fill" style="width:${Math.round((opts.idx / opts.total) * 100)}%"></div></div>
+        <span class="progress-text">${opts.idx + 1} / ${opts.total}자</span>
+      </div>
+      ${flashCardFrontHtml(h, opts)}
+      ${open ? `<div class="flash-answer">${hanjaDetailHtml(h)}</div>
+        <div class="learn-actions"><button type="button" class="btn btn-ghost btn-small" data-action="speak" data-id="${h.id}">${ICONS.volume} 소리 듣기</button></div>
+        ${flashKnownUnknownHtml({ mode: 'mission', kind: opts.kind, id: h.id })}` : ''}
+    </div>`;
   }
 
   function hanjaDetailHtml(h) {
@@ -296,8 +353,8 @@
     const prepActive = !regActive && !examOver && t < META.registrationStart;
 
     const steps = [
-      { key: 'review', done: done.review, num: done.review ? '✓' : '1', title: '6급 복습', sub: '기출에 자주 나오는 6급 한자 5자', status: done.review ? '완료' : (done.review ? '' : '5자') },
-      { key: 'new', done: done.new, num: done.new ? '✓' : '2', title: '준5급 신출', sub: '새로 배우는 한자 3자', status: done.new ? '완료' : '3자' },
+      { key: 'review', done: done.review, num: done.review ? '✓' : '1', title: '6급 복습', sub: '카드를 탭해 뜻·음을 확인하는 6급 한자 5자', status: done.review ? '완료' : (done.review ? '' : '5자') },
+      { key: 'new', done: done.new, num: done.new ? '✓' : '2', title: '준5급 신출', sub: '예문과 함께 새로 배우는 한자 3자', status: done.new ? '완료' : '3자' },
       { key: 'quiz', done: done.quiz, num: done.quiz ? '✓' : '3', title: '기출 퀴즈 10문항', sub: '훈음·독음·뜻·반의어·부수 골고루', status: done.quiz ? '완료' : '10문항' },
       { key: 'write', done: done.write, num: done.write ? '✓' : '4', title: '십자 격자 쓰기 3자', sub: '준6급까지 225자 중 오늘의 3자', status: done.write ? '완료' : '3자' }
     ];
@@ -385,6 +442,14 @@
               <button type="button" class="quick-card" data-action="nav" data-view="mock">
                 <span class="quick-icon">${navIcon('<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="M7 17.5V21l5 2 5-2v-3.5"/>')}</span>
                 <span><b>오답 노트 ${state.wrongNotes.length}개</b><small>틀린 문제 다시 보고 지우기</small></span>
+              </button>
+              <button type="button" class="quick-card" data-action="nav" data-view="length">
+                <span class="quick-icon">${navIcon('<path d="M4 12h3l3-7 4 14 3-7h3"/>')}</span>
+                <span><b>장음 익히기</b><small>소리 길게 읽는 한자 · 고르기 퀴즈</small></span>
+              </button>
+              <button type="button" class="quick-card quick-unknown" data-action="nav" data-view="cards">
+                <span class="quick-icon">${navIcon('<rect x="4" y="5" width="13" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/><path d="M8.5 12h4"/><path d="M10.5 10v4"/>')}</span>
+                <span><b>모르는 한자 모음 ${unknownIds().length}자</b><small>‘모른다’고 고른 한자만 다시 보기</small></span>
               </button>
             </div>
           </div>
@@ -487,15 +552,15 @@
     if (!done.review) {
       const h = BY_ID[plan.review[p.review]];
       return `<section class="view">
-        ${missionHeader(0, '6급 복습', '기출에 자주 나오는 6급 한자 5자')}
-        ${renderLearnCard(h, { kind: 'review', idx: p.review, total: plan.review.length })}
+        ${missionHeader(0, '6급 복습', '예문과 한자를 보고, 탭해서 답을 확인해요')}
+        ${renderFlashCard(h, { kind: 'review', kindLabel: '6급 복습 카드', idx: p.review, total: plan.review.length })}
       </section>`;
     }
     if (!done.new) {
       const h = BY_ID[plan.new[p.new]];
       return `<section class="view">
-        ${missionHeader(1, '준5급 신출', '새로 배우는 한자 3자')}
-        ${renderLearnCard(h, { kind: 'new', idx: p.new, total: plan.new.length })}
+        ${missionHeader(1, '준5급 신출', '예문과 한자를 보고, 탭해서 답을 확인해요')}
+        ${renderFlashCard(h, { kind: 'new', kindLabel: '준5급 신출 카드', idx: p.new, total: plan.new.length })}
       </section>`;
     }
     if (!done.quiz) {
@@ -912,8 +977,114 @@
 
   /* ---------- 쓰기 ---------- */
   let writeFilter = { level: '전체', q: '' };
-  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free' };
+  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free', strokeStep: 0, strokePlaying: false };
   let canvasRedrawRequest = null;
+  let strokeTimer = null;
+
+  function strokeDataFor(h) {
+    const all = window.HANJA_STROKES || {};
+    return all[h.char] || null;
+  }
+
+  function strokeOrderPanelHtml(h) {
+    const data = strokeDataFor(h);
+    if (!data || !data.strokes || !data.strokes.length) {
+      return `<div class="stroke-panel"><div class="stroke-head"><b>획순</b></div><p class="stroke-note">이 글자의 획순 자료는 준비 중이에요.</p></div>`;
+    }
+    const total = data.strokes.length;
+    const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
+    const strokesSvg = data.strokes.map(function (d, i) {
+      const cls = i < step ? 'done' : (i === step ? 'current' : '');
+      return `<path class="so-stroke ${cls}" data-stroke="${i}" d="${d}"></path>`;
+    }).join('');
+    const numbersSvg = data.medians.map(function (m, i) {
+      const x = m[0][0];
+      const y = 900 - m[0][1];
+      const cls = i === step ? 'current' : (i < step ? 'done' : '');
+      return `<g class="so-num ${cls}" data-num="${i}" transform="translate(${x} ${y})"><circle r="54"></circle><text y="20" text-anchor="middle">${i + 1}</text></g>`;
+    }).join('');
+    return `<div class="stroke-panel" id="strokePanel" data-char="${escapeHtml(h.char)}">
+      <div class="stroke-head"><b>획순</b><span class="stroke-step" id="strokeStepLabel">${step === 0 ? '번호 순서대로' : step + ' / ' + total + '획'}</span></div>
+      <div class="stroke-stage">
+        <svg class="stroke-svg" id="strokeSvg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 그림">
+          <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
+          <g transform="scale(1,-1) translate(0,-900)" class="so-strokes">${strokesSvg}</g>
+          <g class="so-nums">${numbersSvg}</g>
+        </svg>
+      </div>
+      <div class="stroke-tools">
+        <button type="button" class="btn btn-soft btn-small" data-action="stroke-prev" aria-label="이전 획">◀ 이전</button>
+        <button type="button" class="btn btn-primary btn-small" data-action="stroke-play" id="strokePlayBtn">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
+        <button type="button" class="btn btn-soft btn-small" data-action="stroke-next" aria-label="다음 획">다음 ▶</button>
+      </div>
+      <p class="stroke-note">1번부터 번호를 따라가며 순서대로 써 보세요. (전체 ${total}획)</p>
+    </div>`;
+  }
+
+  function writeWordsStripHtml(h) {
+    const rows = h.words.map(function (w) {
+      return `<span class="write-word-badge"><b class="ww-h">${escapeHtml(w.hanja)}</b><span class="ww-r">${escapeHtml(w.reading)}</span>${w.mean ? `<small class="ww-m">${escapeHtml(w.mean)}</small>` : ''}</span>`;
+    }).join('');
+    return `<div class="write-words-strip" aria-label="활용 한자어">${rows}</div>`;
+  }
+
+  function paintStrokeStep() {
+    const panel = document.getElementById('strokePanel');
+    const svg = document.getElementById('strokeSvg');
+    if (!panel || !svg) return;
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (!data) return;
+    const total = data.strokes.length;
+    const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
+    svg.querySelectorAll('.so-stroke').forEach(function (p) {
+      const i = Number(p.getAttribute('data-stroke'));
+      p.classList.toggle('done', i < step);
+      p.classList.toggle('current', i === step);
+    });
+    svg.querySelectorAll('.so-num').forEach(function (g) {
+      const i = Number(g.getAttribute('data-num'));
+      g.classList.toggle('done', i < step);
+      g.classList.toggle('current', i === step);
+    });
+    const label = document.getElementById('strokeStepLabel');
+    if (label) label.textContent = step === 0 ? '번호 순서대로' : step + ' / ' + total + '획';
+  }
+
+  function stopStrokePlay() {
+    if (strokeTimer) { clearInterval(strokeTimer); strokeTimer = null; }
+    writeState.strokePlaying = false;
+    const btn = document.getElementById('strokePlayBtn');
+    if (btn) btn.textContent = '▶ 재생';
+  }
+
+  function startStrokePlay() {
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (!data) return;
+    if (strokeTimer) { stopStrokePlay(); return; }
+    const total = data.strokes.length;
+    if ((writeState.strokeStep || 0) >= total) { writeState.strokeStep = 0; paintStrokeStep(); }
+    writeState.strokePlaying = true;
+    const btn = document.getElementById('strokePlayBtn');
+    if (btn) btn.textContent = '⏸ 멈춤';
+    strokeTimer = setInterval(function () {
+      writeState.strokeStep = Math.min(total, (writeState.strokeStep || 0) + 1);
+      paintStrokeStep();
+      if (writeState.strokeStep >= total) stopStrokePlay();
+    }, 620);
+    writeState.strokeStep = Math.min(total, (writeState.strokeStep || 0) + 1);
+    paintStrokeStep();
+  }
+
+  function stepStroke(dir) {
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (!data) return;
+    stopStrokePlay();
+    writeState.strokeStep = Math.max(0, Math.min(data.strokes.length, (writeState.strokeStep || 0) + dir));
+    paintStrokeStep();
+  }
 
   function writePool() {
     const q = writeFilter.q.trim().toLowerCase();
@@ -1013,9 +1184,10 @@
       </div>
       ${compBoxHtml(h)}
       ${storyBoxHtml(h)}
-      ${opts.mission ? '' : wordsBoxHtml(h)}`;
+      ${wordsBoxHtml(h)}`;
     return `
       <div class="canvas-card">
+        ${writeWordsStripHtml(h)}
         <div class="canvas-wrap"><canvas id="writeCanvas" width="440" height="440" aria-label="${escapeHtml(h.char + ' 쓰기 연습 십자 격자')}"></canvas></div>
         <p class="canvas-help">십자(+) 격자 안의 연한 글자를 따라 써 보세요. 손가락과 애플펜슬 모두 좋아요.</p>
         <div class="canvas-tools">
@@ -1028,15 +1200,18 @@
         </div>
         ${opts.mission ? '' : `<div class="canvas-tools"><button type="button" class="btn btn-soft btn-small" data-action="write-prev">← 이전 글자</button><button type="button" class="btn btn-soft btn-small" data-action="write-next">다음 글자 →</button></div>`}
       </div>
+      ${strokeOrderPanelHtml(h)}
       <div class="write-info">${info}</div>`;
   }
 
   function setWriteChar(id, opts) {
     if (!BY_ID[id]) return;
     if (writeState.charId !== id) {
+      stopStrokePlay();
       writeState.charId = id;
       writeState.strokes = [];
       writeState.drawing = null;
+      writeState.strokeStep = 0;
     }
     if (opts && Array.isArray(opts.queue)) writeState.queue = opts.queue.slice();
     if (opts && opts.mode) writeState.mode = opts.mode;
@@ -1186,6 +1361,191 @@
       if (document.getElementById('writeCanvas')) initWriteCanvas();
     }, 180);
   });
+
+  /* ---------- 모르는 한자 모음 플래시카드 ---------- */
+  let cardFilter = { level: '전체', idx: 0 };
+  let cardShuffleKey = {};
+  let cardShuffleSeq = 0;
+
+  function unknownList() {
+    const list = HANJA.filter(function (h) {
+      if (!state.unknown[h.id]) return false;
+      if (cardFilter.level !== '전체' && h.level !== cardFilter.level) return false;
+      return true;
+    });
+    if (cardShuffleSeq) {
+      list.sort(function (a, b) {
+        return (cardShuffleKey[a.id] || 0) - (cardShuffleKey[b.id] || 0);
+      });
+    }
+    return list;
+  }
+
+  function renderCards() {
+    const all = unknownIds();
+    const list = unknownList();
+    const chips = ['전체'].concat(LEVEL_ORDER).map(function (lv) {
+      const cnt = lv === '전체' ? all.length : all.filter(function (id) { return BY_ID[id].level === lv; }).length;
+      return `<button type="button" class="chip-btn ${cardFilter.level === lv ? 'active' : ''}" data-action="card-level" data-level="${escapeHtml(lv)}">${escapeHtml(lv)}${cnt ? ` ${cnt}` : ''}</button>`;
+    }).join('');
+    let body = '';
+    if (!all.length) {
+      body = `<div class="card"><div class="empty-state"><b>모르는 한자가 아직 없어요</b>복습·신출 카드에서 ‘모른다’를 누르면 여기에 모여요. 미션을 시작해 볼까요?</div>
+        <div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="btn btn-primary" data-action="mission-start">오늘의 10분 미션 시작하기</button></div></div>`;
+    } else if (!list.length) {
+      body = `<div class="card"><div class="empty-state"><b>${escapeHtml(cardFilter.level)} 모르는 한자가 없어요</b>다른 급수를 골라 보세요.</div></div>`;
+    } else {
+      if (cardFilter.idx >= list.length) cardFilter.idx = 0;
+      if (cardFilter.idx < 0) cardFilter.idx = list.length - 1;
+      const h = list[cardFilter.idx];
+      const open = flashOpenFor === h.id;
+      body = `<div class="card learn-card flash-learn-card">
+          ${flashCardFrontHtml(h, { kindLabel: '모르는 한자 모음', idx: cardFilter.idx, total: list.length })}
+          ${open ? `<div class="flash-answer">${hanjaDetailHtml(h)}</div>
+            <div class="learn-actions"><button type="button" class="btn btn-ghost btn-small" data-action="speak" data-id="${h.id}">${ICONS.volume} 소리 듣기</button></div>
+            <div class="flash-actions">
+              <button type="button" class="btn btn-jade flash-btn" data-action="flash-known" data-mode="cards" data-id="${h.id}">○ 안다 · 모음에서 빼기</button>
+              <button type="button" class="btn btn-soft flash-btn unknown" data-action="flash-unknown" data-mode="cards" data-id="${h.id}">✕ 모른다 · 계속 모으기</button>
+            </div>
+            <p class="flash-hint">알면 ‘안다’를 눌러 모음에서 빼고, 모르면 ‘모른다’를 눌러 다음 카드로 넘어가요.</p>` : ''}
+        </div>
+        <div class="row" style="justify-content:center;gap:8px">
+          <button type="button" class="btn btn-soft btn-small" data-action="card-prev">← 이전 카드</button>
+          <button type="button" class="btn btn-soft btn-small" data-action="card-next">다음 카드 →</button>
+        </div>`;
+    }
+    return `<section class="view cards-view">
+      <div class="mission-top">
+        <button type="button" class="back-btn" data-action="nav" data-view="home" aria-label="홈으로">${ICONS.back}</button>
+        <div class="mission-title-block"><b>모르는 한자 모음</b><span>‘모른다’로 고른 한자만 다시 보는 플래시카드</span></div>
+      </div>
+      <div class="card dex-toolbar">
+        <div class="level-chips" role="group" aria-label="급수 선택">${chips}</div>
+        <div class="filter-row">
+          <span class="dex-count">모르는 한자 ${all.length}자${all.length ? ` · 지금 ${list.length ? (cardFilter.idx + 1) + ' / ' + list.length + '자' : '0자'}` : ''}</span>
+          <button type="button" class="btn btn-soft btn-small" data-action="card-shuffle">섞어 보기</button>
+        </div>
+      </div>
+      ${body}
+    </section>`;
+  }
+
+  /* ---------- 장음(장단음) 익히기 ---------- */
+  let lengthQuiz = null;
+
+  function pronText(w) {
+    return w && w.p ? `[${w.p}]` : '';
+  }
+
+  function lengthWordChipHtml(w, isLong) {
+    const cls = isLong ? 'ls-long' : 'ls-short';
+    const badge = isLong ? '<span class="ls-badge long">길게</span>' : '<span class="ls-badge short">짧게</span>';
+    return `<span class="ls-item ${cls}"><b>${escapeHtml(w.w)}</b>${w.h ? `<span class="ls-hanja">${escapeHtml(w.h)}</span>` : ''}<span class="ls-pron">${escapeHtml(pronText(w))}</span>${badge}</span>`;
+  }
+
+  function lengthRuleHtml(rule) {
+    let inner = '';
+    if (rule.pairs && rule.pairs.length) {
+      inner = `<div class="ls-pairs">${rule.pairs.map(function (p) {
+        if (p.long && p.short) {
+          const note = p.note ? `<span class="ls-note">${escapeHtml(p.note)}</span>` : '';
+          const hj = p.hanja ? `<span class="ls-hanja-tag">${escapeHtml(p.hanja)}</span>` : '';
+          const posNote = p.long.note ? `<span class="ls-posnote">${escapeHtml(p.long.note)} · ${escapeHtml(p.short.note || '')}</span>` : '';
+          return `<div class="ls-pair">${hj}<div class="ls-pair-row">${lengthWordChipHtml(p.long, true)}<span class="ls-vs">↔</span>${lengthWordChipHtml(p.short, false)}</div>${note || posNote}</div>`;
+        }
+        return '';
+      }).join('')}</div>`;
+    } else if (rule.examples && rule.examples.length) {
+      inner = `<div class="ls-examples">${rule.examples.map(function (e) {
+        return `<span class="ls-example"><b>${escapeHtml(e.w)}</b>${e.h ? `(${escapeHtml(e.h)})` : ''} <span class="ls-pron">[${escapeHtml(e.p)}]</span></span>`;
+      }).join('')}</div>`;
+    }
+    return `<div class="card length-rule"><h2 class="section-title" style="font-size:21px">${escapeHtml(rule.title)}</h2><p class="length-rule-text">${escapeHtml(rule.text)}</p>${inner}</div>`;
+  }
+
+  function lengthHanjaListHtml() {
+    const rows = LEVEL_ORDER.map(function (lv) {
+      const hs = (BY_LEVEL[lv] || []).filter(function (h) { return h.longSound || h.optionalLong; });
+      if (!hs.length) return '';
+      const chips = hs.map(function (h) {
+        const mark = h.optionalLong ? 'ː·–' : 'ː';
+        return `<button type="button" class="len-chip ${h.optionalLong ? 'opt' : ''}" data-action="open-detail" data-id="${h.id}" title="${escapeHtml(h.hunum)}"><b>${escapeHtml(h.char)}</b><span>${escapeHtml(h.sound)}${mark}</span></button>`;
+      }).join('');
+      return `<div class="len-level-row"><span class="badge ink">${escapeHtml(lv)}</span><div class="len-chips">${chips}</div></div>`;
+    }).join('');
+    return `<div class="card hanja-length-card">
+      <h2 class="section-title" style="font-size:21px">배정한자표 속 장음 한자</h2>
+      <p class="small muted" style="margin:4px 0 10px">한자 뒤 <b>ː</b>는 항상 길게, <b>ː·–</b>는 낱말에 따라 길게 읽는 한자예요. 한자를 누르면 자세히 볼 수 있어요.</p>
+      ${rows}
+    </div>`;
+  }
+
+  function renderLength() {
+    if (lengthQuiz) return renderLengthQuiz();
+    const L = window.HANJA_LENGTH || { rules: [], meta: {} };
+    return `<section class="view length-view">
+      <div class="mission-top">
+        <button type="button" class="back-btn" data-action="nav" data-view="home" aria-label="홈으로">${ICONS.back}</button>
+        <div class="mission-title-block"><b>장음 익히기</b><span>소리 길게 늘여 읽는 한자 · 장단음</span></div>
+      </div>
+      <div class="card length-hero">
+        <p class="eyebrow">장음(長短音) 맛보기</p>
+        <h1 class="display-title">소리를 길게 늘여 읽는 한자,<br>이렇게 익혀요</h1>
+        <p class="lead">${escapeHtml((L.meta && L.meta.note) || '')}</p>
+        <div class="row"><button type="button" class="btn btn-primary" data-action="length-start">장음 고르기 퀴즈 10문제</button></div>
+        <p class="small muted" style="margin:8px 0 0">${escapeHtml((L.meta && L.meta.source) || '')}</p>
+      </div>
+      ${(L.rules || []).map(lengthRuleHtml).join('')}
+      ${lengthHanjaListHtml()}
+    </section>`;
+  }
+
+  function renderLengthQuiz() {
+    const qz = lengthQuiz;
+    const total = qz.questions.length;
+    if (qz.done) {
+      const pct = Math.round((qz.correct / total) * 100);
+      return `<section class="view length-view">
+        <div class="mission-top">
+          <button type="button" class="back-btn" data-action="length-exit" aria-label="장음 학습으로">${ICONS.back}</button>
+          <div class="mission-title-block"><b>장음 고르기 퀴즈 결과</b><span>${total}문제 중 ${qz.correct}문제 정답</span></div>
+        </div>
+        <div class="card complete-card">
+          <div class="complete-seal">音</div>
+          <h1>${qz.correct === total ? '완벽해요! 모두 맞혔어요' : (pct >= 70 ? '잘했어요! 장단음 감각이 좋아요' : '한 번 더 보면 훨씬 쉬워져요')}</h1>
+          <p>${total}문제 중 ${qz.correct}문제를 맞혔어요. (${pct}점)</p>
+          <div class="complete-actions">
+            <button type="button" class="btn btn-primary btn-wide" data-action="length-restart">다시 10문제 풀기</button>
+            <button type="button" class="btn btn-soft btn-wide" data-action="length-exit">장음 학습으로 돌아가기</button>
+          </div>
+        </div>
+      </section>`;
+    }
+    const q = qz.questions[qz.idx];
+    const answered = qz.answered;
+    return `<section class="view length-view">
+      <div class="mission-top">
+        <button type="button" class="back-btn" data-action="length-exit" aria-label="장음 학습으로">${ICONS.back}</button>
+        <div class="mission-title-block"><b>장음 고르기 퀴즈</b><span>${qz.idx + 1} / ${total}문제 · 첫소리가 긴 낱말을 골라요</span></div>
+      </div>
+      <div class="card quiz-card">
+        <div class="progress-line">
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.round((qz.idx / total) * 100)}%"></div></div>
+          <span class="progress-text">${qz.idx + 1} / ${total}문항</span>
+        </div>
+        ${questionBodyHtml(q, qz.selected, answered, 'length-option')}
+        ${answered ? `<div class="quiz-nav"><button type="button" class="btn btn-primary" data-action="length-next">${qz.idx + 1 === total ? '결과 보기' : '다음 문제'} →</button></div>` : ''}
+      </div>
+    </section>`;
+  }
+
+  function startLengthQuiz() {
+    const qs = QZ.buildLengthQuestions(10);
+    lengthQuiz = { questions: qs, idx: 0, selected: null, answered: false, correct: 0, done: false };
+    view = 'length';
+    render();
+    window.scrollTo(0, 0);
+  }
 
   /* ---------- 기록 ---------- */
   function renderRecords() {
@@ -1403,10 +1763,13 @@
 
   function setView(nextView) {
     view = nextView;
+    flashOpenFor = null;
+    lengthQuiz = null;
     closeSheetSilent();
     if (view !== 'mock') {
       exam = null; // 다른 화면으로 가면 진행 중이거나 끝난 모의고사 화면은 닫아요.
     }
+    if (view === 'cards') cardFilter.idx = 0;
     if (view === 'write') {
       if (writeState.mode === 'mission') {
         writeState.mode = 'free';
@@ -1426,6 +1789,7 @@
   }
 
   function afterRender() {
+    if (!document.getElementById('strokePanel')) stopStrokePlay();
     if (view === 'dex') refreshDexList();
     if (document.getElementById('writeCanvas')) initWriteCanvas();
     updateTimerUI();
@@ -1434,7 +1798,7 @@
 
   function updateNav() {
     let navView = view;
-    if (view === 'mission') navView = 'home';
+    if (view === 'mission' || view === 'cards' || view === 'length') navView = 'home';
     document.querySelectorAll('.tab-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === navView);
       if (b.getAttribute('data-view') === navView) b.setAttribute('aria-current', 'page');
@@ -1444,7 +1808,7 @@
 
   function render() {
     const main = document.getElementById('main');
-    const focusMode = view === 'mission' || (view === 'mock' && exam && !exam.result);
+    const focusMode = view === 'mission' || (view === 'mock' && exam && !exam.result) || (view === 'length' && lengthQuiz && !lengthQuiz.done);
     document.body.classList.toggle('in-focus', focusMode);
     if (view === 'home') main.innerHTML = renderHome();
     else if (view === 'mission') main.innerHTML = renderMission();
@@ -1452,20 +1816,30 @@
     else if (view === 'mock') main.innerHTML = renderMock();
     else if (view === 'write') main.innerHTML = renderWrite();
     else if (view === 'records') main.innerHTML = renderRecords();
+    else if (view === 'cards') main.innerHTML = renderCards();
+    else if (view === 'length') main.innerHTML = renderLength();
     else main.innerHTML = renderHome();
     afterRender();
   }
 
   /* ---------- 미션 동작 ---------- */
-  function missionLearnDone(kind, id) {
+  function missionLearnDone(kind, id, known) {
+    const isKnown = known !== false;
     const d = ensureDaily(todayStr());
     if (d.learned.indexOf(id) === -1) d.learned.push(id);
-    state.mastered[id] = true;
+    if (isKnown) {
+      state.mastered[id] = true;
+      delete state.unknown[id];
+    } else {
+      state.unknown[id] = true;
+    }
     if (kind === 'review') d.missionProgress.review = Math.min(d.plan.review.length, d.missionProgress.review + 1);
     if (kind === 'new') d.missionProgress.new = Math.min(d.plan.new.length, d.missionProgress.new + 1);
     saveState();
+    flashOpenFor = null;
     render();
     window.scrollTo(0, 0);
+    if (!isKnown) showToast('모른다고 골라 ‘모르는 한자 모음’에 담았어요.');
   }
 
   function answerMissionQuiz(index) {
@@ -1576,6 +1950,7 @@
       }
       case 'mission-start': {
         closeSheetSilent();
+        flashOpenFor = null;
         view = 'mission';
         render();
         window.scrollTo(0, 0);
@@ -1769,6 +2144,122 @@
         setWriteChar(id, { queue: pool.length ? pool : WRITING.map(function (h) { return h.id; }), mode: 'free' });
         render();
         window.scrollTo(0, 0);
+        break;
+      }
+      case 'flash-flip': {
+        if (!id || !BY_ID[id]) break;
+        flashOpenFor = id;
+        render();
+        const ans = document.querySelector('.flash-answer');
+        if (ans && ans.scrollIntoView) ans.scrollIntoView({ block: 'nearest' });
+        break;
+      }
+      case 'flash-known':
+      case 'flash-unknown': {
+        const known = action === 'flash-known';
+        const mode = btn.getAttribute('data-mode') || 'mission';
+        const kind = btn.getAttribute('data-kind') || '';
+        if (!id || !BY_ID[id]) break;
+        if (mode === 'cards') {
+          if (known) {
+            delete state.unknown[id];
+            state.mastered[id] = true;
+            saveState();
+            flashOpenFor = null;
+            render();
+            window.scrollTo(0, 0);
+            showToast('안다고 표시해서 모르는 한자 모음에서 뺐어요.');
+          } else {
+            flashOpenFor = null;
+            cardFilter.idx += 1;
+            render();
+            window.scrollTo(0, 0);
+            showToast('모르는 한자로 남겨 두었어요.');
+          }
+        } else {
+          missionLearnDone(kind, id, known);
+        }
+        break;
+      }
+      case 'card-prev': {
+        flashOpenFor = null;
+        cardFilter.idx -= 1;
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'card-next': {
+        flashOpenFor = null;
+        cardFilter.idx += 1;
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'card-shuffle': {
+        const list = unknownList();
+        cardShuffleSeq += 1;
+        cardShuffleKey = {};
+        list.forEach(function (h) { cardShuffleKey[h.id] = Math.random(); });
+        cardFilter.idx = 0;
+        flashOpenFor = null;
+        render();
+        window.scrollTo(0, 0);
+        showToast('모르는 한자 카드를 섞었어요.');
+        break;
+      }
+      case 'card-level': {
+        cardFilter.level = btn.getAttribute('data-level') || '전체';
+        cardFilter.idx = 0;
+        flashOpenFor = null;
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'length-start': {
+        startLengthQuiz();
+        break;
+      }
+      case 'length-option': {
+        if (!lengthQuiz || lengthQuiz.done || lengthQuiz.answered) break;
+        const pick = Number(btn.getAttribute('data-index'));
+        const q = lengthQuiz.questions[lengthQuiz.idx];
+        lengthQuiz.selected = pick;
+        lengthQuiz.answered = true;
+        if (pick === q.answer) lengthQuiz.correct += 1;
+        render();
+        break;
+      }
+      case 'length-next': {
+        if (!lengthQuiz || !lengthQuiz.answered) break;
+        lengthQuiz.idx += 1;
+        lengthQuiz.selected = null;
+        lengthQuiz.answered = false;
+        if (lengthQuiz.idx >= lengthQuiz.questions.length) lengthQuiz.done = true;
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'length-restart': {
+        startLengthQuiz();
+        break;
+      }
+      case 'length-exit': {
+        lengthQuiz = null;
+        view = 'length';
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'stroke-prev': {
+        stepStroke(-1);
+        break;
+      }
+      case 'stroke-next': {
+        stepStroke(1);
+        break;
+      }
+      case 'stroke-play': {
+        startStrokePlay();
         break;
       }
       default:

@@ -233,24 +233,27 @@
   }
 
   function qRelation(rng, kind, pool) {
+    // 실제 시험처럼 문제와 보기 모두 한자만 보여 주고, 훈음은 고른 뒤 해설에서만 보여 줍니다.
     const pairs = kind === 'opposite' ? ANTONYM_PAIRS : SYNONYM_PAIRS;
     const pair = pickOne(pairs, rng);
     const forward = rng() < 0.5;
     const a = BY_CHAR[forward ? pair[0] : pair[1]];
     const b = BY_CHAR[forward ? pair[1] : pair[0]];
-    const correct = `${b.char} (${b.hunum})`;
+    const correct = b.char;
     const ds = shuffle(ALL.filter(function (x) {
       return x.char !== a.char && x.char !== b.char && x.hunum !== b.hunum;
-    }), rng).slice(0, 4).map(function (x) { return `${x.char} (${x.hunum})`; });
+    }), rng).slice(0, 4).map(function (x) { return x.char; });
     const opt = makeOptions(correct, ds, rng);
     return {
       type: kind, typeLabel: TYPE_LABELS[kind], charId: a.id, char: a.char,
       prompt: kind === 'opposite'
-        ? `‘${a.char}(${a.hunum})’의 반대 뜻을 가진 한자는?`
-        : `‘${a.char}(${a.hunum})’와 뜻이 비슷한 한자는?`,
+        ? `‘${a.char}’의 반대 뜻을 가진 한자는?`
+        : `‘${a.char}’와 뜻이 비슷한 한자는?`,
       displayHtml: `<span class="q-hanja big">${escapeHtml(a.char)}</span>`,
       options: opt.options, answer: opt.answer, optionClass: 'hanja',
-      explain: `${a.char}(${a.hunum}) ↔ ${b.char}(${b.hunum})`
+      explain: kind === 'opposite'
+        ? `${a.char}(${a.hunum}) ↔ ${b.char}(${b.hunum})`
+        : `${a.char}(${a.hunum}) = ${b.char}(${b.hunum})`
     };
   }
 
@@ -271,42 +274,55 @@
     };
   }
 
+  function lengthWordText(x) {
+    return x.h ? `${x.w}(${x.h})` : x.w;
+  }
   function qLongSound(rng, pool) {
-    pool = pool || FOCUS;
-    let longs = pool.filter(function (h) { return h.longSound && !h.optionalLong; });
-    if (!longs.length) longs = ALL.filter(function (h) { return h.longSound && !h.optionalLong; });
-    const t = pickOne(longs, rng);
-    const shorts = ALL.filter(function (h) { return !h.longSound && !h.optionalLong; });
-    const correct = `${t.char} (${t.hunum})`;
-    const ds = shuffle(shorts, rng).slice(0, 4).map(function (x) { return `${x.char} (${x.hunum})`; });
+    // 장단음은 낱말의 첫소리 길이로 판단합니다. 국어사전에서 장음(:)이 확인된 낱말만 사용해요.
+    const LEN = window.HANJA_LENGTH;
+    if (!LEN || !LEN.longWords || !LEN.longWords.length) {
+      return qHunum(rng, pool);
+    }
+    const t = pickOne(LEN.longWords, rng);
+    const used = {};
+    used[t.w.charAt(0)] = true;
+    const ds = [];
+    shuffle(LEN.shortWords, rng).forEach(function (x) {
+      if (ds.length < 3 && !used[x.w.charAt(0)]) {
+        used[x.w.charAt(0)] = true;
+        ds.push(lengthWordText(x));
+      }
+    });
+    const correct = lengthWordText(t);
     const opt = makeOptions(correct, ds, rng);
     return {
-      type: 'longsound', typeLabel: TYPE_LABELS.longsound, charId: t.id, char: t.char,
-      prompt: '다음 중 음(소리)을 길게 읽는 한자는?',
-      displayHtml: `<div class="q-passage">소리를 길게 늘여 읽는 한자를 골라 보세요.</div>`,
-      options: opt.options, answer: opt.answer, optionClass: 'hanja',
-      explain: `${t.char}(${t.hunum})는 음을 길게 읽어요.`
+      type: 'longsound', typeLabel: TYPE_LABELS.longsound, charId: '', char: '',
+      prompt: '다음 중 첫소리를 길게 읽는 낱말은?',
+      displayHtml: `<div class="q-passage">첫음절(첫소리)을 길게 읽는 낱말을 골라 보세요.</div>`,
+      options: opt.options, answer: opt.answer, optionClass: 'word',
+      explain: `${t.w}(${t.h}) [${t.p}] — 첫소리 ‘${t.w.charAt(0)}’를 길게 읽어요.`
     };
   }
 
   function qHomophone(rng, pool) {
+    // 문제·보기 모두 한자만 보여 주고(훈음 제거), 정답 뒤 해설에서만 훈음을 보여 줍니다.
     pool = pool || FOCUS;
     let cands = pool.filter(function (h) { return (BY_SOUND[h.sound] || []).length > 1; });
     if (!cands.length) cands = ALL.filter(function (h) { return (BY_SOUND[h.sound] || []).length > 1; });
     const t = pickOne(cands, rng);
     const partners = BY_SOUND[t.sound].filter(function (x) { return x.id !== t.id; });
     const p = pickOne(partners, rng);
-    const correct = `${p.char} (${p.hunum})`;
+    const correct = p.char;
     const ds = shuffle(ALL.filter(function (x) {
       return x.sound !== t.sound && x.id !== t.id && x.id !== p.id && x.hunum !== p.hunum;
-    }), rng).slice(0, 4).map(function (x) { return `${x.char} (${x.hunum})`; });
+    }), rng).slice(0, 4).map(function (x) { return x.char; });
     const opt = makeOptions(correct, ds, rng);
     return {
       type: 'homophone', typeLabel: TYPE_LABELS.homophone, charId: t.id, char: t.char,
-      prompt: `‘${t.char}(${t.hunum})’와 음(소리)이 같은 한자는?`,
+      prompt: `‘${t.char}’와 음(소리)이 같은 한자는?`,
       displayHtml: `<span class="q-hanja big">${escapeHtml(t.char)}</span>`,
       options: opt.options, answer: opt.answer, optionClass: 'hanja',
-      explain: `${t.char}와 ${p.char}는 모두 ‘${t.sound}’로 읽어요.`
+      explain: `${t.char}(${t.hunum})와 ${p.char}(${p.hunum})는 모두 ‘${t.sound}’로 읽어요.`
     };
   }
 
@@ -379,8 +395,66 @@
     return notes.slice(0, 30).map(function (n) { return n.question; }).filter(Boolean);
   }
 
+  function buildLengthQuestion(rng, kinds) {
+    // 전용 장음 퀴즈 문항: 실제 4급 시험처럼 '두 낱말 중 첫소리가 긴 것' 또는 '네 낱말 중 긴 것'
+    const LEN = window.HANJA_LENGTH;
+    const pool = (LEN.pairPool || []).slice();
+    if (LEN.nativePairs) {
+      LEN.nativePairs.forEach(function (np) {
+        pool.push({ long: np.a, short: np.b, note: np.a.note + ' / ' + np.b.note, kind: '한글 낱말' });
+      });
+    }
+    const usePair = !kinds || kinds.indexOf('pair') !== -1 ? rng() < 0.6 : false;
+    if (usePair && pool.length) {
+      const p = pickOne(pool, rng);
+      const longFirst = rng() < 0.5;
+      const seq = longFirst ? [p.long, p.short] : [p.short, p.long];
+      return {
+        kind: 'pair', typeLabel: '장음 고르기 · 두 낱말',
+        prompt: '두 낱말 중 첫소리를 길게 읽는 것은?',
+        displayHtml: '',
+        options: seq.map(lengthWordText), answer: longFirst ? 0 : 1, optionClass: 'word',
+        explain: `${p.long.w}(${p.long.h}) [${p.long.p}]는 첫소리를 길게, ${p.short.w}(${p.short.h}) [${p.short.p}]는 짧게 읽어요. (${p.note})`
+      };
+    }
+    const t = pickOne(LEN.longWords, rng);
+    const used = {}; used[t.w.charAt(0)] = true;
+    const ds = [];
+    shuffle(LEN.shortWords, rng).forEach(function (x) {
+      if (ds.length < 3 && !used[x.w.charAt(0)]) { used[x.w.charAt(0)] = true; ds.push(lengthWordText(x)); }
+    });
+    const correct = lengthWordText(t);
+    const opt = makeOptions(correct, ds, rng);
+    return {
+      kind: 'one', typeLabel: '장음 고르기 · 네 낱말',
+      prompt: '다음 중 첫소리를 길게 읽는 낱말은?',
+      displayHtml: '',
+      options: opt.options, answer: opt.answer, optionClass: 'word',
+      explain: `${t.w}(${t.h}) [${t.p}] — 첫소리 ‘${t.w.charAt(0)}’를 길게 읽어요.`
+    };
+  }
+
+  function buildLengthQuestions(count) {
+    const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+    const rng = mulberry32(seed);
+    const out = [];
+    const seen = {};
+    let guard = 0;
+    while (out.length < count && guard < count * 20) {
+      guard++;
+      const q = buildLengthQuestion(rng);
+      const key = q.prompt + '|' + q.options.slice().sort().join(',');
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(q);
+    }
+    return out;
+  }
+
   window.HANJA_QUIZ = {
     TYPE_LABELS: TYPE_LABELS,
+    buildLengthQuestion: buildLengthQuestion,
+    buildLengthQuestions: buildLengthQuestions,
     SENTENCES: SENTENCES,
     MEANING_QUESTIONS: MEANING_QUESTIONS,
     WORDS: WORDS,
