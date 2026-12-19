@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI·코딩 사고력 놀이터</title>
+<meta name="description" content="매일 하나씩! 문제 쪼개기·AI 원리·파이썬 읽기·바이브코딩 기획서까지, 초등 AI·코딩 사고력을 기르는 놀이터 웹앱입니다.">
+<meta name="theme-color" content="#FBF6EF">
+
+<!-- 아이패드·아이폰 홈 화면에 추가했을 때 앱처럼 실행 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AI 놀이터">
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#view">본문으로 바로 가기</a>
+<noscript>
+  <p style="max-width:640px;margin:24px auto;padding:16px;background:#FBF0D6;border-radius:12px;font-family:sans-serif;line-height:1.6">
+    이 놀이터는 브라우저에서 직접 화면을 그리고 기록을 저장하기 때문에 <b>자바스크립트를 켜야</b> 사용할 수 있어요.
+    사파리 설정에서 자바스크립트를 켜고 다시 열어 주세요.
+  </p>
+</noscript>
+
+<header class="app-header">
+  <div class="header-inner">
+    <a class="brand" href="#/" aria-label="AI·코딩 놀이터 홈으로">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="8" width="16" height="11" rx="3"></rect>
+          <path d="M12 4.5V8M9 4.5h6"></path>
+          <circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none"></circle>
+          <circle cx="15" cy="13" r="1.1" fill="currentColor" stroke="none"></circle>
+          <path d="M9.5 16.2h5"></path>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>AI·코딩 놀이터</strong>
+        <small>매일 두뇌 깨우기</small>
+      </span>
+    </a>
+    <div class="hdr-stats" aria-label="학습 상태">
+      <span class="hstat" id="hdrTimer" title="오늘 이용 시간">⏱ <b id="timerText">00:00</b></span>
+      <span class="hstat" id="hdrStars" title="모은 별">⭐ <b id="starText">0</b></span>
+      <span class="hstat" id="hdrStreak" title="연속 학습한 날">🔥 <b id="streakText">0</b></span>
+    </div>
+  </div>
+</header>
+
+<main id="view" class="view" tabindex="-1"></main>
+
+<footer class="app-footer">
+  <p>기록과 별은 이 기기 브라우저에만 저장돼요. 학습 기록은 <b>독서·학습 포트폴리오</b>로도 보낼 수 있어요.</p>
+</footer>
+
+<!-- 학습기록하기 모달 -->
+<div class="modal-backdrop" id="recordModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+    <div class="modal-head">
+      <h2 id="recTitle">📝 학습기록하기</h2>
+      <button type="button" class="icon-btn" data-action="close-record" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body" id="recordBody"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+/* 새 버전이 설치되면 화면을 한 번 다시 불러 최신 파일을 바로 쓴다(무한 새로고침 방지 장치 포함) */
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  var hadController = !!navigator.serviceWorker.controller;
+  var reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>
