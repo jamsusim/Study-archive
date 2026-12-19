@@ -1115,7 +1115,7 @@
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const parent = canvas.parentElement;
-    const cssSize = Math.max(190, Math.min(parent.clientWidth || 320, 440));
+    const cssSize = Math.max(200, Math.min(parent.clientWidth || 320, 440));
     const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
     canvas.width = Math.round(cssSize * dpr);
     canvas.height = Math.round(cssSize * dpr);
@@ -1124,7 +1124,12 @@
     canvas._dpr = dpr;
     drawCanvas(canvas);
 
-    let pointerId = null;
+    // iOS Safari·인앱 브라우저에서도 화면이 흔들리지 않게 터치 스크롤/확대를 막습니다.
+    canvas.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+    // 한 번에 하나의 손가락/펜만 추적해 두 손가락이 섞여도 획이 튀지 않게 합니다.
+    let activePointerId = null;
     function getPos(e) {
       const r = canvas.getBoundingClientRect();
       return {
@@ -1143,15 +1148,16 @@
     }
     canvas.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      e.preventDefault();
-      pointerId = e.pointerId;
-      try { canvas.setPointerCapture(pointerId); } catch (err) {}
+      if (activePointerId !== null) return; // 이미 쓰고 있는 포인터가 있으면 두 번째 손가락은 무시
+      if (e.cancelable) e.preventDefault();
+      activePointerId = e.pointerId;
+      try { canvas.setPointerCapture(activePointerId); } catch (err) {}
       writeState.strokes.push([getPos(e)]);
       scheduleDraw();
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (pointerId == null || e.pointerId !== pointerId) return;
-      e.preventDefault();
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      if (e.cancelable) e.preventDefault();
       const st = writeState.strokes[writeState.strokes.length - 1];
       if (!st) return;
       const pt = getPos(e);
@@ -1162,8 +1168,9 @@
       }
     });
     function endStroke(e) {
-      if (e && pointerId != null && e.pointerId !== pointerId) return;
-      pointerId = null;
+      if (activePointerId === null) return;
+      if (e && e.pointerId !== activePointerId) return;
+      activePointerId = null; // pointercancel·lostpointercapture에서도 즉시 종료
       drawCanvas(canvas);
     }
     canvas.addEventListener('pointerup', endStroke);

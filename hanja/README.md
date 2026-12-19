@@ -9,7 +9,7 @@
 - **오늘의 10분 미션**: 6급 복습 5자 + 준5급 신출 3자 + 기출 퀴즈 10문항 + 쓰기 3자.
 - **기출 유형 퀴즈**: ① 훈·음 ② 한자어 독음 ③ 뜻풀이 ④ 반의자·유의자 ⑤ 부수·장단음·동음이의어.
 - **실전 모의고사**: 25문항 / 50문항 자동 채점, 70% 합격 기준, 유형별 점수, 오답 노트와 오답 다시 풀기.
-- **쓰기 연습**: 준6급까지 225자 대상, 십자(+) 격자 Canvas, 연한 따라쓰기 가이드, 터치·애플펜슬 지원.
+- **쓰기 연습**: 준6급까지 225자 대상, 십자(+) 격자 Canvas, 연한 따라쓰기 가이드, 터치·애플펜슬 지원.\n  - iOS Safari 스크롤 흔들림 방지: `touch-action:none`·`overscroll-behavior:none`·`-webkit-user-select:none`·`-webkit-touch-callout:none`, `touchstart`/`touchmove` non-passive `preventDefault()`, 단일 `activePointerId`, `pointercancel`/`lostpointercapture` 즉시 종료.\n  - 모바일 390px에서 격자 칸 약 357×357px 정사각형.
 - **자동 학습 타이머**: 화면을 보고 학습하는 동안 자동 누적, 탭이 숨겨지거나 앱을 닫으면 멈춤.
 - **학습기록하기**: 이용시간과 오늘 정답률은 자동으로 채워지고, 내 점수(자가평가)와 한 줄 소감을 저장.
   - 앱 자체 기록(`localStorage`)과

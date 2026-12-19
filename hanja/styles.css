@@ -489,8 +489,8 @@ body.in-focus .app-main { padding-bottom: calc(42px + env(safe-area-inset-bottom
 .write-view { display: flex; flex-direction: column; gap: 15px; }
 .write-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; align-items: start; }
 .canvas-card { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.canvas-wrap { width: 100%; max-width: 440px; aspect-ratio: 1 / 1; border-radius: 21px; overflow: hidden; border: 1px solid var(--line-strong); background: #fffdf6; box-shadow: inset 0 2px 8px rgba(80, 58, 25, .05); }
-#writeCanvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.canvas-wrap { width: 100%; min-width: 200px; max-width: 440px; aspect-ratio: 1 / 1; border-radius: 21px; overflow: hidden; border: 1px solid var(--line-strong); background: #fffdf6; box-shadow: inset 0 2px 8px rgba(80, 58, 25, .05); touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#writeCanvas { display: block; width: 100%; height: 100%; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
 .canvas-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; width: 100%; }
 .canvas-help { margin: 0; text-align: center; font-size: 12px; color: var(--ink-faint); }
 .write-info { display: flex; flex-direction: column; gap: 13px; }
