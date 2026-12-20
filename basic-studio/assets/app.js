@@ -15,7 +15,8 @@
     records: 'bs.v1.records',
     drafts: 'bs.v1.drafts',
     time: 'bs.v1.time',
-    prefs: 'bs.v1.prefs'
+    prefs: 'bs.v1.prefs',
+    detective: 'bs.v1.detective'
   };
 
   var STEP_ORDER = ['lit', 'draw', 'hand', 'write'];
@@ -23,10 +24,13 @@
     lit: { key: 'lit', icon: '📖', title: '문해력', color: 'gold', sub: '읽기·요약 5분' },
     draw: { key: 'draw', icon: '🎨', title: '그림', color: 'coral', sub: '기초 그리기 5분' },
     hand: { key: 'hand', icon: '✍️', title: '글씨', color: 'teal', sub: '글씨 연습 5분' },
-    write: { key: 'write', icon: '📝', title: '글쓰기', color: 'violet', sub: '글쓰기 5분' }
+    write: { key: 'write', icon: '📝', title: '글쓰기', color: 'violet', sub: '글쓰기 5분' },
+    detective: { key: 'detective', icon: '🕵️', title: '문장 탐정', color: 'blue', sub: '문장 다듬기 5분' }
   };
-  var AREA_LABEL = { lit: '문해력', draw: '그림', hand: '글씨', write: '글쓰기' };
-  var AREA_ICON = { lit: '📖', draw: '🎨', hand: '✍️', write: '📝' };
+  // 4단계 오늘 루틴(STEP_ORDER)과 별개로, 이용시간·학습기록에는 문장 탐정도 함께 담는다
+  var ALL_AREAS = STEP_ORDER.concat(['detective']);
+  var AREA_LABEL = { lit: '문해력', draw: '그림', hand: '글씨', write: '글쓰기', detective: '문장 탐정' };
+  var AREA_ICON = { lit: '📖', draw: '🎨', hand: '✍️', write: '📝', detective: '🕵️' };
   var DRAW_COLORS = ['#2C2C2F', '#D9704F', '#E0A33B', '#4C8A62', '#3F7391', '#7A5CA8', '#D65A7A', '#8B5E3C'];
   var DRAW_SIZES = [{ v: 5, label: '얇게' }, { v: 10, label: '보통' }, { v: 18, label: '굵게' }];
   var HAND_COLORS = ['#33363A', '#2F5D9E', '#B8503F'];
@@ -82,8 +86,13 @@
     records: load(K.records, []),
     drafts: load(K.drafts, {}),
     time: load(K.time, {}),
-    prefs: load(K.prefs, {})
+    prefs: load(K.prefs, {}),
+    detective: load(K.detective, { sets: {} })
   };
+  (function normalizeDetective() {
+    if (!store.detective || typeof store.detective !== 'object' || Array.isArray(store.detective)) store.detective = { sets: {} };
+    if (!store.detective.sets || typeof store.detective.sets !== 'object') store.detective.sets = {};
+  })();
   (function normalizePrefs() {
     var p = store.prefs || {};
     p.draw = p.draw || {};
@@ -237,7 +246,7 @@
   function todayTime() { return store.time[dateKey()] || {}; }
   function totalTodaySec() {
     var t = todayTime();
-    return (t.lit || 0) + (t.draw || 0) + (t.hand || 0) + (t.write || 0);
+    return (t.lit || 0) + (t.draw || 0) + (t.hand || 0) + (t.write || 0) + (t.detective || 0);
   }
   function scheduleTimeSave() {
     if (timeState.saveTimer) return;
@@ -259,7 +268,7 @@
     if (document.visibilityState === 'hidden') return;
     if (delta > 5) delta = 5;
     var dk = dateKey();
-    var day = store.time[dk] || (store.time[dk] = { lit: 0, draw: 0, hand: 0, write: 0 });
+    var day = store.time[dk] || (store.time[dk] = { lit: 0, draw: 0, hand: 0, write: 0, detective: 0 });
     day[timeState.area] = (day[timeState.area] || 0) + delta;
     scheduleTimeSave();
   }
@@ -515,6 +524,8 @@
       '<div class="routine-head"><h2>오늘의 5분 × 4</h2><span class="routine-count' + (done === 4 ? ' is-full' : '') + '" id="routineCount">' + done + ' / 4 완료</span></div>' +
       '<div class="step-grid">' + cards + '</div>' +
 
+      detectiveTeaserHtml(now) +
+
       '<div class="card finish-card">' +
       '<div class="finish-text"><strong>오늘 학습 마무리</strong>' +
       '<p>오늘 이용 시간 <b id="todayTimeTxt">' + fmtMinutesKo(totalTodaySec()) + '</b></p>' +
@@ -527,6 +538,7 @@
       '<li><b>그림</b>은 가이드를 따라 그린 뒤 <b>가이드를 끄고</b> 한 번 더 그려요.</li>' +
       '<li><b>글씨</b>는 흐린 글자를 따라 쓴 뒤 <b>흐린 글자를 끄고</b> 써 봐요.</li>' +
       '<li>오늘 쓴 글과 요약은 <b>보관함</b>에 차곡차곡 쌓여요.</li>' +
+      '<li><b>문장 탐정</b>은 어색한 문장을 찾아 고치는 게임이에요. 사건 파일 하나(5문제)면 충분해요.</li>' +
       '</ul></div>' +
       '</section>';
 
@@ -547,6 +559,9 @@
       btn.addEventListener('click', function () { startRoutineTimer(btn.getAttribute('data-step-start'), true); });
     });
     $$('#view [data-open-record]').forEach(function (b) { b.addEventListener('click', function () { openRecordModal(''); }); });
+    $$('#view [data-det-go]').forEach(function (b) {
+      b.addEventListener('click', function () { navigate('#/detective?set=' + encodeURIComponent(b.getAttribute('data-det-go'))); });
+    });
     if (done === 4) {
       var banner = $('#completeBanner');
       if (banner && !banner.dataset.seen) banner.dataset.seen = '1';
@@ -1445,12 +1460,572 @@
   }
 
   /* ═════════════════════════════════════════
+     🕵️ 문장 탐정 — 어색한 문장을 찾아 고치기
+     사건 파일 6개 × 5문제 · 유형 1 find / 2 fill / 3 read
+  ═════════════════════════════════════════ */
+  var det = null;              // 현재 풀고 있는 사건 세션(메모리에만 둠)
+  var detSpeaks = [];          // 읽어주기 버튼이 가리킬 문장 목록
+  var detFillTimer = null;
+
+  function detSpeechOk() {
+    return !!(window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function');
+  }
+  function stopSpeak() {
+    try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function speakKo(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    if (!detSpeechOk()) { toast('이 기기에서는 읽어주기를 쓸 수 없어요. 직접 소리 내어 읽어 보세요!'); return; }
+    try {
+      window.speechSynthesis.cancel();
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR'; u.rate = 0.92; u.pitch = 1.02;
+      try {
+        var voices = window.speechSynthesis.getVoices() || [];
+        for (var i = 0; i < voices.length; i++) {
+          if (/^ko([-_]|$)/i.test(voices[i].lang || '')) { u.voice = voices[i]; break; }
+        }
+      } catch (e2) {}
+      u.onerror = function () {};
+      window.speechSynthesis.speak(u);
+    } catch (e3) {
+      toast('읽어주는 중에 문제가 생겼어요. 직접 소리 내어 읽어 보세요!');
+    }
+  }
+  function detSpeakBtn(text, label, cls) {
+    var i = detSpeaks.length;
+    detSpeaks.push(text);
+    return '<button type="button" class="det-speak' + (cls ? ' ' + cls : '') + '" data-det-speak="' + i + '">🔊 ' + esc(label || '읽어주기') + '</button>';
+  }
+
+  function detBadge(score) {
+    if (score >= 100) return { icon: '🏅', name: '완벽 명탐정', note: '한 번에 척척! 문장 감각이 최고예요!' };
+    if (score >= 85) return { icon: '🎖️', name: '명탐정', note: '어색한 곳을 척척 찾아냈어요!' };
+    if (score >= 70) return { icon: '🔎', name: '탐정 요원', note: '실마리를 잘 잡았어요! 한 번 더 도전해 봐요.' };
+    return { icon: '🔍', name: '견습 탐정', note: '걸리는 곳을 하나씩 찾아가는 중이에요!' };
+  }
+  function detSetIndexById(id) {
+    var sets = DATA.DETECTIVE_SETS || [];
+    for (var i = 0; i < sets.length; i++) if (sets[i].id === id) return i;
+    return -1;
+  }
+  function detTypeIcon(t) { return t === 'find' ? '🔍' : (t === 'fill' ? '🧩' : '📖'); }
+  function detTypeName(t) { return t === 'find' ? '조각 찾기' : (t === 'fill' ? '짝꿍 맞추기' : '소리 내어 읽기'); }
+  function detTypeLabel(t) { return t === 'find' ? '어색한 조각 찾기' : (t === 'fill' ? '조사·짝꿍 맞추기' : '소리 내어 읽고 다듬기'); }
+  function detSetTypeSummary(set) {
+    var c = { find: 0, fill: 0, read: 0 };
+    set.items.forEach(function (it) { c[it.type] = (c[it.type] || 0) + 1; });
+    return ['find', 'fill', 'read'].filter(function (t) { return c[t]; }).map(function (t) {
+      return detTypeIcon(t) + ' ' + detTypeName(t) + ' ' + c[t] + '문제';
+    }).join(' · ');
+  }
+  function detStats() {
+    var sets = DATA.DETECTIVE_SETS || [];
+    var totalQ = 0, solvedQ = 0, doneSets = 0;
+    sets.forEach(function (s) {
+      totalQ += s.items.length;
+      var r = store.detective.sets[s.id];
+      if (r && r.done) { doneSets++; solvedQ += s.items.length; }
+    });
+    return { totalQ: totalQ, solvedQ: solvedQ, doneSets: doneSets, totalSets: sets.length };
+  }
+  function detectiveTeaserHtml(d) {
+    var sets = DATA.DETECTIVE_SETS || [];
+    if (!sets.length) return '';
+    var set = sets[mod(dse(d || new Date()), sets.length)];
+    var rec = store.detective.sets[set.id];
+    var st = detStats();
+    var status = (rec && rec.done) ? '해결 완료! 최고 ' + rec.best + '점' : '아직 안 풀었어요 · ' + set.items.length + '문제';
+    return '<div class="card det-teaser tone-blue">' +
+      '<div class="dt-ico" aria-hidden="true">🕵️</div>' +
+      '<div class="dt-text"><strong>오늘의 문장 탐정</strong>' +
+      '<p>사건 파일 ' + set.num + ' · ' + esc(set.title) + ' — ' + status + '</p>' +
+      '<p class="dt-prog">지금까지 ' + st.solvedQ + ' / ' + st.totalQ + '문제 해결</p></div>' +
+      '<button type="button" class="btn soft" data-det-go="' + set.id + '">수사하러 가기 →</button></div>';
+  }
+
+  function detStartSet(si) {
+    det = { setIdx: si, qIdx: 0, earned: 0, results: [], done: false };
+    detInitQ();
+  }
+  function detInitQ() {
+    var set = DATA.DETECTIVE_SETS[det.setIdx];
+    var item = set.items[det.qIdx];
+    det.phase = item.type === 'find' ? 'select' : (item.type === 'fill' ? 'fill' : 'read');
+    det.pickedSeg = null;
+    det.chosenOpt = null;
+    det.wrongOpts = [];
+    det.solved = false;
+    det.wrong = 0;        // 이 문제에서 헛짚은 횟수 (점수 계산에 쓰임)
+    det.solvedPts = 0;
+    det.shake = null;
+    det.fills = item.type === 'fill' ? item.blanks.map(function () { return null; }) : [];
+    det.activeBlank = 0;
+    det.wrongBlanks = [];
+    det.flagged = {};
+    det.showAfter = false;
+    det.feedback = '';
+    det.hintOn = false;
+  }
+  function detQPoints() { return Math.max(5, 20 - 5 * Math.min(3, det.wrong)); }
+  function detNextLabel() {
+    var set = DATA.DETECTIVE_SETS[det.setIdx];
+    return det.qIdx >= set.items.length - 1 ? '사건 해결 보기 🏁' : '다음 문제 →';
+  }
+  function detSolve(item, pts) {
+    det.solved = true;
+    det.solvedPts = pts;
+    det.earned += pts;
+    det.results.push({ id: item.id, type: item.type, pts: pts });
+  }
+  function detAdvance() {
+    var set = DATA.DETECTIVE_SETS[det.setIdx];
+    if (det.qIdx >= set.items.length - 1) {
+      det.done = true;
+      detSaveResult();
+      paintDetPlay();
+      scrollTopView();
+      return;
+    }
+    det.qIdx++;
+    detInitQ();
+    paintDetPlay();
+    scrollTopView();
+  }
+  function detSaveResult() {
+    var set = DATA.DETECTIVE_SETS[det.setIdx];
+    var prev = store.detective.sets[set.id] || { best: 0, plays: 0 };
+    var best = Math.max(prev.best || 0, det.earned);
+    store.detective.sets[set.id] = {
+      done: true, best: best, last: det.earned, badge: detBadge(best).name,
+      plays: (prev.plays || 0) + 1, updatedAt: Date.now()
+    };
+    save(K.detective, store.detective);
+  }
+  function scrollTopView() { if (window.scrollTo) window.scrollTo(0, 0); }
+
+  function detFillParse(text) {
+    var out = [], buf = '', i = 0;
+    while (i < text.length) {
+      var ch = text.charAt(i);
+      if (ch === '{' && /[0-9]/.test(text.charAt(i + 1))) {
+        var j = i + 1, num = '';
+        while (j < text.length && /[0-9]/.test(text.charAt(j))) { num += text.charAt(j); j++; }
+        if (text.charAt(j) === '}') {
+          if (buf) { out.push({ t: buf }); buf = ''; }
+          out.push({ b: parseInt(num, 10) });
+          i = j + 1;
+          continue;
+        }
+      }
+      buf += ch; i++;
+    }
+    if (buf) out.push({ t: buf });
+    return out;
+  }
+  function detFillSpoken(item, useFills) {
+    var parts = detFillParse(item.text);
+    return parts.map(function (p) {
+      if (p.t != null) return p.t;
+      return (useFills && det.fills[p.b]) ? det.fills[p.b] : '빈칸';
+    }).join('');
+  }
+
+  /* ── 사건 파일 목록(허브) ── */
+  function renderDetHub() {
+    stopSpeak();
+    clearTimeout(detFillTimer);
+    detSpeaks = [];
+    var sets = DATA.DETECTIVE_SETS || [];
+    var st = detStats();
+    var html = '<section class="page page-detective tone-blue">' +
+      '<div class="page-head"><div><span class="eyebrow">🕵️ 문장 탐정</span>' +
+      '<h1>어색한 문장을 잡아라!</h1>' +
+      '<p>이상한 곳을 톡 눌러 찾고, 자연스러운 말로 바꿔 보세요. 사건 파일 하나는 5문제예요.</p></div></div>' +
+      studyBarHtml('detective') +
+      '<div class="card det-stats">' +
+      '<div class="ds-box"><span>해결한 문제</span><b>' + st.solvedQ + '<small> / ' + st.totalQ + '</small></b></div>' +
+      '<div class="ds-box"><span>해결한 사건</span><b>' + st.doneSets + '<small> / ' + st.totalSets + '</small></b></div>' +
+      '<div class="ds-box"><span>모은 탐정 배지</span><b>' + st.doneSets + '<small> 개</small></b></div>' +
+      '</div>' +
+      '<div class="card det-guide"><h3>이렇게 수사해요</h3>' +
+      '<div class="dg-row"><span class="dg-ico" aria-hidden="true">🔍</span><div><b>1. 어색한 조각 찾기</b><small>수상한 부분을 톡 누르고, 자연스러운 말을 골라요.</small></div></div>' +
+      '<div class="dg-row"><span class="dg-ico" aria-hidden="true">🧩</span><div><b>2. 조사·짝꿍 맞추기</b><small>빈칸에 알맞은 조사나 낱말을 끼워 넣어요.</small></div></div>' +
+      '<div class="dg-row"><span class="dg-ico" aria-hidden="true">📖</span><div><b>3. 소리 내어 읽고 다듬기</b><small>어색한 짧은 글을 읽고, 다듬은 글과 비교해요. 🔊 버튼으로 들어도 돼요!</small></div></div>' +
+      '</div>' +
+      '<div class="routine-head"><h2>사건 파일</h2><span class="routine-count' + (st.doneSets === st.totalSets ? ' is-full' : '') + '">' + st.doneSets + ' / ' + st.totalSets + ' 해결</span></div>' +
+      '<div class="det-set-list">' +
+      sets.map(function (s) {
+        var r = store.detective.sets[s.id];
+        var done = !!(r && r.done);
+        var b = done ? detBadge(r.best) : null;
+        return '<article class="card det-set-card' + (done ? ' is-done' : '') + '">' +
+          '<div class="dsc-top"><span class="dsc-num">사건 파일 ' + s.num + '</span>' +
+          (done ? '<span class="dsc-badge">' + b.icon + ' ' + b.name + ' · ' + r.best + '점</span>' : '<span class="dsc-new">아직 안 풀었어요</span>') + '</div>' +
+          '<h3>' + esc(s.title) + '</h3>' +
+          '<p class="dsc-sub">' + esc(s.sub) + '</p>' +
+          '<p class="dsc-types">' + detSetTypeSummary(s) + '</p>' +
+          '<div class="dsc-foot"><span class="dsc-count">' + s.items.length + '문제' + (done && r.plays > 1 ? ' · ' + r.plays + '번 도전' : '') + '</span>' +
+          '<button type="button" class="btn primary small" data-det-set="' + s.id + '">' + (done ? '한 번 더 풀기 →' : '수사 시작 →') + '</button></div>' +
+          '</article>';
+      }).join('') +
+      '</div></section>';
+    $('#view').innerHTML = html;
+    $$('#view [data-det-set]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        navigate('#/detective?set=' + encodeURIComponent(b.getAttribute('data-det-set')));
+      });
+    });
+    $$('#view [data-det-speak]').forEach(function (b) {
+      b.addEventListener('click', function () { speakKo(detSpeaks[+b.getAttribute('data-det-speak')]); });
+    });
+    $$('#view [data-open-record]').forEach(function (b) { b.addEventListener('click', function () { openRecordModal('detective'); }); });
+    updateStudyChips();
+  }
+
+  function renderDetective(params) {
+    var sets = DATA.DETECTIVE_SETS || [];
+    if (!params || !params.set) { det = null; renderDetHub(); return; }
+    var si = detSetIndexById(params.set);
+    if (si < 0) { location.replace('#/detective'); return; }
+    detStartSet(si);
+    paintDetPlay();
+  }
+
+  function detProgressDotsHtml(set) {
+    var out = '';
+    for (var i = 0; i < set.items.length; i++) {
+      var done = det.done || i < det.qIdx;
+      var cls = 'det-pdot' + (done ? ' is-done' : (i === det.qIdx && !det.done ? ' is-now' : ''));
+      var res = det.results[i];
+      var label = (i + 1) + '번 문제' + (done ? ' 해결' + (res ? ' ' + res.pts + '점' : '') : (i === det.qIdx && !det.done ? ' 하는 중' : ''));
+      out += '<span class="' + cls + '" aria-label="' + label + '">' + (done ? (res && res.pts >= 20 ? '★' : '✓') : (i + 1)) + '</span>';
+    }
+    return out;
+  }
+
+  function paintDetPlay() {
+    stopSpeak();
+    clearTimeout(detFillTimer);
+    detSpeaks = [];
+    var set = DATA.DETECTIVE_SETS[det.setIdx];
+    if (det.done) { paintDetComplete(set); return; }
+    var item = set.items[det.qIdx];
+    var qHtml = item.type === 'find' ? detFindHtml(item) : (item.type === 'fill' ? detFillHtml(item) : detReadHtml(item));
+    var html = '<section class="page page-detective tone-blue">' +
+      '<div class="det-top">' +
+      '<button type="button" class="btn ghost small det-back" id="detBack">← 사건 목록</button>' +
+      '<div class="det-progress" aria-label="사건 진행">' + detProgressDotsHtml(set) + '</div>' +
+      '<span class="det-score">점수 ' + det.earned + '</span>' +
+      '</div>' +
+      '<div class="det-title-row"><span class="eyebrow">🕵️ 사건 파일 ' + set.num + ' · ' + esc(set.title) + '</span>' +
+      '<span class="det-qnum">' + (det.qIdx + 1) + ' / ' + set.items.length + ' 문제</span></div>' +
+      studyBarHtml('detective') +
+      qHtml +
+      '</section>';
+    $('#view').innerHTML = html;
+
+    var backBtn = $('#detBack');
+    if (backBtn) backBtn.addEventListener('click', function () { navigate('#/detective'); });
+    $$('#view [data-det-speak]').forEach(function (b) {
+      b.addEventListener('click', function () { speakKo(detSpeaks[+b.getAttribute('data-det-speak')]); });
+    });
+    $$('#view [data-open-record]').forEach(function (b) { b.addEventListener('click', function () { openRecordModal('detective'); }); });
+    var nextBtn = $('#detNext');
+    if (nextBtn) nextBtn.addEventListener('click', detAdvance);
+
+    if (item.type === 'find') bindDetFind(item);
+    else if (item.type === 'fill') bindDetFill(item);
+    else bindDetRead(item);
+
+    det.shake = null;
+    updateStudyChips();
+  }
+
+  function detFixedSentence(item) {
+    return item.segments.map(function (s, i) {
+      return i === item.wrong ? item.options[det.chosenOpt].text : s;
+    }).join(' ');
+  }
+
+  /* ── 유형 1: 어색한 조각 찾기 & 고치기 ── */
+  function detFindHtml(item) {
+    var solved = det.solved;
+    var segs = '';
+    for (var i = 0; i < item.segments.length; i++) {
+      var shakeCls = (det.shake === 'seg:' + i) ? ' is-wrong' : '';
+      if (solved && i === item.wrong) {
+        segs += '<span class="det-seg is-fixed">' + esc(item.options[det.chosenOpt].text) + '</span>';
+      } else if (solved) {
+        segs += '<span class="det-seg is-plain">' + esc(item.segments[i]) + '</span>';
+      } else if (det.phase === 'choose' && i === det.pickedSeg) {
+        segs += '<span class="det-seg is-picked">' + esc(item.segments[i]) + '</span>';
+      } else if (det.phase === 'choose') {
+        segs += '<span class="det-seg is-plain">' + esc(item.segments[i]) + '</span>';
+      } else {
+        segs += '<button type="button" class="det-seg' + shakeCls + '" data-seg="' + i + '">' + esc(item.segments[i]) + '</button>';
+      }
+    }
+    var spoken = solved ? detFixedSentence(item) : item.segments.join(' ');
+    var instr = solved ? '자연스러운 문장이 완성됐어요! 소리 내어 한 번 더 읽어 보세요.'
+      : (det.phase === 'choose' ? '이 부분이 수상해요! 어떻게 고치면 자연스러울까요?' : '어색하게 들리는 부분을 톡 눌러 보세요.');
+    var html = '<div class="card det-card">' +
+      '<div class="dc-head"><span class="dc-type">🔍 ' + detTypeLabel('find') + '</span>' + detSpeakBtn(spoken, solved ? '완성한 문장 읽기' : '문장 읽어주기') + '</div>' +
+      '<p class="dc-instr">' + esc(instr) + '</p>' +
+      '<div class="det-sentence' + (det.phase === 'choose' && !solved ? ' is-choosing' : '') + '" id="detSentence">' + segs + '</div>';
+    if (!solved && det.phase === 'choose') {
+      html += '<div class="det-options" id="detOptions">' +
+        item.options.map(function (o, oi) {
+          var isWrongPick = det.wrongOpts.indexOf(oi) >= 0;
+          return '<button type="button" class="det-opt' + (isWrongPick ? ' is-wrong' : '') + (det.shake === 'opt:' + oi ? ' is-shake' : '') + '" data-opt="' + oi + '"' + (isWrongPick ? ' disabled' : '') + '>' +
+            '<span class="det-opt-mark" aria-hidden="true">' + ['가', '나', '다'][oi] + '</span><span class="det-opt-text">' + esc(o.text) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    if (!solved) {
+      if (det.feedback) html += '<p class="det-msg" id="detMsg" role="status">' + esc(det.feedback) + '</p>';
+      if (det.hintOn) html += '<div class="det-hint"><b>🔎 탐정의 힌트</b><p>' + esc(item.hint) + '</p></div>';
+    } else {
+      html += '<div class="det-explain"><b>💡 정답! 탐정의 한마디</b><p>' + esc(item.explain) + '</p></div>' +
+        '<div class="det-solved-row"><span class="det-pts">+' + det.solvedPts + '점</span>' +
+        '<button type="button" class="btn primary" id="detNext">' + detNextLabel() + '</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function bindDetFind(item) {
+    $$('#view [data-seg]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (det.solved || det.phase === 'choose') return;
+        var i = +b.getAttribute('data-seg');
+        if (i === item.wrong) {
+          det.pickedSeg = i; det.phase = 'choose'; det.feedback = ''; det.shake = null;
+          paintDetPlay();
+        } else {
+          det.wrong++;
+          det.shake = 'seg:' + i;
+          det.feedback = '흠, 그 부분은 괜찮아 보여요. 다른 곳을 살펴볼까요?';
+          if (det.wrong >= 2) det.hintOn = true;
+          paintDetPlay();
+        }
+      });
+    });
+    $$('#view [data-opt]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (det.solved) return;
+        var oi = +b.getAttribute('data-opt');
+        if (item.options[oi].ok) {
+          det.chosenOpt = oi;
+          det.feedback = ''; det.hintOn = false; det.shake = null;
+          detSolve(item, detQPoints());
+          paintDetPlay();
+        } else {
+          if (det.wrongOpts.indexOf(oi) < 0) det.wrongOpts.push(oi);
+          det.wrong++;
+          det.shake = 'opt:' + oi;
+          det.feedback = '아직 어색해요. 소리 내어 읽어 보고 다른 말을 골라 보세요.';
+          if (det.wrong >= 2) det.hintOn = true;
+          paintDetPlay();
+        }
+      });
+    });
+  }
+
+  /* ── 유형 2: 조사·단어 짝꿍 맞추기 ── */
+  function detFillHtml(item) {
+    var solved = det.solved;
+    var parts = detFillParse(item.text);
+    var sent = '';
+    parts.forEach(function (p) {
+      if (p.t != null) { sent += '<span class="det-ftext">' + esc(p.t) + '</span>'; return; }
+      var bi = p.b;
+      var val = det.fills[bi];
+      var cls = 'det-blank';
+      if (solved) cls += ' is-fixed';
+      else if (det.wrongBlanks.indexOf(bi) >= 0) cls += ' is-wrong';
+      else if (det.activeBlank === bi) cls += ' is-active';
+      if (val) cls += ' is-filled';
+      sent += '<button type="button" class="' + cls + '" data-blank="' + bi + '"' + (solved ? ' disabled' : '') + ' aria-label="' + (bi + 1) + '번 빈칸' + (val ? ' ' + esc(val) : '') + '">' + (val ? esc(val) : '□') + '</button>';
+    });
+    var spoken = solved ? item.natural : detFillSpoken(item, true);
+    var html = '<div class="card det-card">' +
+      '<div class="dc-head"><span class="dc-type">🧩 ' + detTypeLabel('fill') + '</span>' + detSpeakBtn(spoken, solved ? '완성한 문장 읽기' : '문장 읽어주기') + '</div>' +
+      '<p class="dc-instr">' + (solved ? '짝꿍을 딱 맞췄어요! 완성한 문장을 소리 내어 읽어 보세요.' : '빈칸을 누르고, 아래에서 알맞은 말을 골라 넣어 보세요.') + '</p>' +
+      '<div class="det-sentence det-fill-sent" id="detSentence">' + sent + '</div>';
+    if (solved) {
+      html += '<div class="det-natural">' + esc(item.natural) + '</div>' +
+        '<div class="det-explain"><b>💡 정답! 탐정의 한마디</b><p>' + esc(item.explain) + '</p></div>' +
+        '<div class="det-solved-row"><span class="det-pts">+' + det.solvedPts + '점</span>' +
+        '<button type="button" class="btn primary" id="detNext">' + detNextLabel() + '</button></div>';
+    } else {
+      var blank = item.blanks[det.activeBlank] || item.blanks[0];
+      html += '<div class="det-choices-box">' +
+        '<p class="dc-choice-label"><b>' + (det.activeBlank + 1) + '번 빈칸</b>에 넣을 말을 골라요</p>' +
+        '<div class="det-choices" id="detChoices">' +
+        blank.choices.map(function (c) {
+          return '<button type="button" class="det-choice' + (det.fills[det.activeBlank] === c ? ' is-on' : '') + '" data-choice="' + esc(c) + '">' + esc(c) + '</button>';
+        }).join('') + '</div></div>' +
+        (det.feedback ? '<p class="det-msg" id="detMsg" role="status">' + esc(det.feedback) + '</p>' : '') +
+        (det.hintOn ? '<div class="det-hint"><b>🔎 탐정의 힌트</b><p>' + esc(item.hint) + '</p></div>' : '') +
+        '<div class="det-undo-row"><button type="button" class="btn ghost small" id="detFillClear">빈칸 다시 채우기</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function bindDetFill(item) {
+    $$('#view [data-blank]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (det.solved) return;
+        det.activeBlank = +b.getAttribute('data-blank');
+        det.wrongBlanks = [];
+        det.feedback = '';
+        paintDetPlay();
+      });
+    });
+    $$('#view [data-choice]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (det.solved) return;
+        var c = b.getAttribute('data-choice');
+        det.fills[det.activeBlank] = c;
+        det.wrongBlanks = [];
+        det.feedback = '';
+        var nextEmpty = -1;
+        for (var i = 0; i < det.fills.length; i++) { if (!det.fills[i]) { nextEmpty = i; break; } }
+        if (nextEmpty >= 0) det.activeBlank = nextEmpty;
+        paintDetPlay();
+        var allFilled = det.fills.every(function (v) { return !!v; });
+        if (allFilled) detFillTimer = setTimeout(detCheckFill, 320);
+      });
+    });
+    var clr = $('#detFillClear');
+    if (clr) clr.addEventListener('click', function () {
+      det.fills = item.blanks.map(function () { return null; });
+      det.activeBlank = 0; det.wrongBlanks = []; det.feedback = ''; det.hintOn = false;
+      paintDetPlay();
+    });
+  }
+  function detCheckFill() {
+    if (!det || det.done || det.solved) return;
+    var item = DATA.DETECTIVE_SETS[det.setIdx].items[det.qIdx];
+    if (!item || item.type !== 'fill') return;
+    var wrongIdx = [];
+    item.blanks.forEach(function (b, i) { if (det.fills[i] !== b.answer) wrongIdx.push(i); });
+    if (!wrongIdx.length) {
+      det.wrongBlanks = [];
+      det.feedback = '';
+      detSolve(item, detQPoints());
+      paintDetPlay();
+    } else {
+      det.wrong++;
+      det.wrongBlanks = wrongIdx;
+      wrongIdx.forEach(function (i) { det.fills[i] = null; });
+      det.activeBlank = wrongIdx[0];
+      det.feedback = '앗, 아직 어색한 빈칸이 있어요. ' + (det.wrong >= 2 ? '힌트를 보고 다시 골라 보세요.' : '소리 내어 읽어 보며 다시 골라 보세요.');
+      if (det.wrong >= 2) det.hintOn = true;
+      paintDetPlay();
+    }
+  }
+
+  /* ── 유형 3: 소리 내어 읽고 다듬어 보기 ── */
+  function detReadHtml(item) {
+    var solved = det.solved;
+    var show = det.showAfter || solved;
+    var rows = item.before.map(function (s, i) {
+      if (show) {
+        return '<div class="det-pair">' +
+          '<div class="det-pair-before"><span>걸리던 문장</span><p>' + esc(s) + '</p></div>' +
+          '<div class="det-pair-arrow" aria-hidden="true">↓</div>' +
+          '<div class="det-pair-after"><span>다듬은 문장</span><p>' + esc(item.after[i]) + '</p></div></div>';
+      }
+      var on = !!det.flagged[i];
+      return '<button type="button" class="det-read-sent' + (on ? ' is-flagged' : '') + '" data-flag="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="drs-no">' + (i + 1) + '</span><span class="drs-text">' + esc(s) + '</span>' + (on ? '<span class="drs-flag" aria-hidden="true">🚩</span>' : '') + '</button>';
+    }).join('');
+    var spokenBefore = item.before.join(' ');
+    var spokenAfter = item.after.join(' ');
+    var html = '<div class="card det-card">' +
+      '<div class="dc-head"><span class="dc-type">📖 ' + detTypeLabel('read') + '</span></div>' +
+      '<h2 class="det-read-title">' + esc(item.title) + '</h2>';
+    if (!show) {
+      var nFlag = Object.keys(det.flagged).length;
+      html += '<p class="dc-instr">소리 내어 읽어 보면 어디가 걸리나요? 걸리는 문장을 톡 눌러 표시해 보세요. (정답은 없어요!)</p>' +
+        '<div class="det-read-list" id="detReadList">' + rows + '</div>' +
+        (nFlag ? '<p class="det-msg is-ok" role="status">🚩 ' + nFlag + '곳을 표시했어요. 이제 다듬은 글과 비교해 볼까요?</p>' : '') +
+        '<div class="det-read-actions">' + detSpeakBtn(spokenBefore, '어색한 글 읽어보기') +
+        '<button type="button" class="btn primary" id="detCompare">✨ 다듬은 글과 비교하기</button></div>';
+    } else {
+      html += '<div class="det-read-list is-after" id="detReadList">' + rows + '</div>' +
+        '<div class="det-speaking"><span>잘 듣고 비교해 보세요</span>' + detSpeakBtn(spokenBefore, '걸리던 글 듣기') + detSpeakBtn(spokenAfter, '다듬은 글 듣기') + '</div>' +
+        '<div class="det-explain"><b>💡 탐정의 수첩</b><ul>' + item.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+      if (solved) {
+        html += '<div class="det-solved-row"><span class="det-pts">✓ 읽고 확인했어요 · +' + det.solvedPts + '점</span>' +
+          '<button type="button" class="btn primary" id="detNext">' + detNextLabel() + '</button></div>';
+      } else {
+        html += '<button type="button" class="btn primary big" id="detReadDone">✓ 다 읽었어요. 다음 문제로 →</button>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+  function bindDetRead(item) {
+    $$('#view [data-flag]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-flag');
+        if (det.flagged[i]) delete det.flagged[i]; else det.flagged[i] = true;
+        paintDetPlay();
+      });
+    });
+    var cmp = $('#detCompare');
+    if (cmp) cmp.addEventListener('click', function () { det.showAfter = true; paintDetPlay(); });
+    var done = $('#detReadDone');
+    if (done) done.addEventListener('click', function () { detSolve(item, 20); paintDetPlay(); });
+  }
+
+  /* ── 사건 해결 화면 ── */
+  function paintDetComplete(set) {
+    detSpeaks = [];
+    var score = det.earned;
+    var b = detBadge(score);
+    var starN = Math.max(1, Math.round(score / 20));
+    var stars = '';
+    for (var i = 1; i <= 5; i++) stars += i <= starN ? '★' : '☆';
+    var nextIdx = det.setIdx + 1;
+    var hasNext = nextIdx < DATA.DETECTIVE_SETS.length;
+    var html = '<section class="page page-detective tone-blue">' +
+      '<div class="det-top">' +
+      '<button type="button" class="btn ghost small det-back" id="detBack">← 사건 목록</button>' +
+      '<span class="det-score">사건 파일 ' + set.num + '</span>' +
+      '</div>' +
+      '<div class="card det-complete">' +
+      '<div class="dcomp-badge" aria-hidden="true">' + b.icon + '</div>' +
+      '<span class="dcomp-eyebrow">사건 파일 ' + set.num + ' 해결 완료!</span>' +
+      '<h1>' + b.name + '</h1>' +
+      '<p class="dcomp-note">' + b.note + '</p>' +
+      '<div class="dcomp-score"><b>' + score + '</b><span>/ 100점</span></div>' +
+      '<div class="dcomp-stars" aria-label="별 ' + starN + '개">' + stars + '</div>' +
+      '<div class="dcomp-results">' + det.results.map(function (r, i) {
+        return '<div class="dcomp-res"><span>' + (i + 1) + '번 ' + detTypeIcon(r.type) + '</span><b>' + r.pts + '점</b></div>';
+      }).join('') + '</div>' +
+      '<div class="dcomp-actions">' +
+      (hasNext ? '<button type="button" class="btn primary big" id="detNextSet">다음 사건 파일 ' + DATA.DETECTIVE_SETS[nextIdx].num + ' →</button>' : '') +
+      '<button type="button" class="btn soft" id="detRetry">🔁 이 사건 한 번 더 풀기</button>' +
+      '<button type="button" class="btn ghost" id="detHome">🏠 사건 파일 목록으로</button>' +
+      '</div></div></section>';
+    $('#view').innerHTML = html;
+    var back = $('#detBack'); if (back) back.addEventListener('click', function () { navigate('#/detective'); });
+    var ns = $('#detNextSet'); if (ns) ns.addEventListener('click', function () { navigate('#/detective?set=' + encodeURIComponent(DATA.DETECTIVE_SETS[nextIdx].id)); });
+    var rt = $('#detRetry'); if (rt) rt.addEventListener('click', function () { detStartSet(det.setIdx); paintDetPlay(); scrollTopView(); });
+    var hm = $('#detHome'); if (hm) hm.addEventListener('click', function () { navigate('#/detective'); });
+    updateStudyChips();
+  }
+
+  /* ═════════════════════════════════════════
      📝 학습기록하기 모달 + reading-portfolio 연동
   ═════════════════════════════════════════ */
   function openRecordModal(defaultArea) {
     var now = new Date();
     var day = getDay(dateKey(now));
-    var areas = STEP_ORDER.filter(function (k) { return day[k] || k === defaultArea; });
+    var areas = ALL_AREAS.filter(function (k) { return day[k] || k === defaultArea; });
     var mins = measuredMinutes();
     var litScore = todayLitScore();
     var html = '<div class="lr-modal">' +
@@ -1470,7 +2045,7 @@
       '<div class="lr-field">' +
       '<span class="lr-label">오늘 완료한 영역 <small>(눌러서 켜고 끌 수 있어요)</small></span>' +
       '<div class="lr-areas" id="lrAreas">' +
-      STEP_ORDER.map(function (k) {
+      ALL_AREAS.map(function (k) {
         var on = areas.indexOf(k) >= 0;
         return '<button type="button" class="lr-area tone-' + STEP_META[k].color + (on ? ' is-on' : '') + '" data-lr-area="' + k + '" aria-pressed="' + on + '"><span aria-hidden="true">' + AREA_ICON[k] + '</span>' + AREA_LABEL[k] + '</button>';
       }).join('') + '</div>' +
@@ -1539,7 +2114,7 @@
 
   function saveLearningRecord(data) {
     var dk = dateKey();
-    var areas = STEP_ORDER.filter(function (k) { return data.areas.indexOf(k) >= 0; });
+    var areas = ALL_AREAS.filter(function (k) { return data.areas.indexOf(k) >= 0; });
     var areaNames = areas.map(function (k) { return AREA_LABEL[k]; });
     var rec = {
       id: 'bs-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
@@ -1801,9 +2376,11 @@
   function render() {
     var route = parseHash();
     var path = route.path;
-    if (['today', 'draw', 'hand', 'write', 'lit', 'archive'].indexOf(path) < 0) {
+    if (['today', 'draw', 'hand', 'write', 'lit', 'archive', 'detective'].indexOf(path) < 0) {
       location.replace('#/today'); return;
     }
+    stopSpeak();
+    clearTimeout(detFillTimer);
     saveActiveBoard();
     leaveStudio();
     setActiveNav(path);
@@ -1813,9 +2390,10 @@
     else if (path === 'hand') renderHand(route.params);
     else if (path === 'write') renderWrite(route.params);
     else if (path === 'lit') renderLit(route.params);
+    else if (path === 'detective') renderDetective(route.params);
     else if (path === 'archive') renderArchive(route.params);
     // 스튜디오 화면이면 자동 이용시간 측정 시작
-    if (path === 'draw' || path === 'hand' || path === 'write' || path === 'lit') enterStudio(path);
+    if (path === 'draw' || path === 'hand' || path === 'write' || path === 'lit' || path === 'detective') enterStudio(path);
     updateHeader();
     if (window.scrollTo) window.scrollTo(0, 0);
   }
