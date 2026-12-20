@@ -119,8 +119,192 @@
     synonym: '④ 유의자',
     radical: '⑤ 부수',
     longsound: '⑤ 장단음',
-    homophone: '⑤ 동음이의어'
+    homophone: '⑤ 동음이의어',
+    hunumWrite: '① 훈·음 쓰기',
+    readingWrite: '② 한자어 독음 쓰기',
+    wordWrite: '⑥ 한자어 손쓰기'
   };
+
+  /* 한국어문회 주관식 대비 — 두 글자 한자어 모두 쓰기 배정한자 225자(8급~준6급) 안에서 만든 낱말만 모았습니다. */
+  const WORD_WRITE = [
+    ['學校', '학교', '학생을 가르치고 배우는 곳'], ['敎室', '교실', '수업을 하는 방'],
+    ['敎育', '교육', '가르치고 기르는 일'], ['國家', '국가', '나라'],
+    ['韓國', '한국', '우리나라'], ['外國', '외국', '다른 나라'],
+    ['軍人', '군인', '군대에 속해 일하는 사람'], ['少女', '소녀', '어린 여자아이'],
+    ['大學', '대학', '고등학교를 마치고 가는 학교'], ['大會', '대회', '많은 사람이 모여 벌이는 모임'],
+    ['東海', '동해', '우리나라 동쪽 바다'], ['六月', '유월', '한 해의 여섯째 달'],
+    ['木工', '목공', '나무로 물건을 만드는 일'], ['大門', '대문', '큰 문'],
+    ['國民', '국민', '한 나라의 백성'], ['父母', '부모', '아버지와 어머니'],
+    ['四月', '사월', '한 해의 넷째 달'], ['山水', '산수', '산과 물'],
+    ['登山', '등산', '산에 오름'], ['山川', '산천', '산과 내'],
+    ['三月', '삼월', '한 해의 셋째 달'], ['生日', '생일', '태어난 날'],
+    ['生活', '생활', '살아가는 일'], ['學生', '학생', '학교에서 공부하는 사람'],
+    ['先生', '선생', '학생을 가르치는 사람'], ['海水', '해수', '바닷물'],
+    ['室內', '실내', '방 안'], ['十月', '시월', '한 해의 열째 달'],
+    ['王女', '왕녀', '임금의 딸'], ['兄弟', '형제', '형과 아우'],
+    ['弟子', '제자', '스승에게 배우는 사람'], ['中心', '중심', '한가운데'],
+    ['中間', '중간', '사이 한가운데'], ['靑年', '청년', '젊은이'],
+    ['靑天', '청천', '푸른 하늘'], ['土地', '토지', '땅'],
+    ['八月', '팔월', '한 해의 여덟째 달'], ['火山', '화산', '마그마가 솟아 생긴 산'],
+    ['家庭', '가정', '한집안'], ['時間', '시간', '흘러가는 때의 길이'],
+    ['空間', '공간', '비어 있는 곳'], ['工場', '공장', '물건을 만드는 곳'],
+    ['工夫', '공부', '배워서 익히는 일'], ['工業', '공업', '원료를 가공해 물건을 만드는 산업'],
+    ['空氣', '공기', '우리를 둘러싼 기체'], ['勇氣', '용기', '겁내지 않는 씩씩한 마음'],
+    ['男便', '남편', '여자의 배우자'], ['農業', '농업', '농사를 짓는 산업'],
+    ['農夫', '농부', '농사짓는 사람'], ['農村', '농촌', '농사짓는 마을'],
+    ['動物', '동물', '스스로 움직이며 사는 생물'], ['每日', '매일', '날마다'],
+    ['姓名', '성명', '성과 이름'], ['有名', '유명', '이름이 널리 알려짐'],
+    ['不便', '불편', '편하지 않음'], ['不安', '불안', '마음이 놓이지 않음'],
+    ['事業', '사업', '계획을 세워 하는 일'], ['世界', '세계', '지구 위의 모든 나라'],
+    ['手術', '수술', '몸을 잘라 고치는 치료'], ['時代', '시대', '한 시절'],
+    ['市場', '시장', '물건을 사고파는 곳'], ['食事', '식사', '음식을 먹음'],
+    ['安全', '안전', '위험이 없음'], ['午前', '오전', '낮 열두 시 전'],
+    ['午後', '오후', '낮 열두 시 후'], ['左右', '좌우', '왼쪽과 오른쪽'],
+    ['自然', '자연', '사람이 손대지 않은 세상'], ['場所', '장소', '자리나 곳'],
+    ['現場', '현장', '일이 일어나는 곳'], ['電話', '전화', '소리를 주고받는 기계'],
+    ['電氣', '전기', '빛과 열을 내는 에너지'], ['正直', '정직', '바르고 곧음'],
+    ['平和', '평화', '다툼 없이 조용함'], ['平日', '평일', '일요일·공휴일이 아닌 날'],
+    ['漢江', '한강', '서울을 지나는 강'], ['漢字', '한자', '중국에서 생겨난 글자'],
+    ['海外', '해외', '바다 밖 다른 나라'], ['童話', '동화', '어린이를 위한 꾸며 낸 이야기'],
+    ['活動', '활동', '힘써 움직임'], ['孝道', '효도', '부모를 정성껏 섬김'],
+    ['歌手', '가수', '노래하는 사람'], ['入口', '입구', '들어가는 곳'],
+    ['出口', '출구', '나가는 곳'], ['國旗', '국기', '나라를 상징하는 기'],
+    ['來日', '내일', '오늘의 다음 날'], ['老人', '노인', '나이 든 사람'],
+    ['場面', '장면', '어떤 일이 벌어지는 모습'], ['生命', '생명', '살아 있는 목숨'],
+    ['問題', '문제', '풀거나 해결해야 할 일'], ['百姓', '백성', '나라의 국민'],
+    ['計算', '계산', '셈을 함'], ['少年', '소년', '소년기 남자아이'],
+    ['住所', '주소', '사는 곳의 위치'], ['數字', '숫자', '수를 나타내는 글자'],
+    ['數學', '수학', '수와 셈을 다루는 학문'], ['植物', '식물', '땅에 뿌리를 내리고 자라는 생물'],
+    ['國語', '국어', '한 나라의 말'], ['體育', '체육', '몸을 튼튼히 하는 교육'],
+    ['入學', '입학', '학교에 들어감'], ['祖國', '조국', '조상 대대로 살아온 나라'],
+    ['主人', '주인', '물건의 임자'], ['地球', '지구', '우리가 사는 둥근 별'],
+    ['天地', '천지', '하늘과 땅'], ['草木', '초목', '풀과 나무'],
+    ['秋夕', '추석', '음력 팔월 보름 한가위'], ['出發', '출발', '떠나기 시작함'],
+    ['便利', '편리', '쓰기 편함'], ['便紙', '편지', '안부를 적어 보내는 글'],
+    ['休日', '휴일', '쉬는 날'], ['時計', '시계', '시간을 알려 주는 기계'],
+    ['公平', '공평', '어느 쪽에 치우치지 않음'], ['成功', '성공', '뜻한 일을 이룸'],
+    ['科學', '과학', '자연의 이치를 밝히는 학문'], ['光明', '광명', '밝은 빛'],
+    ['急所', '급소', '몹시 아프거나 중요한 곳'], ['食堂', '식당', '밥을 먹는 곳'],
+    ['代表', '대표', '여럿을 대신하는 사람'], ['反對', '반대', '맞서서 다른 뜻을 나타냄'],
+    ['地圖', '지도', '땅의 모습을 그린 그림'], ['讀書', '독서', '책을 읽음'],
+    ['平等', '평등', '차별 없이 같음'], ['音樂', '음악', '소리로 마음을 표현하는 예술'],
+    ['利用', '이용', '쓸모 있게 씀'], ['新聞', '신문', '새 소식을 적어 펴내는 글'],
+    ['反省', '반성', '제 행동을 돌이켜 봄'], ['班長', '반장', '반의 우두머리'],
+    ['發明', '발명', '새로운 물건을 만들어 냄'], ['放學', '방학', '학기 사이에 쉬는 기간'],
+    ['社會', '사회', '사람들이 모여 함께 사는 곳'], ['會社', '회사', '이익을 내려고 만든 조직'],
+    ['社長', '사장', '회사의 우두머리'], ['文書', '문서', '글로 적은 자료'],
+    ['白雪', '백설', '흰 눈'], ['成長', '성장', '자라 남'],
+    ['始作', '시작', '일을 하기 시작함'], ['身體', '신체', '몸'],
+    ['神話', '신화', '옛날의 신 이야기'], ['火藥', '화약', '불로 터지게 하는 가루약'],
+    ['運動', '운동', '몸을 움직여 힘을 기름'], ['幸運', '행운', '좋은 운수'],
+    ['飮食', '음식', '먹을거리'], ['注意', '주의', '조심함'],
+    ['作業', '작업', '일을 함'], ['昨年', '작년', '지난해'],
+    ['天才', '천재', '아주 뛰어난 재주를 가진 사람'], ['主題', '주제', '중심이 되는 생각'],
+    ['集中', '집중', '한 곳에 마음을 모음'], ['窓門', '창문', '창'],
+    ['同窓', '동창', '같은 학교에서 배운 사람'], ['發表', '발표', '여러 사람 앞에 알림'],
+    ['表現', '표현', '마음이나 생각을 드러냄'], ['風力', '풍력', '바람의 힘'],
+    ['不幸', '불행', '행복하지 않음'], ['發現', '발견', '찾아냄'],
+    ['形成', '형성', '이루어짐'], ['圖形', '도형', '그림 모양']
+  ].filter(function (w) { return w && w[0] && w[1] && w[2]; }).map(function (w) {
+    return { hanja: w[0], reading: w[1], mean: w[2] };
+  });
+
+  /* ---------- 주관식 채점 (훈·음 쓰기 / 한자어 독음 쓰기) ---------- */
+  function normalizeKo(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[.,·\/\\~'"!?()\[\]{}<>:;_+\-]/g, '');
+  }
+  function stripEnding(x) {
+    return String(x).replace(/(하다|할|을|를|는|음|다)$/, '');
+  }
+  function hangulStem(x) {
+    // 끝 글자의 받침이 'ㄹ'이면 떼어 '가르칠'→'가르치'처럼 '~다' 꼴과 견주어 봅니다.
+    const s = String(x || '');
+    if (!s) return s;
+    const code = s.charCodeAt(s.length - 1) - 0xAC00;
+    if (code >= 0 && code < 11172) {
+      const jong = code % 28;
+      if (jong === 8) return s.slice(0, -1) + String.fromCharCode(s.charCodeAt(s.length - 1) - 8);
+    }
+    return s;
+  }
+  function displayHunum(h) {
+    // ‘판[形局] 국’처럼 사전 주석이 붙은 훈음은 화면·채점 안내에 ‘판 국’처럼 깔끔하게 보여 줍니다.
+    return String(h.hunum || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function meaningCores(meaningRaw) {
+    const cores = {};
+    String(meaningRaw || '').split('/').forEach(function (raw) {
+      const x = raw.replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').trim();
+      const xBracket = raw.replace(/[\[\]]/g, '').trim();
+      if (!x) return;
+      [x, xBracket, stripEnding(x), hangulStem(stripEnding(x))].forEach(function (v) {
+        const n = normalizeKo(v);
+        if (n) cores[n] = true;
+      });
+    });
+    return cores;
+  }
+  function hunumCandidates(h) {
+    const out = [{ sounds: [h.sound], cores: meaningCores(h.meaning) }];
+    (h.also || []).forEach(function (alt) {
+      const m = String(alt).match(/^(.*?)\s+(\S+)$/);
+      if (m) out.push({ sounds: [m[2]], cores: meaningCores(m[1]) });
+    });
+    return out;
+  }
+  function checkHunum(h, input) {
+    const norm = normalizeKo(input);
+    const answerText = displayHunum(h);
+    if (!norm) return { ok: false, reason: 'empty', answerText: answerText, hint: '답을 입력해 주세요.' };
+    const primaryCores = meaningCores(h.meaning);
+    if (primaryCores[norm] || primaryCores[hangulStem(stripEnding(norm))]) {
+      return { ok: false, reason: 'sound-missing', answerText: answerText, hint: '훈(뜻)은 맞아요! 음(소리)도 함께 써 보세요.' };
+    }
+    const cands = hunumCandidates(h);
+    let meaningWrongWithSound = false;
+    let soundOnly = false;
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      for (let j = 0; j < c.sounds.length; j++) {
+        const snd = normalizeKo(c.sounds[j]);
+        if (!snd) continue;
+        if (norm.length > snd.length && norm.slice(-snd.length) === snd) {
+          const mpart = norm.slice(0, -snd.length);
+          if (c.cores[mpart] || c.cores[hangulStem(stripEnding(mpart))]) {
+            return { ok: true, reason: 'ok', answerText: answerText };
+          }
+          meaningWrongWithSound = true;
+        } else if (norm === snd) {
+          soundOnly = true;
+        }
+      }
+    }
+    if (meaningWrongWithSound) {
+      return { ok: false, reason: 'meaning', answerText: answerText, hint: '음(소리)은 맞았어요. 훈(뜻)을 다시 한번 확인해 보세요.' };
+    }
+    if (soundOnly) {
+      return { ok: false, reason: 'sound-only', answerText: answerText, hint: '음(소리)만 적었어요. 훈(뜻)도 함께 써 보세요.' };
+    }
+    const cores = meaningCores(h.meaning);
+    if (cores[norm] || cores[hangulStem(stripEnding(norm))]) {
+      return { ok: false, reason: 'sound-missing', answerText: answerText, hint: '훈(뜻)은 맞아요! 음(소리)도 함께 써 보세요.' };
+    }
+    return { ok: false, reason: 'wrong', answerText: answerText, hint: '훈(뜻)과 음(소리)을 모두 다시 확인해 보세요.' };
+  }
+  function checkSubjective(q, input) {
+    if (q.type === 'hunumWrite') {
+      const h = BY_CHAR[q.char] || BY_ID[q.charId];
+      if (!h) return { ok: false, reason: 'wrong', answerText: q.answerText || '' };
+      return checkHunum(h, input);
+    }
+    const norm = normalizeKo(input);
+    const answer = normalizeKo(q.answerText || '');
+    if (!norm) return { ok: false, reason: 'empty', answerText: q.answerText || '', hint: '답을 입력해 주세요.' };
+    if (norm === answer) return { ok: true, reason: 'ok', answerText: q.answerText };
+    return { ok: false, reason: 'wrong', answerText: q.answerText, hint: '한 글자씩 소리 내어 읽어 보며 다시 확인해 보세요.' };
+  }
 
   function hashStr(s) {
     let h = 2166136261;
@@ -362,33 +546,145 @@
     return { review: review, new: fresh, writing: writing, quiz: quiz };
   }
 
-  function makeExamQuestions(size) {
+  /* ---------- 주관식 문항 생성 ---------- */
+  function qHunumWrite(rng, pool) {
+    pool = pool || FOCUS;
+    const h = pickOne(pool, rng);
+    const also = h.also && h.also.length ? ` 다른 훈음: ${h.also.join(' · ')}` : '';
+    const answerText = displayHunum(h);
+    return {
+      type: 'hunumWrite', typeLabel: TYPE_LABELS.hunumWrite, subjective: 'text', inputMode: 'hunum',
+      charId: h.id, char: h.char,
+      prompt: '한자를 보고 훈(뜻)과 음(소리)을 직접 써 보세요.',
+      displayHtml: `<span class="q-hanja big">${escapeHtml(h.char)}</span>`,
+      placeholder: '예: 학교 교',
+      hint: '띄어 쓰든 붙여 쓰든 괜찮아요. 대표 훈음 기준으로 채점해요.',
+      answerText: answerText,
+      explain: `${h.char} = ${h.compRaw} · 대표 훈음은 ‘${answerText}’이에요.${also ? ' ' + also : ''} ${h.story}`
+    };
+  }
+
+  function euroRo(word) {
+    // ‘학교’로 / ‘동물’로 / ‘재료’로 — 받침이 없거나 ㄹ 받침이면 ‘로’, 그 밖의 받침이면 ‘으로’
+    const s = String(word || '');
+    if (!s) return '으로';
+    const code = s.charCodeAt(s.length - 1) - 0xAC00;
+    if (code < 0 || code >= 11172) return '으로';
+    const jong = code % 28;
+    return (jong === 0 || jong === 8) ? '로' : '으로';
+  }
+  function qReadingWrite(rng) {
+    const w = pickOne(WORDS, rng);
+    return {
+      type: 'readingWrite', typeLabel: TYPE_LABELS.readingWrite, subjective: 'text', inputMode: 'reading',
+      prompt: '다음 한자어를 한글로 어떻게 읽는지 직접 써 보세요.',
+      displayHtml: `<span class="q-hanja big word">${escapeHtml(w.hanja)}</span>`,
+      placeholder: '예: 학교',
+      hint: '띄어쓰기 없이 독음만 쓰면 돼요.',
+      answerText: w.reading, wordHanja: w.hanja, wordReading: w.reading,
+      explain: `‘${w.hanja}’은(는) ‘${w.reading}’${euroRo(w.reading)} 읽어요.`
+    };
+  }
+
+  function qWordWrite(rng) {
+    const w = pickOne(WORD_WRITE, rng);
+    const a = BY_CHAR[w.hanja.charAt(0)], b = BY_CHAR[w.hanja.charAt(1)];
+    return {
+      type: 'wordWrite', typeLabel: TYPE_LABELS.wordWrite, subjective: 'write',
+      prompt: '뜻과 독음을 보고, 두 글자 한자어를 십자(+) 격자에 직접 써 보세요.',
+      displayHtml: `<div class="q-wordwrite"><div class="q-ww-board" aria-hidden="true"><span class="q-ww-cell">?</span><span class="q-ww-cell">?</span></div><div class="q-ww-mean">${escapeHtml(w.mean)}</div><div class="q-ww-reading">독음 <b>${escapeHtml(w.reading)}</b> · 두 글자</div></div>`,
+      hanja: w.hanja, reading: w.reading, mean: w.mean, chars: [w.hanja.charAt(0), w.hanja.charAt(1)],
+      answerText: `${w.hanja} (${w.reading})`,
+      explain: `${w.hanja}(${w.reading}) = ${a.char}(${a.hunum}) + ${b.char}(${b.hunum}) — ${w.mean}`,
+      hint: '첫 글자는 왼쪽 칸, 둘째 글자는 오른쪽 칸에 써요.'
+    };
+  }
+
+  function makeSubjective(type, rng) {
+    switch (type) {
+      case 'hunumWrite': return qHunumWrite(rng, FOCUS);
+      case 'readingWrite': return qReadingWrite(rng);
+      case 'wordWrite': return qWordWrite(rng);
+      default: return qHunumWrite(rng, FOCUS);
+    }
+  }
+
+  const BASE25_TYPES = [
+    'hunum', 'hunum', 'hunum', 'hunum', 'hunum', 'hunum',
+    'reading', 'reading', 'reading', 'reading', 'reading',
+    'meaning', 'meaning', 'meaning',
+    'opposite', 'opposite', 'synonym',
+    'radical', 'radical', 'radical',
+    'longsound', 'longsound',
+    'homophone', 'homophone', 'homophone'
+  ];
+
+  function subjPlanFor(size) {
+    // 실제 시험처럼 주관식 비중을 절반 이상으로 둡니다. (25문항 12개 · 50문항 24개 · 100문항 55개)
+    if (size >= 100) return { hunumWrite: 24, readingWrite: 19, wordWrite: 12 };
+    if (size >= 50) return { hunumWrite: 10, readingWrite: 8, wordWrite: 6 };
+    return { hunumWrite: 5, readingWrite: 4, wordWrite: 3 };
+  }
+
+  function buildExamPlan(size, mode, rng) {
+    if (mode !== 'mixed') {
+      let types = [];
+      while (types.length < size) types = types.concat(BASE25_TYPES);
+      return shuffle(types.slice(0, size), rng).map(function (t) { return { type: t, sub: false }; });
+    }
+    const subj = subjPlanFor(size);
+    let subCount = 0;
+    Object.keys(subj).forEach(function (k) { subCount += subj[k]; });
+    if (subCount > size) {
+      const cut = size - subCount; // 방어용(기본 규모에서는 일어나지 않음)
+      return buildExamPlan(size, 'objective', rng);
+    }
+    const objCount = size - subCount;
+    let objs = [];
+    while (objs.length < objCount) objs = objs.concat(BASE25_TYPES);
+    objs = objs.slice(0, objCount);
+    const list = objs.map(function (t) { return { type: t, sub: false }; });
+    Object.keys(subj).forEach(function (t) {
+      for (let i = 0; i < subj[t]; i++) list.push({ type: t, sub: true });
+    });
+    return shuffle(list, rng);
+  }
+
+  function examPlanSummary(size, mode) {
+    if (mode !== 'mixed') return { size: size, objective: size, subjective: 0, detail: {} };
+    const subj = subjPlanFor(size);
+    let subCount = 0;
+    Object.keys(subj).forEach(function (k) { subCount += subj[k]; });
+    return { size: size, objective: size - subCount, subjective: subCount, detail: subj };
+  }
+
+  function makeExamQuestions(size, opts) {
+    const mode = (opts && opts.mode) || 'objective';
     const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
     const rng = mulberry32(seed);
-    const base25 = [
-      'hunum', 'hunum', 'hunum', 'hunum', 'hunum', 'hunum',
-      'reading', 'reading', 'reading', 'reading', 'reading',
-      'meaning', 'meaning', 'meaning',
-      'opposite', 'opposite', 'synonym',
-      'radical', 'radical', 'radical',
-      'longsound', 'longsound',
-      'homophone', 'homophone', 'homophone'
-    ];
-    let types = [];
-    while (types.length < size) types = types.concat(base25);
-    types = shuffle(types.slice(0, size), rng);
+    const plan = buildExamPlan(size, mode, rng);
     const out = [];
     const seen = {};
-    types.forEach(function (t) {
+    plan.forEach(function (p) {
       let q = null;
-      for (let tries = 0; tries < 16; tries++) {
-        q = makeQuestion(t, rng, { pool: FOCUS });
-        const key = q.type + '|' + q.prompt + '|' + (q.displayHtml || q.passageHtml || '');
-        if (!seen[key]) { seen[key] = true; break; }
+      for (let tries = 0; tries < 60; tries++) {
+        const cand = p.sub ? makeSubjective(p.type, rng) : makeQuestion(p.type, rng, { pool: FOCUS });
+        const key = cand.type + '|' + (cand.charId || cand.hanja || cand.wordHanja || '') + '|' + cand.prompt + '|' + (cand.displayHtml || cand.passageHtml || '');
+        if (!seen[key]) { seen[key] = true; q = cand; break; }
       }
-      out.push(q);
+      if (q) out.push(q);
     });
-    return out;
+    // 중복으로 빠진 자리는 객관식으로 채워 문항 수를 맞춥니다.
+    let guard = 0;
+    while (out.length < size && guard < size * 4) {
+      guard++;
+      const cand = qHunum(rng, FOCUS);
+      const key = cand.type + '|' + cand.charId + '|' + cand.prompt + '|' + (cand.displayHtml || '');
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(cand);
+    }
+    return out.slice(0, size);
   }
 
   function makePracticeFromWrong(notes) {
@@ -593,7 +889,13 @@
     WORDS: WORDS,
     buildDailyPlan: buildDailyPlan,
     makeExamQuestions: makeExamQuestions,
+    examPlanSummary: examPlanSummary,
     makeQuestion: makeQuestion,
+    makeSubjective: makeSubjective,
+    checkSubjective: checkSubjective,
+    checkHunum: checkHunum,
+    normalizeKo: normalizeKo,
+    WORD_WRITE: WORD_WRITE,
     makePracticeFromWrong: makePracticeFromWrong,
     hashStr: hashStr,
     mulberry32: mulberry32,

@@ -1025,3 +1025,66 @@ body.in-focus .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
   .title-arrow { display: none; }
   .star-row.big .star { font-size: 38px; }
 }
+
+/* ===== v4: 주관식(훈·음·독음 쓰기 · 두 글자 손쓰기)와 실전 100문항 모의고사 ===== */
+.exam-mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; width: 100%; margin-top: auto; }
+.mock-size-card .exam-mode-pick .btn { width: 100%; min-height: 46px; padding: 7px 5px; font-size: 12.5px; line-height: 1.25; border-radius: 13px; text-align: center; white-space: normal; }
+.mock-full-card { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; flex-wrap: wrap; background: linear-gradient(135deg, #fff8ef, #fdf0e5); border-color: #e4c3b2; }
+.mock-full-copy { display: flex; flex-direction: column; gap: 6px; flex: 1 1 250px; min-width: 0; }
+.mock-full-card strong { font-size: 25px; }
+.mock-size-card .mock-full-btn { width: auto; flex: 1 1 210px; margin-top: 0; min-height: 50px; font-size: 15px; }
+@media (max-width: 560px) {
+  .mock-full-card { flex-direction: column; align-items: stretch; }
+  .mock-full-copy { flex: none; }
+  .mock-size-card .mock-full-btn { width: 100%; flex: none; margin-top: 4px; }
+}
+.exam-timer.urgent { background: var(--red-soft); border-color: #e3b6a9; color: var(--red-deep); animation: urgentPulse 1s ease-in-out infinite alternate; }
+@keyframes urgentPulse { from { opacity: 1; } to { opacity: .62; } }
+.exam-dot.subj { border-style: dashed; }
+.exam-dot.subj.answered { border-style: solid; }
+.exam-timeup-note { font-size: 13.5px; color: var(--red-deep); background: var(--red-soft); border-color: #e3b6a9; }
+
+.q-type.subj-tag { background: var(--red-soft); color: var(--red-deep); }
+.q-display .q-hanja.big.word { font-size: clamp(46px, 10vw, 92px); letter-spacing: .08em; }
+.subj-form { display: flex; flex-direction: column; gap: 7px; }
+.subj-label { font-size: 12.5px; font-weight: 800; color: var(--ink-soft); }
+.subj-input-row { display: flex; gap: 8px; align-items: stretch; }
+.subj-input { flex: 1; min-width: 0; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--line-strong); border-radius: 15px; background: #fffdf8; font-size: 20px; font-weight: 800; letter-spacing: .01em; }
+.subj-input::placeholder { color: #b9ad9a; font-weight: 600; font-size: 16px; }
+.subj-input:focus { outline: none; border-color: var(--jade); box-shadow: 0 0 0 3px rgba(47, 106, 93, .16); }
+.subj-input[disabled] { background: #f7f1e4; color: var(--ink); opacity: 1; }
+.subj-submit { flex: 0 0 auto; min-height: 52px; padding: 10px 18px; border-radius: 15px; font-size: 15.5px; }
+.subj-hint { text-align: left; }
+.feedback-hint { margin: 4px 0 0; font-size: 13px; font-weight: 800; color: var(--red-deep); }
+
+.q-wordwrite { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.q-ww-board { display: flex; gap: 10px; }
+.q-ww-cell { width: 58px; height: 58px; display: grid; place-items: center; border: 1.5px dashed var(--line-strong); border-radius: 12px; background: #fffdf6; font-family: var(--hanja-font); font-size: 30px; color: #c9b797; }
+.q-ww-mean { font-size: clamp(17px, 2.6vw, 20px); font-weight: 800; text-align: center; }
+.q-ww-reading { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+.q-ww-reading b { font-size: 16.5px; color: var(--red-deep); }
+
+.wordwrite-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.ww-canvas-wrap { width: 100%; max-width: 440px; border-radius: 21px; overflow: hidden; border: 1px solid var(--line-strong); background: #fffdf6; box-shadow: inset 0 2px 8px rgba(80, 58, 25, .05); touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ww-canvas-wrap canvas { display: block; max-width: 100%; touch-action: none; }
+.ww-tools { justify-content: center; }
+.ww-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 440px; }
+.ww-ans-cell { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 8px 9px; border-radius: 17px; background: #fffaf0; border: 1.5px solid #e3c0b4; }
+.wordwrite-card.ok .ww-ans-cell { border-color: #9ccdb9; background: #f1faf5; }
+.ww-ans-stage { width: 100%; aspect-ratio: 1 / 1; max-width: 190px; }
+.ww-ans-svg { width: 100%; height: 100%; display: block; }
+.ww-stroke { fill: #2b2724; }
+.ww-nums circle { fill: #c54832; stroke: #fffaf0; stroke-width: 10; }
+.ww-nums text { fill: #fffaf0; font-family: var(--body-font); font-weight: 800; }
+.ww-ans-meta { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--ink-soft); font-weight: 700; }
+.ww-ans-meta b { font-family: var(--hanja-font); font-size: 20px; color: var(--ink); }
+.ww-ans-bigchar { font-family: var(--hanja-font); font-size: 72px; font-weight: 700; display: grid; place-items: center; width: 100%; height: 100%; }
+.ww-ans-svg .so-grid line { stroke: rgba(197, 72, 50, .26); stroke-width: 8; stroke-dasharray: 26 22; }
+.ww-self { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; }
+.ww-self-q { margin: 0; font-size: 14px; font-weight: 800; color: var(--ink-soft); }
+.ww-self-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 440px; }
+.ww-self-btn { min-height: 50px; font-size: 15.5px; border-radius: 15px; }
+.ww-self-btn[disabled] { opacity: .45; }
+.wrong-diagram { margin-top: 10px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #fffaf0; }
+.wrong-diagram-label { display: block; padding: 6px 10px 0; font-size: 11.5px; font-weight: 800; color: var(--ink-faint); }
+.wrong-diagram svg { display: block; width: 100%; height: auto; }

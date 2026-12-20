@@ -200,7 +200,20 @@
     }
     const examClock = document.getElementById('examClock');
     if (examClock && exam && !exam.result) {
-      examClock.textContent = formatTimer((Date.now() - exam.startedAt) / 1000);
+      const elapsed = (Date.now() - exam.startedAt) / 1000;
+      if (exam.limitSec) {
+        const remaining = Math.max(0, exam.limitSec - elapsed);
+        examClock.textContent = formatTimer(remaining);
+        const chip = document.getElementById('examTimerChip');
+        if (chip) chip.classList.toggle('urgent', remaining <= 300);
+        if (remaining <= 0 && !exam.autoSubmitted) {
+          exam.autoSubmitted = true;
+          gradeExam({ auto: true });
+          return;
+        }
+      } else {
+        examClock.textContent = formatTimer(elapsed);
+      }
     }
   }
   document.addEventListener('visibilitychange', function () {
@@ -797,7 +810,7 @@
       <div>
         <p class="eyebrow">기출유형 실전 모의고사</p>
         <h1 class="display-title">실제 시험처럼 풀고,<br>틀린 곳만 다시 붙잡아요</h1>
-        <p class="lead">훈·음, 한자어 독음, 뜻풀이, 반의자·유의자, 부수, 장단음, 동음이의어를 모두 담았어요. 70% 이상 맞히면 합격 기준이에요.</p>
+        <p class="lead">객관식(훈·음, 뜻풀이, 반의자·유의자, 부수, 장단음, 동음이의어)에 실제 시험처럼 <b>주관식</b> — 훈·음 쓰기, 한자어 독음 쓰기, 두 글자 손쓰기 — 를 더했어요. 70% 이상 맞히면 합격 기준이에요.</p>
       </div>
       <div class="mock-intro">
         <div class="mock-size-grid">
@@ -805,13 +818,27 @@
             <span class="pill">짧게 10~15분</span>
             <strong>25문항</strong>
             <span>기출 유형을 골고루 맛보는 실전 모의고사<br>18문항 이상 맞히면 합격</span>
-            <button type="button" class="btn btn-primary" data-action="exam-start" data-size="25">25문항 시작하기</button>
+            <div class="exam-mode-pick" role="group" aria-label="25문항 출제 방식">
+              <button type="button" class="btn btn-soft btn-small" data-action="exam-start" data-size="25" data-mode="objective">객관식만</button>
+              <button type="button" class="btn btn-primary btn-small" data-action="exam-start" data-size="25" data-mode="mixed">주관식 포함 실전형</button>
+            </div>
           </div>
           <div class="mock-size-card">
             <span class="pill">실전 감각 20~30분</span>
             <strong>50문항</strong>
             <span>준5급 시험의 절반 규모로 집중력 기르기<br>35문항 이상 맞히면 합격</span>
-            <button type="button" class="btn btn-red" data-action="exam-start" data-size="50">50문항 시작하기</button>
+            <div class="exam-mode-pick" role="group" aria-label="50문항 출제 방식">
+              <button type="button" class="btn btn-soft btn-small" data-action="exam-start" data-size="50" data-mode="objective">객관식만</button>
+              <button type="button" class="btn btn-red btn-small" data-action="exam-start" data-size="50" data-mode="mixed">주관식 포함 실전형</button>
+            </div>
+          </div>
+          <div class="mock-size-card mock-full-card">
+            <div class="mock-full-copy">
+              <span class="pill">실제 시험과 같은 100문항 · 50분 제한</span>
+              <strong>100문항 실전 모의고사</strong>
+              <span>객관식 45 + 주관식 55 (훈·음 쓰기 24 · 독음 쓰기 19 · 두 글자 손쓰기 12)<br>70문항 이상 맞히면 합격 · 50분 타이머가 끝나면 자동으로 채점돼요.</span>
+            </div>
+            <button type="button" class="btn btn-red btn-wide mock-full-btn" data-action="exam-start" data-size="100" data-mode="mixed" data-limit="3000">100문항 실전 시작하기 · 50분 ⏱</button>
           </div>
         </div>
         <div class="card">
@@ -839,23 +866,56 @@
     </section>`;
   }
 
+  function examCounts(questions) {
+    let subjective = 0;
+    questions.forEach(function (q) { if (q && q.subjective) subjective++; });
+    return { subjective: subjective, objective: questions.length - subjective };
+  }
+
   function startExam(size, opts) {
     const options = opts || {};
-    const questions = options.questions && options.questions.length ? options.questions : QZ.makeExamQuestions(size);
+    const mode = options.mode || (options.questions ? 'mixed' : 'objective');
+    const questions = options.questions && options.questions.length
+      ? options.questions
+      : QZ.makeExamQuestions(size, { mode: mode === 'mixed' ? 'mixed' : 'objective' });
+    const counts = examCounts(questions);
+    const hasSubj = counts.subjective > 0;
+    const limitSec = options.limitSec != null ? options.limitSec : ((mode === 'mixed' && !options.questions && questions.length >= 100) ? 50 * 60 : null);
+    let title = options.title;
+    if (!title) {
+      if (mode === 'mixed' && questions.length >= 100) title = '실전 100문항 모의고사 · 50분';
+      else if (hasSubj) title = `주관식 포함 모의고사 ${questions.length}문항`;
+      else title = `기출유형 모의고사 ${questions.length}문항`;
+    }
     exam = {
       size: questions.length,
       questions: questions,
       answers: new Array(questions.length).fill(null),
       index: 0,
       startedAt: Date.now(),
+      limitSec: limitSec,
+      mode: mode,
+      hasSubj: hasSubj,
       fromWrong: !!options.fromWrong,
-      title: options.title || `기출유형 모의고사 ${questions.length}문항`,
+      title: title,
       result: null,
-      exitArmed: false
+      exitArmed: false,
+      autoSubmitted: false,
+      wordStrokes: {},
+      wordReveal: {}
     };
     view = 'mock';
     render();
     window.scrollTo(0, 0);
+  }
+
+  function examClockHtml() {
+    const elapsed = (Date.now() - exam.startedAt) / 1000;
+    if (exam.limitSec) {
+      const remaining = Math.max(0, exam.limitSec - elapsed);
+      return `<span class="exam-timer ${remaining <= 300 ? 'urgent' : ''}" id="examTimerChip">${ICONS.clock} <span>남은 시간</span> <span id="examClock">${formatTimer(remaining)}</span></span>`;
+    }
+    return `<span class="exam-timer" id="examTimerChip">${ICONS.clock} <span id="examClock">${formatTimer(elapsed)}</span></span>`;
   }
 
   function renderExam() {
@@ -863,22 +923,26 @@
     const idx = exam.index;
     const selected = exam.answers[idx];
     const allAnswered = exam.answers.every(function (a) { return a != null; });
-    const dots = exam.questions.map(function (_, i) {
-      return `<button type="button" class="exam-dot ${exam.answers[i] != null ? 'answered' : ''} ${i === idx ? 'current' : ''}" data-action="exam-goto" data-index="${i}">${i + 1}</button>`;
+    const counts = examCounts(exam.questions);
+    const dots = exam.questions.map(function (qq, i) {
+      const done = exam.answers[i] != null;
+      return `<button type="button" class="exam-dot ${done ? 'answered' : ''} ${qq && qq.subjective ? 'subj' : ''} ${i === idx ? 'current' : ''}" data-action="exam-goto" data-index="${i}" aria-label="${i + 1}번 문항">${i + 1}</button>`;
     }).join('');
     const currentAnswered = selected != null;
+    const modeTag = counts.subjective ? `객관식 ${counts.objective} + 주관식 ${counts.subjective}` : '객관식';
+    const bodyHtml = q.subjective ? subjectiveBodyHtml(q, idx, selected) : questionBodyHtml(q, selected, false, 'exam-option');
     return `
     <section class="view exam-shell">
       <div class="exam-head">
         <div class="exam-head-left">
           <button type="button" class="icon-btn" data-action="exam-exit" aria-label="모의고사 나가기">${ICONS.back}</button>
-          <div><b>${escapeHtml(exam.title)}</b><div class="exam-progress">문항 ${idx + 1} / ${exam.size}${exam.fromWrong ? ' · 오답 다시 풀기' : ''}</div></div>
+          <div><b>${escapeHtml(exam.title)}</b><div class="exam-progress">문항 ${idx + 1} / ${exam.size} · ${modeTag}${exam.fromWrong ? ' · 오답 다시 풀기' : ''}</div></div>
         </div>
-        <span class="exam-timer">${ICONS.clock} <span id="examClock">${formatTimer((Date.now() - exam.startedAt) / 1000)}</span></span>
+        ${examClockHtml()}
       </div>
       <div class="exam-dots">${dots}</div>
-      <div class="card exam-card">
-        ${questionBodyHtml(q, selected, false, 'exam-option')}
+      <div class="card exam-card ${q.subjective ? 'exam-subj-card' : ''}">
+        ${bodyHtml}
         <div class="exam-nav">
           <button type="button" class="btn btn-soft" data-action="exam-prev" ${idx === 0 ? 'disabled' : ''}>← 이전</button>
           ${idx === exam.size - 1
@@ -886,20 +950,153 @@
             : `<button type="button" class="btn btn-primary" data-action="exam-next" ${currentAnswered ? '' : 'disabled'}>다음 문항 →</button>`}
         </div>
       </div>
-      <p class="canvas-help">답을 고르면 바로 다음 문항으로 넘어갈 수 있어요. 마지막에 한 번에 채점하고 오답 노트에 모아요.</p>
+      <p class="canvas-help">객관식은 답을 고르고, 주관식은 직접 쓴 뒤 제출하면 바로 채점돼요. 마지막에 한 번에 결과를 보고 오답 노트에 모아요.</p>
     </section>`;
   }
 
+  /* ---------- 주관식 화면 (훈·음 쓰기 / 독음 쓰기 / 두 글자 손쓰기) ---------- */
+  function subjectiveBodyHtml(q, idx, ans) {
+    const answered = ans != null;
+    let html = `<div class="quiz-top"><span class="q-type">${escapeHtml(q.typeLabel)}</span><span class="q-type subj-tag">주관식</span></div>
+      <h2 class="q-prompt">${escapeHtml(q.prompt)}</h2>
+      ${q.displayHtml ? `<div class="q-display">${q.displayHtml}</div>` : ''}`;
+    if (q.subjective === 'write') return html + wordWriteBodyHtml(q, idx, ans);
+    html += `<div class="subj-form">
+        <label class="subj-label" for="examSubjInput">${q.inputMode === 'hunum' ? '훈(뜻) + 음(소리)' : '한글 독음'}</label>
+        <div class="subj-input-row">
+          <input class="subj-input" id="examSubjInput" data-index="${idx}" type="text" lang="ko" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(q.placeholder || '')}" value="${answered ? escapeHtml(ans.text || '') : ''}" ${answered ? 'disabled' : ''} aria-label="주관식 답 입력">
+          ${answered ? '' : `<button type="button" class="btn btn-primary subj-submit" data-action="exam-subj-submit" data-index="${idx}">제출</button>`}
+        </div>
+        <p class="canvas-help subj-hint">${escapeHtml(q.hint || '')}</p>
+      </div>`;
+    if (answered) {
+      const ok = !!ans.correct;
+      html += `<div class="feedback ${ok ? 'correct' : 'wrong'}">
+          <div class="feedback-title">${ok ? '정답이에요! ' + ICONS.check : '아쉬워요 — 정답은 ‘' + escapeHtml(q.answerText) + '’이에요.'}</div>
+          ${(!ok && ans.hint) ? `<p class="feedback-hint">${escapeHtml(ans.hint)}</p>` : ''}
+          <p class="feedback-explain">${escapeHtml(q.explain)}</p>
+        </div>`;
+    }
+    return html;
+  }
+
+  function wordStrokeSvg(char) {
+    const data = (window.HANJA_STROKES || {})[char];
+    if (!data || !data.strokes || !data.strokes.length) return `<span class="ww-ans-bigchar">${escapeHtml(char)}</span>`;
+    const paths = data.strokes.map(function (d) { return `<path class="ww-stroke" d="${d}"></path>`; }).join('');
+    const nums = (data.medians || []).map(function (m, i) {
+      const x = m[0][0];
+      const y = 900 - m[0][1];
+      return `<g class="ww-num" transform="translate(${x} ${y})"><circle r="60"></circle><text y="27" text-anchor="middle" font-size="80">${i + 1}</text></g>`;
+    }).join('');
+    return `<svg class="ww-ans-svg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(char)} 정답과 획순">
+        <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
+        <g transform="scale(1,-1) translate(0,-900)" class="ww-strokes">${paths}</g>
+        <g class="ww-nums">${nums}</g>
+      </svg>`;
+  }
+
+  function wordAnswerCellsHtml(q) {
+    return q.chars.map(function (c) {
+      const h = BY_CHAR[c];
+      return `<div class="ww-ans-cell">
+          <div class="ww-ans-stage">${wordStrokeSvg(c)}</div>
+          <div class="ww-ans-meta"><b>${escapeHtml(c)}</b><span>${escapeHtml(h ? h.hunum : '')}</span></div>
+        </div>`;
+    }).join('');
+  }
+
+  function wordWriteBodyHtml(q, idx, ans) {
+    const revealed = !!exam.wordReveal[idx];
+    const graded = !!(ans && ans.self);
+    let html = `<div class="wordwrite-card ${graded ? (ans.correct ? 'ok' : 'no') : ''}">
+        <div class="ww-canvas-wrap"><canvas id="wordWriteCanvas" width="440" height="220" aria-label="${escapeHtml(q.hanja + ' 두 칸 십자 격자에 손글씨')}"></canvas></div>`;
+    if (!graded && !revealed) {
+      html += `<div class="canvas-tools ww-tools">
+          <button type="button" class="btn btn-soft btn-small" data-action="exam-write-undo" data-index="${idx}">↶ 되돌리기</button>
+          <button type="button" class="btn btn-soft btn-small" data-action="exam-write-clear" data-index="${idx}">전체 지우기</button>
+          <button type="button" class="btn btn-gold" data-action="exam-write-reveal" data-index="${idx}">정답 확인</button>
+        </div>`;
+    }
+    html += `<p class="canvas-help">${revealed ? '내가 쓴 글자 위에 정답을 붉게 겹쳐 보았어요. 아래 정답 획순과 나란히 비교해 보세요.' : '왼쪽 칸에 첫 글자, 오른쪽 칸에 둘째 글자를 손가락이나 애플펜슬로 써 보세요. 다 쓴 뒤 [정답 확인]을 누르세요.'}</p>`;
+    if (revealed) {
+      html += `<div class="ww-answer" role="group" aria-label="정답 한자와 획순">${wordAnswerCellsHtml(q)}</div>`;
+      if (!graded) {
+        html += `<div class="ww-self">
+          <p class="ww-self-q">정답과 똑같이 썼나요? 솔직하게 골라 주세요.</p>
+          <div class="ww-self-btns">
+            <button type="button" class="btn btn-primary ww-self-btn" data-action="exam-write-self" data-index="${idx}" data-ok="1">○ 맞았어요</button>
+            <button type="button" class="btn btn-soft ww-self-btn no" data-action="exam-write-self" data-index="${idx}" data-ok="0">× 틀렸어요</button>
+          </div>
+        </div>`;
+      }
+    }
+    if (graded) {
+      const ok = ans.correct;
+      html += `<div class="feedback ${ok ? 'correct' : 'wrong'}">
+          <div class="feedback-title">${ok ? '스스로 채점: 맞았어요 ○' : '스스로 채점: 틀렸어요 ×'}</div>
+          <p class="feedback-explain">${escapeHtml(q.explain)}</p>
+        </div>`;
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function submitSubjectiveAnswer(idx, rawText) {
+    if (!exam || exam.result) return;
+    const q = exam.questions[idx];
+    if (!q || !q.subjective || q.subjective === 'write') return;
+    if (exam.answers[idx] != null) return;
+    const res = QZ.checkSubjective(q, rawText);
+    if (res.reason === 'empty') {
+      showToast('답을 먼저 입력해 주세요.');
+      const inp = document.getElementById('examSubjInput');
+      if (inp) inp.focus();
+      return;
+    }
+    exam.answers[idx] = { text: String(rawText == null ? '' : rawText).trim(), correct: !!res.ok, hint: res.hint || '' };
+    exam.exitArmed = false;
+    render();
+    const fb = document.querySelector('.exam-card .feedback');
+    if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'nearest' });
+  }
+
+  function gradeWordWriteSelf(idx, ok) {
+    if (!exam || exam.result) return;
+    if (!exam.wordReveal[idx]) return;
+    const a = exam.answers[idx];
+    if (a && a.self) return;
+    exam.answers[idx] = { self: true, correct: !!ok, text: ok ? '○ 맞았어요' : '× 틀렸어요' };
+    exam.exitArmed = false;
+    render();
+    const fb = document.querySelector('.exam-card .feedback');
+    if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'nearest' });
+  }
+
   function answerText(q, i) {
+    if (q && q.subjective) {
+      if (i == null) return q.subjective === 'write' ? '쓰지 않음' : '적지 않음';
+      if (typeof i === 'object') return i.text || (i.correct ? '○ 맞았어요' : '× 틀렸어요');
+      return String(i);
+    }
     if (i == null) return '고르지 않음';
     return q.options[i] != null ? q.options[i] : String(i + 1) + '번';
   }
+  function correctAnswerText(q) {
+    return q && q.subjective ? q.answerText : answerText(q, q.answer);
+  }
+  function isAnswerCorrect(q, a) {
+    if (a == null) return false;
+    if (q && q.subjective) return !!a.correct;
+    return a === q.answer;
+  }
 
-  function gradeExam() {
+  function gradeExam(opts) {
+    if (!exam || exam.result) return;
     let correctCount = 0;
     const byType = {};
     exam.questions.forEach(function (q, i) {
-      const ok = exam.answers[i] === q.answer;
+      const ok = isAnswerCorrect(q, exam.answers[i]);
       if (ok) correctCount++;
       const key = q.typeLabel;
       if (!byType[key]) byType[key] = { total: 0, correct: 0 };
@@ -912,8 +1109,8 @@
     const timeSec = Math.round((Date.now() - exam.startedAt) / 1000);
     const wrong = [];
     exam.questions.forEach(function (q, i) {
-      if (exam.answers[i] !== q.answer) {
-        wrong.push({ question: q, yourIndex: exam.answers[i], correctIndex: q.answer });
+      if (!isAnswerCorrect(q, exam.answers[i])) {
+        wrong.push({ question: q, yourIndex: exam.answers[i], correctIndex: q.subjective ? null : q.answer });
       }
     });
     const now = new Date();
@@ -925,14 +1122,16 @@
     d.mockBest = Math.max(d.mockBest || 0, percent);
     wrong.forEach(function (w) {
       const q = w.question;
+      const yourText = answerText(q, w.yourIndex);
+      const correctText = correctAnswerText(q);
       const note = {
         id: 'wn-' + now.getTime().toString(36) + '-' + HANJA.indexOf(BY_ID[q.charId] || {}) + '-' + Math.floor(Math.random() * 1e6).toString(36),
         date: date,
         type: q.type,
         typeLabel: q.typeLabel,
         prompt: q.prompt,
-        yourAnswer: answerText(q, w.yourIndex),
-        correctAnswer: answerText(q, q.answer),
+        yourAnswer: yourText,
+        correctAnswer: correctText,
         explain: q.explain,
         question: q,
         createdAt: now.toISOString()
@@ -945,13 +1144,15 @@
     state.wrongNotes = state.wrongNotes.slice(0, 120);
     state.mockAttempts.unshift({
       date: date, size: exam.size, correct: correctCount, percent: percent,
-      passed: passed, seconds: timeSec, createdAt: now.toISOString()
+      passed: passed, seconds: timeSec, mode: exam.mode || 'objective',
+      hasSubj: !!exam.hasSubj, createdAt: now.toISOString()
     });
     state.mockAttempts = state.mockAttempts.slice(0, 30);
     saveState();
     exam.result = {
       correctCount: correctCount, percent: percent, passed: passed,
-      passLine: passLine, timeSec: timeSec, wrong: wrong, byType: byType
+      passLine: passLine, timeSec: timeSec, wrong: wrong, byType: byType,
+      autoSubmitted: !!(opts && opts.auto), counts: examCounts(exam.questions)
     };
     render();
     window.scrollTo(0, 0);
@@ -961,13 +1162,15 @@
     const r = exam.result;
     const wrongHtml = r.wrong.map(function (w, wi) {
       const q = w.question;
+      const diag = (q.charId && BY_ID[q.charId] && BY_ID[q.charId].level === '준5급') ? `<div class="wrong-diagram"><span class="wrong-diagram-label">그림 연상 도해로 다시 보기</span>${DG.svgFor(BY_ID[q.charId])}</div>` : '';
       return `<div class="wrong-item">
         <div class="wrong-q">${escapeHtml(q.typeLabel)} · ${escapeHtml(stripHtml(q.prompt))}</div>
-        ${q.displayHtml ? `<div style="margin-top:7px">${q.displayHtml}</div>` : ''}
+        ${q.subjective === 'write' ? '' : (q.displayHtml ? `<div style="margin-top:7px">${q.displayHtml}</div>` : '')}
         ${q.passageHtml ? `<div class="q-passage" style="margin-top:7px;padding:10px 12px;font-size:15px;line-height:1.75">${q.passageHtml}</div>` : ''}
         <div class="wrong-ans">내 답: ${escapeHtml(answerText(q, w.yourIndex))}</div>
-        <div class="wrong-correct">정답: ${escapeHtml(answerText(q, q.answer))}</div>
+        <div class="wrong-correct">정답: ${escapeHtml(correctAnswerText(q))}</div>
         <p class="wrong-explain">${escapeHtml(q.explain)}</p>
+        ${diag}
       </div>`;
     }).join('');
     const typeHtml = Object.keys(r.byType).map(function (k) {
@@ -975,19 +1178,22 @@
       return `<div class="type-stat"><b>${s.correct} / ${s.total}</b>${escapeHtml(k)}</div>`;
     }).join('');
     const title = r.percent === 100 ? '완벽해요! 100점이에요' : (r.passed ? '합격 기준을 넘었어요!' : '조금만 더 다듬어 봐요');
+    const counts = r.counts || examCounts(exam.questions);
+    const modeLine = counts.subjective ? `객관식 ${counts.objective} + 주관식 ${counts.subjective} · ` : '';
     return `
     <section class="view">
       <div class="mission-top">
         <button type="button" class="back-btn" data-action="exam-new" aria-label="모의고사 처음으로">${ICONS.back}</button>
         <div class="mission-title-block"><b>${escapeHtml(exam.title)} 결과</b><span>${r.passed ? '70% 합격 기준 통과' : '합격 기준까지 ' + Math.max(0, r.passLine - r.correctCount) + '문항 부족'}</span></div>
       </div>
+      ${r.autoSubmitted ? `<div class="card exam-timeup-note">⏱ <b>50분이 다 되어 자동으로 채점했어요.</b> 풀지 못한 문항은 틀린 문항으로 들어 있어요.</div>` : ''}
       <div class="card result-card">
         <div class="result-top">
           <div class="score-ring" style="--score:${r.percent}%"><div class="score-ring-inner"><b>${r.percent}</b><span>점</span></div></div>
           <div>
             <span class="pass-badge ${r.passed ? 'pass' : 'fail'}">${r.passed ? '합격 기준 통과' : '한 번 더 도전'}</span>
             <h1 class="result-title">${title}</h1>
-            <p class="result-meta">${r.correctCount} / ${exam.size}문항 정답 · ${formatTimer(r.timeSec)} 걸림 · 합격 기준 ${r.passLine}문항</p>
+            <p class="result-meta">${modeLine}${r.correctCount} / ${exam.size}문항 정답 · ${formatTimer(r.timeSec)} 걸림 · 합격 기준 ${r.passLine}문항</p>
           </div>
         </div>
         <div class="result-stats">${typeHtml}</div>
@@ -2202,11 +2408,169 @@
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
+  /* ---------- 두 글자 한자어 손쓰기 캔버스 (모의고사 주관식) ---------- */
+  function drawWordCanvas(canvas) {
+    if (!canvas || !canvas._ctx) return;
+    const ctx = canvas._ctx;
+    const w = canvas._w, cell = canvas._cell, gap = canvas._gap, dpr = canvas._dpr;
+    const idx = canvas._idx;
+    const q = exam && exam.questions[idx];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, cell);
+    ctx.fillStyle = '#FFFDF6';
+    ctx.fillRect(0, 0, w, cell);
+    for (let k = 0; k < 2; k++) {
+      const x0 = k === 0 ? 0 : cell + gap;
+      ctx.fillStyle = '#FFFDF6';
+      ctx.fillRect(x0, 0, cell, cell);
+      ctx.strokeStyle = '#CDB58F';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x0 + 1, 1, cell - 2, cell - 2);
+      ctx.strokeStyle = 'rgba(205,189,159,.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + cell * 0.075, cell * 0.075, cell * 0.85, cell * 0.85);
+      ctx.strokeStyle = 'rgba(197,72,50,.30)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(x0 + cell / 2, 6); ctx.lineTo(x0 + cell / 2, cell - 6);
+      ctx.moveTo(x0 + 6, cell / 2); ctx.lineTo(x0 + cell - 6, cell / 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(139,128,114,.14)';
+      ctx.setLineDash([4, 8]);
+      ctx.beginPath();
+      ctx.moveTo(x0 + 8, 8); ctx.lineTo(x0 + cell - 8, cell - 8);
+      ctx.moveTo(x0 + cell - 8, 8); ctx.lineTo(x0 + 8, cell - 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const strokes = (exam && exam.wordStrokes[idx]) || [];
+    ctx.strokeStyle = '#2B2724';
+    ctx.fillStyle = '#2B2724';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3.2, w * 0.02);
+    strokes.forEach(function (st) {
+      if (!st || !st.length) return;
+      if (st.length === 1) {
+        ctx.beginPath();
+        ctx.arc(st[0].x * w, st[0].y * w, Math.max(2, ctx.lineWidth * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(st[0].x * w, st[0].y * w);
+      for (let i = 1; i < st.length - 1; i++) {
+        const p = st[i], n = st[i + 1];
+        ctx.quadraticCurveTo(p.x * w, p.y * w, ((p.x + n.x) / 2) * w, ((p.y + n.y) / 2) * w);
+      }
+      const last = st[st.length - 1];
+      ctx.lineTo(last.x * w, last.y * w);
+      ctx.stroke();
+    });
+    // 정답 확인 → 내가 쓴 글자 위에 실제 한자를 붉게 겹쳐 보여 줍니다.
+    if (exam && exam.wordReveal[idx] && q && q.chars) {
+      const font = '700 ' + Math.round(cell * 0.78) + 'px "Noto Serif CJK KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(197,72,50,.40)';
+      ctx.fillText(q.chars[0], cell / 2, cell / 2 + cell * 0.03);
+      ctx.fillText(q.chars[1], cell + gap + cell / 2, cell / 2 + cell * 0.03);
+    }
+  }
+
+  function initWordWriteCanvas() {
+    const canvas = document.getElementById('wordWriteCanvas');
+    if (!canvas || !exam || exam.result) return;
+    const idx = exam.index;
+    const q = exam.questions[idx];
+    if (!q || q.subjective !== 'write') return;
+    const ctx = canvas.getContext('2d');
+    const parent = canvas.parentElement;
+    const cssW = Math.max(240, Math.min(parent.clientWidth || 340, 440));
+    const gap = Math.round(cssW * 0.022) + 2;
+    const cell = (cssW - gap) / 2;
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cell + 'px';
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cell * dpr);
+    canvas._ctx = ctx;
+    canvas._w = cssW;
+    canvas._cell = cell;
+    canvas._gap = gap;
+    canvas._dpr = dpr;
+    canvas._idx = idx;
+    if (!exam.wordStrokes[idx]) exam.wordStrokes[idx] = [];
+    drawWordCanvas(canvas);
+
+    canvas.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+    let activePointerId = null;
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))),
+        y: Math.max(0, Math.min(0.6, (e.clientY - r.top) / Math.max(1, r.width))),
+        p: e.pressure > 0 ? e.pressure : 0.5,
+        t: Date.now()
+      };
+    }
+    function scheduleDraw() {
+      if (canvasRedrawRequest) return;
+      canvasRedrawRequest = requestAnimationFrame(function () {
+        canvasRedrawRequest = null;
+        drawWordCanvas(canvas);
+      });
+    }
+    function locked() {
+      const a = exam && exam.answers[idx];
+      return !!(exam && (exam.wordReveal[idx] || (a && a.self)));
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      if (locked()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (activePointerId !== null) return;
+      if (e.cancelable) e.preventDefault();
+      activePointerId = e.pointerId;
+      try { canvas.setPointerCapture(activePointerId); } catch (err) {}
+      if (!exam.wordStrokes[idx]) exam.wordStrokes[idx] = [];
+      exam.wordStrokes[idx].push([getPos(e)]);
+      scheduleDraw();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      if (locked()) return;
+      if (e.cancelable) e.preventDefault();
+      const st = exam.wordStrokes[idx][exam.wordStrokes[idx].length - 1];
+      if (!st) return;
+      const pt = getPos(e);
+      const last = st[st.length - 1];
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 0.0022) {
+        st.push(pt);
+        scheduleDraw();
+      }
+    });
+    function endStroke(e) {
+      if (activePointerId === null) return;
+      if (e && e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      drawWordCanvas(canvas);
+    }
+    canvas.addEventListener('pointerup', endStroke);
+    canvas.addEventListener('pointercancel', endStroke);
+    canvas.addEventListener('lostpointercapture', endStroke);
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
   let resizeTimer = null;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       if (document.getElementById('writeCanvas')) initWriteCanvas();
+      if (document.getElementById('wordWriteCanvas')) initWordWriteCanvas();
     }, 180);
   });
 
@@ -2664,6 +3028,7 @@
     if (!document.getElementById('strokePanel')) stopStrokePlay();
     if (view === 'dex') refreshDexList();
     if (document.getElementById('writeCanvas')) initWriteCanvas();
+    if (document.getElementById('wordWriteCanvas')) initWordWriteCanvas();
     if (view === 'battle' && battle && battle.mode === 'speed' && !battle.result) {
       updateSpeedClockUI(Math.max(0, battle.endsAt - Date.now()));
     }
@@ -2958,7 +3323,48 @@
       }
       case 'exam-start': {
         const size = Number(btn.getAttribute('data-size')) || 25;
-        startExam(size);
+        const mode = btn.getAttribute('data-mode') || 'objective';
+        const limitAttr = btn.getAttribute('data-limit');
+        startExam(size, { mode: mode, limitSec: limitAttr ? Number(limitAttr) : null });
+        break;
+      }
+      case 'exam-subj-submit': {
+        if (!exam || exam.result) break;
+        const i = Number(btn.getAttribute('data-index'));
+        const inp = document.getElementById('examSubjInput');
+        submitSubjectiveAnswer(i, inp ? inp.value : '');
+        break;
+      }
+      case 'exam-write-reveal': {
+        if (!exam || exam.result) break;
+        const i = Number(btn.getAttribute('data-index'));
+        if (exam.answers[i] && exam.answers[i].self) break;
+        exam.wordReveal[i] = true;
+        exam.exitArmed = false;
+        render();
+        break;
+      }
+      case 'exam-write-self': {
+        if (!exam || exam.result) break;
+        gradeWordWriteSelf(Number(btn.getAttribute('data-index')), btn.getAttribute('data-ok') === '1');
+        break;
+      }
+      case 'exam-write-undo': {
+        if (!exam || exam.result) break;
+        const i = Number(btn.getAttribute('data-index'));
+        const st = exam.wordStrokes[i] || (exam.wordStrokes[i] = []);
+        if (!st.length) { showToast('되돌릴 획이 없어요.'); break; }
+        st.pop();
+        drawWordCanvas(document.getElementById('wordWriteCanvas'));
+        break;
+      }
+      case 'exam-write-clear': {
+        if (!exam || exam.result) break;
+        const i = Number(btn.getAttribute('data-index'));
+        const st = exam.wordStrokes[i] || (exam.wordStrokes[i] = []);
+        if (!st.length) break;
+        exam.wordStrokes[i] = [];
+        drawWordCanvas(document.getElementById('wordWriteCanvas'));
         break;
       }
       case 'exam-option': {
@@ -2994,7 +3400,7 @@
         if (firstMissing !== -1) {
           exam.index = firstMissing;
           render();
-          showToast(`${firstMissing + 1}번 문항에 아직 고르지 않은 답이 있어요.`);
+          showToast(`${firstMissing + 1}번 문항에 아직 답이 없어요.`);
           break;
         }
         gradeExam();
@@ -3255,6 +3661,12 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'examSubjInput' && !e.isComposing) {
+      e.preventDefault();
+      const idx = Number(e.target.getAttribute('data-index'));
+      submitSubjectiveAnswer(idx, e.target.value);
+      return;
+    }
     if (e.key === 'Escape') {
       if (document.getElementById('modalRoot').innerHTML.trim()) {
         closeRecordModal();

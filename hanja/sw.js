@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리도록 핵심 파일을 캐시합니다. 온라인일 때는 새 파일을 먼저 받아요. */
-const CACHE = 'hanja-5ii-v3';
+const CACHE = 'hanja-5ii-v4';
 const CORE = [
   './', './index.html', './styles.css', './data.js', './strokes.js', './length.js', './diagrams.js', './battle.js', './quiz.js', './app.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
