@@ -1,13 +1,13 @@
 /* 오프라인에서도 열리도록 핵심 파일을 저장해 두는 서비스 워커
    파일을 고쳐서 올릴 때는 아래 CACHE 이름의 v 숫자를 올려 주세요(v2, v3 …). */
-var CACHE = 'ai-coding-play-v1';
+var CACHE = 'ai-coding-play-v2';
 var ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/styles.css',
-  './assets/data.js',
-  './assets/app.js',
+  './assets/styles.css?v=2',
+  './assets/data.js?v=2',
+  './assets/app.js?v=2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

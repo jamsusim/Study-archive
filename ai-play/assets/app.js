@@ -14,17 +14,31 @@
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
   var TRACK_META = {
-    1: { no: '트랙 1', emoji: '🤖', title: '문제 쪼개기 & 알고리즘', short: '로봇 미로', desc: '로봇 미로를 순서·반복·조건 카드로 조립해 탈출해요!', color: 't1' },
-    2: { no: '트랙 2', emoji: '🧠', title: 'AI 원리 & 데이터 감각', short: 'AI 원리', desc: '특징 고르기·데이터 편향·프롬프트 — AI의 생각을 체험해요.', color: 't2' },
-    3: { no: '트랙 3', emoji: '🐍', title: '파이썬 코드 읽기', short: '파이썬 읽기', desc: '짧은 파이썬 코드의 결과를 맞히고, 틀린 곳을 찾아내요.', color: 't3' },
-    4: { no: '트랙 4', emoji: '🛠️', title: '바이브코딩 기획 연습', short: '기획서 쓰기', desc: '만들고 싶은 앱을 AI에게 시킬 기획서(프롬프트)로 완성해요.', color: 't4' }
+    1: { no: '트랙 1', emoji: '🤖', title: '문제 쪼개기 & 알고리즘', short: '로봇 미로', desc: '로봇 미로를 순서·반복·조건 카드로 조립해 탈출해요!', estMin: 4, color: 't1' },
+    2: { no: '트랙 2', emoji: '🧠', title: 'AI 원리 & 데이터 감각', short: '데이터 감각', desc: '데이터 표·편향·확률·프롬프트를 단계별로 추론해요.', estMin: 4, color: 't2' },
+    3: { no: '트랙 3', emoji: '🐍', title: '파이썬 코드 읽기', short: '파이썬 읽기', desc: '중첩 반복·슬라이스·함수·버그 찾기 — 코드를 따라 읽어요.', estMin: 4, color: 't3' },
+    4: { no: '트랙 4', emoji: '🛠️', title: '바이브코딩 기획 연습', short: '기획서 쓰기', desc: '하루 1편! 다섯 칸을 채워 AI에게 시킬 기획서를 완성해요.', estMin: 3, color: 't4' }
   };
   var RANKS = [
     { min: 0, name: '새싹 탐험가', emoji: '🌱' },
-    { min: 15, name: '코드 탐정', emoji: '🔍' },
-    { min: 40, name: '알고리즘 탐험대장', emoji: '🤖' },
-    { min: 80, name: 'AI 마스터', emoji: '🏆' }
+    { min: 12, name: '코드 탐정', emoji: '🔍' },
+    { min: 30, name: '알고리즘 탐험대장', emoji: '🤖' },
+    { min: 55, name: 'AI 마스터', emoji: '🏆' }
   ];
+
+  function estMinOfTrack(n) { return (TRACK_META[n] && TRACK_META[n].estMin) || 4; }
+  function dailyTotalMin() { return estMinOfTrack(1) + estMinOfTrack(2) + estMinOfTrack(3) + estMinOfTrack(4); }
+  function todayT4Done() { return !!(state.daily && state.daily.done && state.daily.done.indexOf('t4-any') >= 0); }
+  function planDoneToday() {
+    var t = todayStr();
+    for (var i = 0; i < state.plans.length; i++) {
+      var p = state.plans[i];
+      if (p && p.completed && p.completedAt) {
+        try { if (dateStr(new Date(p.completedAt)) === t) return true; } catch (e) {}
+      }
+    }
+    return false;
+  }
 
   /* ── 유틸 ─────────────────────────────── */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -120,6 +134,20 @@
     if (!state.daily || state.daily.date !== t) {
       state.daily = { date: t, m1: pickNextMission(1), m2: pickNextMission(2), m3: pickNextMission(3), done: [], bonus: false };
       saveState();
+    } else {
+      // 예전 버전에서 저장된 오늘의 미션이 지금 문제 목록에 없으면 새로 골라요 (구 기록과도 안전하게 호환)
+      var fixed = false;
+      if (!byId(TRACK1, state.daily.m1)) { state.daily.m1 = pickNextMission(1); fixed = true; }
+      if (!byId(TRACK2, state.daily.m2)) { state.daily.m2 = pickNextMission(2); fixed = true; }
+      if (!byId(TRACK3, state.daily.m3)) { state.daily.m3 = pickNextMission(3); fixed = true; }
+      if (!Array.isArray(state.daily.done)) state.daily.done = [];
+      if (fixed) saveState();
+    }
+    // 오늘 완성한 기획서가 있으면 기획서 미션(하루 1편)을 자동으로 달성 처리
+    if (state.daily.done.indexOf('t4-any') < 0 && planDoneToday()) {
+      state.daily.done.push('t4-any');
+      saveState();
+      checkDailyBonus();
     }
   }
   function totalStars() {
@@ -144,10 +172,11 @@
       });
       return { done: done, total: list.length, stars: stars, label: done + '/' + list.length, pct: Math.round(done / list.length * 100) };
     }
+    var takenToday = todayT4Done();
     var donePlans = state.plans.filter(function (p) { return p.completed; }).length;
     var stars4 = 0;
     Object.keys(state.progress).forEach(function (k) { if (k.indexOf('plan-') === 0) stars4 += state.progress[k].stars || 0; });
-    return { done: donePlans, total: null, stars: stars4, label: '완성 ' + donePlans + '개', pct: Math.min(100, donePlans * 20) };
+    return { done: takenToday ? 1 : 0, total: 1, stars: stars4, label: takenToday ? '오늘 1편 달성' : '오늘 1편 남음', pct: takenToday ? 100 : 0, plans: donePlans };
   }
   function touchStreak() {
     var t = todayStr(), st = state.streak;
@@ -531,13 +560,14 @@
     for (var r = 0; r < R; r++) {
       for (var c = 0; c < C; c++) {
         var ch = level.grid[r][c];
-        var cls = ch === '#' ? 'wall' : (ch === 'G' ? 'goal floor' : 'floor');
-        cells += '<div class="cell ' + cls + '" data-r="' + r + '" data-c="' + c + '">' + (ch === 'G' ? '🏁' : '') + '</div>';
+        var cls = ch === '#' ? 'wall' : (ch === 'G' ? 'goal floor' : (ch === 'S' ? 'start floor' : 'floor'));
+        // 칸마다 정확한 행·열을 지정한다 — 로봇도 같은 격자 칸을 차지하므로 자동 배치로 두면 한 칸씩 밀린다
+        cells += '<div class="cell ' + cls + '" data-r="' + r + '" data-c="' + c + '" style="grid-row:' + (r + 1) + ';grid-column:' + (c + 1) + '">' + (ch === 'G' ? '🏁' : '') + '</div>';
       }
     }
     var st = findStart(level), d = level.dir || 0;
-    return '<div class="maze-grid" id="mazeGrid" style="--cols:' + C + '" role="img" aria-label="로봇 미로 ' + level.no + '번">' + cells +
-      '<div class="robot d' + d + '" id="robotEl" style="grid-row:' + (st.r + 1) + ';grid-column:' + (st.c + 1) + '"><span class="bot-arrow">▲</span><span class="bot-face"></span></div></div>';
+    return '<div class="maze-grid" id="mazeGrid" style="--cols:' + C + ';--rows:' + R + '" role="img" aria-label="로봇 미로 ' + level.no + '번 (' + R + '행 ' + C + '열)">' + cells +
+      '<div class="robot d' + d + '" id="robotEl" style="grid-row:' + (st.r + 1) + ';grid-column:' + (st.c + 1) + '"><span class="bot-arrow" aria-hidden="true">▲</span><span class="bot-face" aria-hidden="true"></span></div></div>';
   }
   function updateMazeEditor() {
     if (!maze) return;
@@ -627,12 +657,12 @@
       '<a class="back-link" href="#/track/1">← 트랙 1</a>' +
       '<span class="play-title">' + lv.no + '번 · ' + esc(lv.title) + '</span>' +
       '<span class="chip t1">' + esc(lv.concept) + '</span>' +
-      '<span class="play-sub">🤖 로봇을 목표 🏁까지 데려가요. 카드를 조립하고 ▶ 실행을 눌러 보세요!</span>' +
+      '<span class="play-sub">🤖 로봇을 목표 🏁까지 데려가요. 카드 수가 목표 ' + lv.par + '장 이하면 별 3개!</span>' +
       '</div>' +
       '<div class="play-grid">' +
       '<div class="maze-col"><div class="card maze-card">' +
       '<div class="maze-wrap">' + renderMazeGridHtml() + '</div>' +
-      '<div class="maze-legend"><span>🤖 로봇</span><span>▲ 로봇이 보는 방향</span><span>🏁 목표</span><span>🟫 벽</span></div>' +
+      '<div class="maze-legend"><span>🤖 로봇</span><span>주황 화살표 = 보는 방향</span><span>🏁 목표</span><span>🟫 벽</span></div>' +
       '<div id="mazeMsgWrap">' + renderMazeMsgHtml() + '</div>' +
       '</div></div>' +
       '<div class="prog-col"><div class="card prog-card">' +
@@ -653,7 +683,8 @@
   /* ── 퀴즈 (트랙 2·3) ──────────────────── */
   var quiz = null;
   function startQuizState(item, track) {
-    quiz = { item: item, track: track, attempts: 0, wrong: [], solved: false, picked: -1, featureRes: {}, featurePicked: null, stars: 0, best: 0 };
+    quiz = { item: item, track: track, attempts: 0, wrong: [], solved: false, picked: -1, featureRes: {}, featurePicked: null, stars: 0, best: 0,
+      casePart: 0, caseDone: [], caseWrong: [], thRes: {}, thPicked: null };
     return quiz;
   }
   function featureAccuracy(item, key) {
@@ -776,6 +807,146 @@
     return '<div class="quiz-shell">' + quizHeaderHtml() +
       '<div class="card quiz-card">' + body + after + '</div></div>';
   }
+  /* ── 트랙 2: 사고력 챌린지(case) · 기준값 찾기(threshold) ── */
+  function tableHtml(tb) {
+    if (!tb) return '';
+    var head = '<tr>' + tb.head.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('') + '</tr>';
+    var rows = tb.rows.map(function (row) {
+      return '<tr>' + row.map(function (cell, ci) {
+        return ci === 0 ? '<th scope="row">' + esc(cell) + '</th>' : '<td>' + esc(cell) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return '<div class="data-table-wrap"><table class="data-table">' +
+      (tb.caption ? '<caption>' + esc(tb.caption) + '</caption>' : '') +
+      '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function renderCaseQuizHtml() {
+    var it = quiz.item, parts = it.parts || [], idx = quiz.casePart || 0;
+    var part = parts[idx] || parts[0];
+    if (!part) return '';
+    var answered = quiz.caseDone.indexOf(idx) >= 0;
+    var wrongList = quiz.caseWrong || [];
+    var choicesHtml = part.choices.map(function (c, i) {
+      var isWrong = wrongList.indexOf(i) >= 0;
+      var isRight = answered && i === part.answer;
+      var cls = 'choice-btn' + (isWrong ? ' is-wrong' : '') + (isRight ? ' is-right' : '');
+      return '<button type="button" class="' + cls + '" data-action="quiz-case-choice" data-i="' + i + '"' + ((isWrong || answered) ? ' disabled' : '') + '>' +
+        '<span class="choice-mark">' + (isRight ? '✓' : (isWrong ? '✕' : String.fromCharCode(65 + i))) + '</span>' +
+        '<span class="choice-text">' + esc(c) + '</span></button>';
+    }).join('');
+    var barsHtml = '';
+    if (answered && part.bars && part.bars.length) {
+      var maxP = 0;
+      part.bars.forEach(function (b) { if (b.p > maxP) maxP = b.p; });
+      barsHtml = '<div class="prob-list">' + part.bars.map(function (b) {
+        return '<div class="prob-row' + (b.p === maxP ? ' top' : '') + '"><span class="pr-t">' + esc(b.t) + '</span>' +
+          '<span class="prob-bar"><i style="width:' + b.p + '%"></i></span><span class="pr-p">' + b.p + '%</span></div>';
+      }).join('') + '</div>';
+    }
+    var after = '';
+    if (answered) {
+      var last = idx >= parts.length - 1;
+      after = '<div class="explain-box"><b>맞아요!</b> ' + esc(part.explain) + '</div>' + barsHtml +
+        (last
+          ? successPanelHtml('🎉 모든 단계를 통과했어요!')
+          : '<div class="case-next"><button type="button" class="btn btn-primary" data-action="quiz-case-next">다음 단계 →</button></div>');
+    } else if (wrongList.length > 0) {
+      after = '<div class="hint-line">아직이에요! ' + (it.table ? '표' : '앞의 설명') + '를 다시 천천히 읽어 보고 골라 보세요. 틀린 답은 ✕로 표시했어요.</div>';
+    }
+    var dots = parts.map(function (p, i) {
+      var done = quiz.caseDone.indexOf(i) >= 0;
+      var cls = done ? 'done' : (i === idx ? 'now' : '');
+      return '<span class="case-dot ' + cls + '">' + (done ? '✓' : (i + 1)) + '</span>';
+    }).join('<span class="case-dot-sep" aria-hidden="true">·</span>');
+    return '<div class="quiz-shell">' + quizHeaderHtml() +
+      '<div class="card quiz-card">' +
+      '<div class="quiz-tagline"><span class="chip t2">' + esc(it.tag) + '</span><span class="chip">사고력 챌린지 · ' + parts.length + '단계</span></div>' +
+      '<span class="quiz-emoji">' + it.emoji + '</span>' +
+      '<h1 class="play-title" style="font-size:20px;margin-top:4px">' + esc(it.title) + '</h1>' +
+      '<p class="scenario">' + esc(it.intro) + '</p>' +
+      tableHtml(it.table) +
+      '<div class="case-steps"><span class="case-step-label">STEP ' + (idx + 1) + ' / ' + parts.length + '</span><span class="case-dots">' + dots + '</span></div>' +
+      '<div class="question">' + esc(part.q) + '</div>' +
+      '<div class="choices">' + choicesHtml + '</div>' + after +
+      '</div></div>';
+  }
+  function pickCaseChoice(i) {
+    if (!quiz || quiz.solved || quiz.item.kind !== 'case') return;
+    var it = quiz.item, parts = it.parts || [], idx = quiz.casePart || 0, part = parts[idx];
+    if (!part || quiz.caseDone.indexOf(idx) >= 0) return;
+    if ((quiz.caseWrong || []).indexOf(i) >= 0) return;
+    if (i === part.answer) {
+      quiz.caseDone.push(idx);
+      if (idx >= parts.length - 1) {
+        quiz.solved = true;
+        quiz.stars = quiz.attempts === 0 ? 3 : (quiz.attempts === 1 ? 2 : 1);
+        quiz.best = recordCompletion(it.id, quiz.stars, { first: quiz.attempts === 0, title: 'AI 원리 · ' + it.title, kind: 't2' });
+      }
+    } else {
+      quiz.caseWrong.push(i);
+      quiz.attempts++;
+    }
+    $('#view').innerHTML = renderQuizView();
+    updateHeaderStats();
+    if (quiz.solved) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function thresholdEval(item, T) {
+    var wrong = [], correct = 0;
+    item.items.forEach(function (x, i) {
+      var pred = x.v >= T ? item.trueCls : item.falseCls;
+      if (pred === x.cls) correct++; else wrong.push(i);
+    });
+    return { acc: Math.round(correct / item.items.length * 100), wrong: wrong };
+  }
+  function renderThresholdQuizHtml() {
+    var it = quiz.item, solved = quiz.solved;
+    var picked = quiz.thPicked;
+    var res = picked == null ? null : quiz.thRes[picked];
+    var itemsHtml = it.items.map(function (x, i) {
+      var bad = res && res.wrong.indexOf(i) >= 0;
+      var mark = res ? (bad ? '<span class="th-mark bad">✕</span>' : '<span class="th-mark ok">✓</span>') : '';
+      return '<div class="ds-item th-item' + (bad ? ' is-bad' : '') + '"><span class="ds-e">' + (x.e || '🍎') + '</span><b>' + x.v + esc(it.unit || '') + '</b><small>' + esc(x.cls) + '</small>' + mark + '</div>';
+    }).join('');
+    var btns = it.thresholds.map(function (T) {
+      var r = quiz.thRes[T];
+      var cls = r == null ? '' : (r.acc >= 100 ? ' is-good' : ' is-bad');
+      return '<button type="button" class="feat-btn' + cls + '" data-action="quiz-threshold" data-t="' + T + '"' + (solved ? ' disabled' : '') + '>' +
+        '<span class="feat-top"><span>' + T + esc(it.unit || 'g') + ' 이상이면 <b>' + esc(it.trueCls) + '</b></span>' + (r == null ? '' : '<span class="feat-acc">' + r.acc + '%</span>') + '</span>' +
+        '<span class="feat-bar"><i style="width:' + (r == null ? 0 : r.acc) + '%"></i></span></button>';
+    }).join('');
+    var after = '';
+    if (solved) after = '<div class="explain-box"><b>정답이에요!</b> ' + esc(it.explain) + '</div>' + successPanelHtml('🎉 정확도 100%! 기준값을 찾았어요!');
+    else if (res) after = '<div class="hint-line">🤔 ' + picked + esc(it.unit || 'g') + ' 기준의 정확도는 ' + res.acc + '%예요. ✕ 표시된 사과를 보며 기준값을 조금 올리거나 내려 보세요!</div>';
+    return '<div class="quiz-shell">' + quizHeaderHtml() +
+      '<div class="card quiz-card">' +
+      '<div class="quiz-tagline"><span class="chip t2">' + esc(it.tag) + '</span><span class="chip">기준값 찾기</span></div>' +
+      '<span class="quiz-emoji">' + it.emoji + '</span>' +
+      '<h1 class="play-title" style="font-size:20px;margin-top:4px">' + esc(it.title) + '</h1>' +
+      '<p class="scenario">' + esc(it.intro) + '</p>' +
+      '<div class="ds-note">' + (it.emoji || '🍎') + ' 사과 ' + it.items.length + '개의 ' + esc(it.featureLabel || '무게') + '과 진짜 맛 — 기준값을 골라 정확도를 100%로 만들어 보세요!</div>' +
+      '<div class="ds-list th-list">' + itemsHtml + '</div>' +
+      '<div class="question">“' + esc(it.featureLabel || '무게') + '가 몇 ' + esc(it.unit || 'g') + ' 이상이면 ' + esc(it.trueCls) + '”라고 정할까요?</div>' +
+      '<div class="feature-grid th-grid">' + btns + '</div>' + after +
+      '</div></div>';
+  }
+  function pickQuizThreshold(T) {
+    if (!quiz || quiz.solved || quiz.item.kind !== 'threshold') return;
+    var it = quiz.item;
+    if (quiz.thRes[T] != null) return;
+    var r = thresholdEval(it, T);
+    quiz.attempts++;
+    quiz.thRes[T] = r;
+    quiz.thPicked = T;
+    if (r.acc >= 100) {
+      quiz.solved = true;
+      quiz.stars = quiz.attempts === 1 ? 3 : (quiz.attempts === 2 ? 2 : 1);
+      quiz.best = recordCompletion(it.id, quiz.stars, { first: quiz.attempts === 1, title: 'AI 원리 · ' + it.title, kind: 't2' });
+    }
+    $('#view').innerHTML = renderQuizView();
+    updateHeaderStats();
+    if (quiz.solved) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function renderPythonQuizHtml() {
     var it = quiz.item, solved = quiz.solved;
     var choicesHtml = it.choices.map(function (c, i) {
@@ -802,6 +973,8 @@
   function renderQuizView() {
     if (!quiz) return '';
     if (quiz.item.kind === 'feature') return renderFeatureQuizHtml();
+    if (quiz.item.kind === 'threshold') return renderThresholdQuizHtml();
+    if (quiz.item.kind === 'case') return renderCaseQuizHtml();
     if (quiz.item.kind === 'predict' || quiz.item.kind === 'quiz') return renderChoiceQuizHtml();
     return renderPythonQuizHtml();
   }
@@ -958,22 +1131,24 @@
         '<textarea class="plan-textarea" id="pf-' + f.key + '" data-plan-field="' + f.key + '" rows="2" maxlength="200" placeholder="' + esc(ph) + '">' + esc(val) + '</textarea>' +
         '</div>';
     }).join('');
+    var doneToday = todayT4Done();
     var doneHtml = plan.completed
       ? '<div class="done-banner"><h3>🎉 기획서 완성!</h3>' +
+        '<div class="achieved-row">' + (doneToday ? '<span class="achieved-badge">✅ 오늘의 기획서 미션 달성!</span>' : '<span class="chip">지난번에 완성한 기획서</span>') + '</div>' +
         '<div class="result-stars">' + starsHtml(plan.stars || 2, true) + '</div>' +
-        '<p>AI에게 붙여넣을 기획서가 완성됐어요. [📋 복사]를 눌러 AI 대화창에 붙여넣어 보세요!<br>더 자세히 쓰면 별이 3개가 돼요.</p>' +
+        '<p>AI에게 붙여넣을 기획서가 완성됐어요. [📋 복사]를 눌러 AI 대화창에 붙여넣어 보세요!</p>' +
         '<div class="result-meta"><span class="meta-pill">⏱ 이번 학습 <b data-live-min>' + minutesForRecord() + '</b>분</span></div>' +
         '<div class="result-actions">' +
         '<button type="button" class="btn btn-teal" data-action="open-record">📝 학습기록하기</button>' +
-        '<a class="btn btn-ghost" href="#/track/4">다른 기획서 만들기</a>' +
+        '<a class="btn btn-ghost" href="#/track/4">트랙 4로</a>' +
         '</div></div>'
       : '';
     return '<div class="plan-shell">' +
       '<div class="play-top"><a class="back-link" href="#/track/4">← 트랙 4</a><span class="chip t4">바이브코딩 기획서</span></div>' +
       '<div class="card plan-card">' +
       '<div class="quiz-tagline"><span class="chip t4">' + tpl.emoji + ' ' + esc(tpl.title) + '</span></div>' +
-      '<h1 class="play-title" style="font-size:21px">내 앱 기획서 만들기</h1>' +
-      '<p class="plan-intro">AI에게 "이런 앱을 만들어 줘!"라고 부탁할 기획서를 만들어요. 다섯 칸을 채우면 AI가 척척 알아듣는 프롬프트가 완성돼요.</p>' +
+      '<h1 class="play-title" style="font-size:21px">오늘의 기획서 한 편</h1>' +
+      '<p class="plan-intro">AI에게 "이런 앱을 만들어 줘!"라고 부탁할 기획서를 만들어요. 다섯 칸을 채우고 [기획서 완성]을 누르면 오늘의 기획서 미션이 바로 달성돼요. (약 ' + estMinOfTrack(4) + '분 · 하루 1편이면 끝!)</p>' +
       '<div class="field-block">' +
       '<label class="field-label" for="pf-name"><span class="field-no">✏️</span><span>앱 이름 (선택)</span></label>' +
       '<input class="plan-input" id="pf-name" data-plan-field="name" maxlength="40" placeholder="' + esc((tpl.ph && tpl.ph.name) || '예: 내가 만든 앱 이름') + '" value="' + esc(plan.name || '') + '">' +
@@ -986,7 +1161,7 @@
       '<div class="plan-actions" style="margin-top:10px"><button type="button" class="btn btn-soft btn-sm" data-action="plan-copy" style="flex:0 1 auto">📋 복사</button></div>' +
       '</div>' +
       '<div class="plan-actions">' +
-      '<button type="button" class="btn btn-purple" data-action="plan-complete">✅ 기획서 완성!</button>' +
+      '<button type="button" class="btn btn-purple" data-action="plan-complete">✅ 기획서 완성! ' + (doneToday ? '(오늘 달성 ✓)' : '(오늘의 미션 달성)') + '</button>' +
       '</div>' +
       doneHtml +
       '</div>' +
@@ -1008,23 +1183,28 @@
       }
       return;
     }
+    var nowIso = new Date().toISOString();
+    var bonusBefore = !!(state.daily && state.daily.bonus);
     var wasCompleted = !!plan.completed;
     var stars = planStarLevel(plan);
     plan.completed = true;
     plan.stars = Math.max(plan.stars || 0, stars);
-    plan.completedAt = plan.completedAt || new Date().toISOString();
-    plan.updatedAt = new Date().toISOString();
+    plan.completedAt = nowIso;
+    plan.updatedAt = nowIso;
     persistPlan(plan);
     var title = '바이브코딩 기획서 · ' + ((plan.name || '').trim() || tplById(plan.tplId).title);
     if (!wasCompleted) {
       recordCompletion('plan-' + plan.id, stars, { first: true, title: title, kind: 't4' });
+      if (!bonusBefore && !state.daily.bonus) showToast('✅ 오늘의 기획서 미션 달성! 하루 1편 완료!');
     } else {
       var pid = 'plan-' + plan.id, prev = state.progress[pid];
       var best = Math.max((prev && prev.stars) || 0, stars);
-      state.progress[pid] = { stars: best, lastStars: stars, doneAt: (prev && prev.doneAt) || new Date().toISOString() };
+      state.progress[pid] = { stars: best, lastStars: stars, doneAt: (prev && prev.doneAt) || nowIso };
       state.lastCompletion = { id: pid, title: title, stars: stars, at: Date.now() };
+      touchStreak();
+      markDaily('t4-any', 't4');
       saveState(); updateHeaderStats();
-      showToast('기획서를 업데이트했어요!');
+      if (!bonusBefore && !state.daily.bonus) showToast('✅ 오늘의 기획서 미션 달성! 하루 1편 완료!');
     }
     $('#view').innerHTML = renderPlanView();
     updateHeaderStats();
@@ -1175,18 +1355,19 @@
     ensureToday();
     var total = totalStars(), rk = rankInfo(total), sum = todaySummary(), d = state.daily;
     var l1 = byId(TRACK1, d.m1), l2 = byId(TRACK2, d.m2), l3 = byId(TRACK3, d.m3);
+    var t4done = todayT4Done();
     var missions = [
-      { key: 't1', track: 1, ico: '🤖', title: l1 ? ('로봇 미로 ' + l1.no + '번 · ' + l1.title) : '로봇 미로', sub: '문제 쪼개기 & 알고리즘', href: '#/play/' + d.m1, done: d.done.indexOf(d.m1) >= 0 },
-      { key: 't2', track: 2, ico: '🧠', title: l2 ? l2.title : 'AI 원리 문제', sub: l2 ? l2.tag : 'AI 원리 & 데이터 감각', href: '#/play/' + d.m2, done: d.done.indexOf(d.m2) >= 0 },
-      { key: 't3', track: 3, ico: '🐍', title: l3 ? ('파이썬 · ' + l3.title) : '파이썬 문제', sub: l3 ? l3.tag : '파이썬 코드 읽기', href: '#/play/' + d.m3, done: d.done.indexOf(d.m3) >= 0 },
-      { key: 't4', track: 4, ico: '🛠️', title: '바이브코딩 기획서 완성하기', sub: '내가 만들 앱을 AI에게 시킬 기획서 쓰기', href: '#/track/4', done: d.done.indexOf('t4-any') >= 0 }
+      { key: 't1', track: 1, ico: '🤖', title: l1 ? ('로봇 미로 ' + l1.no + '번 · ' + l1.title) : '로봇 미로', sub: '문제 쪼개기 & 알고리즘', min: estMinOfTrack(1), href: '#/play/' + d.m1, done: d.done.indexOf(d.m1) >= 0 },
+      { key: 't2', track: 2, ico: '🧠', title: l2 ? l2.title : 'AI 원리 챌린지', sub: l2 ? l2.tag : 'AI 원리 & 데이터 감각', min: estMinOfTrack(2), href: '#/play/' + d.m2, done: d.done.indexOf(d.m2) >= 0 },
+      { key: 't3', track: 3, ico: '🐍', title: l3 ? ('파이썬 · ' + l3.title) : '파이썬 문제', sub: l3 ? l3.tag : '파이썬 코드 읽기', min: estMinOfTrack(3), href: '#/play/' + d.m3, done: d.done.indexOf(d.m3) >= 0 },
+      { key: 't4', track: 4, ico: '🛠️', title: t4done ? '오늘의 기획서 완성!' : '오늘의 기획서 1편 쓰기', sub: t4done ? '오늘 기획서 미션 달성!' : '하루 1편이면 달성!', min: estMinOfTrack(4), href: '#/track/4', done: t4done }
     ];
     var doneCount = missions.filter(function (m) { return m.done; }).length;
     var dailyHtml = missions.map(function (m) {
       return '<a class="daily-item' + (m.done ? ' is-done' : '') + '" data-track="' + m.track + '" href="' + m.href + '">' +
         '<span class="daily-ico">' + (m.done ? '✅' : m.ico) + '</span>' +
-        '<span class="daily-txt"><b>' + esc(m.title) + '</b><small>' + esc(m.sub) + '</small></span>' +
-        '<span class="daily-go">' + (m.done ? '완료!' : '풀러 가기 →') + '</span></a>';
+        '<span class="daily-txt"><b>' + esc(m.title) + '</b><small>' + esc(m.sub) + ' · ⏱ 약 ' + m.min + '분</small></span>' +
+        '<span class="daily-go">' + (m.done ? (m.track === 4 ? '달성!' : '완료!') : '풀러 가기 →') + '</span></a>';
     }).join('');
     var trackCards = [1, 2, 3, 4].map(function (n) {
       var meta = TRACK_META[n], st = trackStats(n);
@@ -1212,9 +1393,9 @@
       '</div></div>';
     return '<section class="card hero">' +
       '<div class="hero-main">' +
-      '<div class="hero-greet">' + fmtDateKo(todayStr()) + ' · 매일 하나씩!</div>' +
+      '<div class="hero-greet">' + fmtDateKo(todayStr()) + ' · 매일 15분 코스!</div>' +
       '<h1>안녕, AI 탐험가! 👋</h1>' +
-      '<p class="hero-sub">오늘도 문제를 쪼개고, AI를 이해하고, 코드를 읽어 봐요.</p>' +
+      '<p class="hero-sub">오늘의 15분 — 문제를 쪼개고, 데이터를 읽고, 코드를 따라가고, 기획서 한 편!</p>' +
       '</div>' +
       '<div class="hero-rank">' +
       '<div class="rank-line"><span class="rank-emoji">' + rk.cur.emoji + '</span><div><div class="rank-name">' + rk.cur.name + '</div>' +
@@ -1223,9 +1404,10 @@
       '<div class="rank-caption">⭐ 모은 별 ' + total + '개' + (rk.next ? ' · 다음까지 ' + (rk.next.min - total) + '개' : '') + '</div>' +
       '</div></section>' +
       '<section class="card daily-card">' +
-      '<div class="daily-top"><h2>📅 오늘의 미션</h2><span class="daily-date">' + fmtDateKo(d.date) + '</span><span class="daily-count">' + doneCount + ' / 4 완료</span></div>' +
+      '<div class="daily-top"><h2>📅 오늘의 미션</h2><span class="daily-date">' + fmtDateKo(d.date) + '</span><span class="daily-time">⏱ 약 ' + dailyTotalMin() + '분</span><span class="daily-count">' + doneCount + ' / 4 완료</span></div>' +
       '<div class="daily-list">' + dailyHtml + '</div>' +
-      (d.bonus ? '<div class="bonus-note">🎉 오늘의 미션 완료! 보너스 별 +3개를 받았어요.</div>' : '') +
+      '<div class="daily-pace">🤖 로봇 미로 ' + estMinOfTrack(1) + '분 · 🧠 데이터 감각 ' + estMinOfTrack(2) + '분 · 🐍 파이썬 ' + estMinOfTrack(3) + '분 · 🛠️ 기획서 ' + estMinOfTrack(4) + '분 = 약 ' + dailyTotalMin() + '분</div>' +
+      (d.bonus ? '<div class="bonus-note">🎉 오늘의 미션 완료! 보너스 별 +3개를 받았어요.</div>' : '<div class="bonus-hint">4개를 모두 끝내면 보너스 별 +3개! · 기획서는 1편만 써도 오늘 몫이에요.</div>') +
       '</section>' +
       '<h2 class="section-title">🗺️ 4개 트랙 <small>기초부터 단계별로</small></h2>' +
       '<div class="track-grid">' + trackCards + '</div>' +
@@ -1236,9 +1418,9 @@
     var meta = TRACK_META[n], st = trackStats(n);
     var hero = '<div class="track-hero t' + n + '">' +
       '<span class="track-hero-ico">' + meta.emoji + '</span>' +
-      '<div class="track-hero-info"><div class="track-num" style="color:var(--tc)">' + meta.no + '</div><h1>' + meta.title + '</h1><p>' + meta.desc + '</p>' +
+      '<div class="track-hero-info"><div class="track-num" style="color:var(--tc)">' + meta.no + ' · 약 ' + meta.estMin + '분</div><h1>' + meta.title + '</h1><p>' + meta.desc + '</p>' +
       '<span class="bar" style="display:block"><i style="width:' + st.pct + '%"></i></span></div>' +
-      '<div class="track-hero-stat"><b>' + st.done + (st.total ? '/' + st.total : '') + '</b>' + (n === 4 ? '완성' : '완료') + '<br>⭐ ' + st.stars + '</div>' +
+      '<div class="track-hero-stat"><b>' + st.done + (st.total ? '/' + st.total : '') + '</b>' + (n === 4 ? '달성' : '완료') + '<br>⭐ ' + st.stars + '</div>' +
       '</div>';
     var body = '';
     if (n === 1) {
@@ -1247,17 +1429,18 @@
         return '<a class="item-card t1' + (p ? ' is-done' : '') + '" href="#/play/' + lv.id + '" style="--tc:var(--t1);--tcs:var(--t1-soft)">' +
           '<span class="item-no">' + lv.no + '</span>' +
           '<span class="item-main"><span class="item-title">' + esc(lv.title) + '</span>' +
-          '<span class="item-tags"><span class="chip t1">' + esc(lv.concept) + '</span><span class="chip">목표 카드 ' + lv.par + '장</span></span></span>' +
+          '<span class="item-tags"><span class="chip t1">' + esc(lv.concept) + '</span><span class="chip">목표 카드 ' + lv.par + '장</span><span class="chip">약 ' + (lv.estMin || 4) + '분</span></span></span>' +
           '<span class="item-side">' + (p ? starsHtml(p.stars) + '<small>최고 ' + p.stars + '별</small>' : '<small>도전해 보세요!</small>') + '</span>' +
           '<span class="item-arrow">›</span></a>';
       }).join('') + '</div>';
     } else if (n === 2) {
       body = '<div class="item-list two-col">' + TRACK2.map(function (it, i) {
         var p = state.progress[it.id];
+        var kindChip = it.kind === 'threshold' ? '<span class="chip">기준값 시뮬레이션</span>' : ('<span class="chip">' + (it.parts ? it.parts.length : 3) + '단계 사고력</span>');
         return '<a class="item-card t2' + (p ? ' is-done' : '') + '" href="#/play/' + it.id + '" style="--tc:var(--t2);--tcs:var(--t2-soft)">' +
           '<span class="item-no" style="font-size:21px">' + it.emoji + '</span>' +
           '<span class="item-main"><span class="item-title">' + (i + 1) + '. ' + esc(it.title) + '</span>' +
-          '<span class="item-tags"><span class="chip t2">' + esc(it.tag) + '</span>' + (it.kind === 'feature' ? '<span class="chip">직접 해 보는 시뮬레이션</span>' : '') + '</span></span>' +
+          '<span class="item-tags"><span class="chip t2">' + esc(it.tag) + '</span>' + kindChip + '<span class="chip">약 ' + (it.estMin || 4) + '분</span></span></span>' +
           '<span class="item-side">' + (p ? starsHtml(p.stars) + '<small>최고 ' + p.stars + '별</small>' : '<small>도전해 보세요!</small>') + '</span>' +
           '<span class="item-arrow">›</span></a>';
       }).join('') + '</div>';
@@ -1267,11 +1450,30 @@
         return '<a class="item-card t3' + (p ? ' is-done' : '') + '" href="#/play/' + it.id + '" style="--tc:var(--t3);--tcs:var(--t3-soft)">' +
           '<span class="item-no">' + (i + 1) + '</span>' +
           '<span class="item-main"><span class="item-title">' + esc(it.title) + '</span>' +
-          '<span class="item-tags"><span class="chip t3">' + esc(it.tag) + '</span></span></span>' +
+          '<span class="item-tags"><span class="chip t3">' + esc(it.tag) + '</span><span class="chip">약 ' + (it.estMin || 4) + '분</span></span></span>' +
           '<span class="item-side">' + (p ? starsHtml(p.stars) + '<small>최고 ' + p.stars + '별</small>' : '<small>도전해 보세요!</small>') + '</span>' +
           '<span class="item-arrow">›</span></a>';
       }).join('') + '</div>';
     } else {
+      var t4done = todayT4Done();
+      var seed = parseInt(todayStr().replace(/-/g, ''), 10) || 1;
+      var todayTpl = TPL[seed % TPL.length];
+      var todayPlans = state.plans.filter(function (p) { return p.completed && p.completedAt && dateStr(new Date(p.completedAt)) === todayStr(); });
+      var todayCard = '<section class="card today-plan' + (t4done ? ' is-done' : '') + '">' +
+        '<div class="today-plan-top"><span class="today-chip">' + (t4done ? '✅ 오늘의 기획서 달성!' : '📅 오늘의 기획서 · 약 ' + estMinOfTrack(4) + '분') + '</span>' +
+        '<span class="today-count">' + (t4done ? '1 / 1편 완성' : '0 / 1편') + '</span></div>' +
+        '<h2>' + (t4done ? '오늘의 기획서, 1편 완성했어요! 🎉' : '오늘은 기획서 1편이면 충분해요') + '</h2>' +
+        '<p>' + (t4done
+          ? '기획서는 하루 1편만 완성하면 오늘의 미션이 달성돼요. 오늘 몫은 끝났으니 내일 또 새로운 기획서로 만나요!'
+          : '“오늘의 추천” 템플릿으로 다섯 칸을 채우고 [기획서 완성]을 누르면 오늘의 기획서 미션이 바로 달성돼요. 1편이면 끝!') + '</p>' +
+        (t4done && todayPlans.length ? '<div class="today-plan-done">' + todayPlans.map(function (p) {
+          return '<a class="chip ok" href="#/plan/' + p.id + '">✓ ' + esc((p.name || '').trim() || tplById(p.tplId).title) + '</a>';
+        }).join(' ') + '</div>' : '') +
+        '<div class="today-plan-actions">' +
+        (t4done
+          ? '<button type="button" class="btn btn-teal" data-action="open-record">📝 학습기록하기</button>'
+          : '<a class="btn btn-purple" href="#/plan/new/' + todayTpl.id + '">✏️ 오늘의 추천으로 쓰기 — ' + todayTpl.emoji + ' ' + esc(todayTpl.title) + '</a>') +
+        '</div></section>';
       var tplHtml = '<div class="tpl-grid">' + TPL.map(function (t) {
         return '<a class="tpl-card" href="#/plan/new/' + t.id + '" style="text-decoration:none;color:inherit">' +
           '<span class="tpl-emoji">' + t.emoji + '</span><span class="tpl-title">' + esc(t.title) + '</span><span class="tpl-desc">' + esc(t.desc) + '</span></a>';
@@ -1287,8 +1489,9 @@
           '<span class="chip">' + esc(fmtDateTime(p.updatedAt || p.createdAt)) + '</span></span></a>' +
           '<button type="button" class="icon-btn" data-action="plan-del" data-id="' + p.id + '" aria-label="기획서 지우기">🗑</button>' +
           '<a class="item-arrow" href="#/plan/' + p.id + '" aria-label="기획서 열기">›</a></div>';
-      }).join('') + '</div>' : '<div class="card empty-box"><span class="big">🛠️</span>아직 만든 기획서가 없어요.<br>위에서 만들고 싶은 앱을 골라 시작해 보세요!</div>';
-      body = '<h2 class="section-title">🧩 어떤 앱을 만들어 볼까요? <small>템플릿을 고르면 빈칸 힌트가 나와요</small></h2>' + tplHtml +
+      }).join('') + '</div>' : '<div class="card empty-box"><span class="big">🛠️</span>아직 만든 기획서가 없어요.<br>위에서 “오늘의 추천” 템플릿으로 시작해 보세요!</div>';
+      body = todayCard +
+        '<h2 class="section-title">🧩 ' + (t4done ? '다른 템플릿 <small>더 쓰고 싶다면 골라요</small>' : '템플릿 고르기 <small>다른 주제를 골라도 돼요</small>') + '</h2>' + tplHtml +
         '<h2 class="section-title">📂 내 기획서 <small>' + plans.length + '개</small></h2>' + myHtml +
         '<div class="tip-box">💡 <b>기획서 다섯 칸</b> — ① 누구에게(대상) ② 무엇을(목표) ③ 버튼 ④ 버튼을 누르면 하는 일(규칙) ⑤ 예외. 다 채우면 [📋 복사]로 AI에게 그대로 부탁할 수 있어요!</div>';
     }
@@ -1423,6 +1626,16 @@
         }
         break;
       case 'quiz-choice': pickQuizChoice(+el.getAttribute('data-i')); break;
+      case 'quiz-case-choice': pickCaseChoice(+el.getAttribute('data-i')); break;
+      case 'quiz-case-next':
+        if (quiz && quiz.item && quiz.item.kind === 'case') {
+          quiz.casePart = (quiz.casePart || 0) + 1;
+          quiz.caseWrong = [];
+          $('#view').innerHTML = renderQuizView();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        break;
+      case 'quiz-threshold': pickQuizThreshold(Number(el.getAttribute('data-t'))); break;
       case 'quiz-feature': pickQuizFeature(el.getAttribute('data-k')); break;
       case 'plan-copy': if (planEdit) doCopyPrompt(planEdit.plan); break;
       case 'plan-complete': completePlan(); break;
@@ -1452,8 +1665,9 @@
   /* 테스트·검증용 (화면에는 영향 없음) */
   window.AIPlayDebug = {
     getState: function () { return state; },
-    simulate: simulate, countCards: countCards, featureAccuracy: featureAccuracy, buildPrompt: buildPrompt,
-    minutesForRecord: minutesForRecord, TRACK1: TRACK1, TRACK2: TRACK2, TRACK3: TRACK3, TPL: TPL
+    simulate: simulate, countCards: countCards, featureAccuracy: featureAccuracy, thresholdEval: thresholdEval,
+    buildPrompt: buildPrompt, minutesForRecord: minutesForRecord, dailyTotalMin: dailyTotalMin,
+    TRACK1: TRACK1, TRACK2: TRACK2, TRACK3: TRACK3, TPL: TPL
   };
 
   ensureToday();
