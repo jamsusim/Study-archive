@@ -173,7 +173,7 @@ small { font-size: 12.5px; }
 .daily-item[data-track="3"] .daily-ico { background: var(--t3-soft); }
 .daily-item[data-track="4"] .daily-ico { background: var(--t4-soft); }
 .daily-txt { min-width: 0; flex: 1; }
-.daily-txt b { display: block; font-size: 14.5px; line-height: 1.35; }
+.daily-txt b { display: block; font-size: 14.5px; line-height: 1.35; word-break: keep-all; overflow-wrap: break-word; }
 .daily-txt small { color: var(--muted); font-size: 12px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daily-go { font-size: 12.5px; font-weight: 800; color: var(--primary-dark); white-space: nowrap; }
 .daily-item.is-done { background: var(--ok-soft); border-color: #CBE3D5; }
@@ -250,7 +250,7 @@ small { font-size: 12.5px; }
 }
 .item-card.is-done .item-no { background: var(--ok-soft); color: var(--t2-dark); }
 .item-main { min-width: 0; flex: 1; }
-.item-title { font-weight: 800; font-size: 15.5px; line-height: 1.35; letter-spacing: -.01em; }
+.item-title { font-weight: 800; font-size: 15.5px; line-height: 1.35; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: break-word; }
 .item-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg-soft); color: var(--ink-soft); white-space: nowrap; }
 .chip.t1 { background: var(--t1-soft); color: var(--t1-dark); }
@@ -583,7 +583,7 @@ small { font-size: 12.5px; }
 .item-card.plan-row .icon-btn { width: 40px; height: 40px; flex: 0 0 40px; }
 .item-card.plan-row .item-main { display: block; text-decoration: none; color: inherit; }
 .record-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.record-title { font-weight: 800; font-size: 15.5px; flex: 1; min-width: 140px; }
+.record-title { font-weight: 800; font-size: 15.5px; flex: 1; min-width: 140px; word-break: keep-all; overflow-wrap: break-word; }
 .record-date { font-size: 11.5px; color: var(--muted); font-weight: 700; }
 .record-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .record-memo { margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: var(--bg); font-size: 14px; color: var(--ink-soft); line-height: 1.5; word-break: keep-all; }
