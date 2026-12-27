@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영어 흘려듣기 TV</title>
+<meta name="description" content="보고 싶은 영어 영상만 모아 둔 흘려듣기 TV. 정해진 시간에만 재생되고, 남은 시간과 오늘 목표를 보여 주며, 본 영상·시간·평점을 독서·학습 포트폴리오에 자동으로 담아 줍니다.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FBF6EF">
+
+<!-- 아이폰·아이패드 홈 화면에 추가했을 때 앱처럼 실행 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="영어 흘려듣기 TV">
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css?v=1">
+</head>
+<body>
+<a class="skip-link" href="#playlist">영상 목록으로 바로 가기</a>
+<noscript>
+  <p class="noscript">이 TV는 브라우저에서 직접 화면을 그리고 기록을 저장하기 때문에 <b>자바스크립트를 켜야</b> 사용할 수 있어요. 사파리 설정에서 자바스크립트를 켜고 다시 열어 주세요.</p>
+</noscript>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">📺</span>
+      <span class="brand-text">
+        <strong>영어 흘려듣기 TV</strong>
+        <small>보고 싶은 영어 영상만 모아 둔 우리 집 채널</small>
+      </span>
+    </div>
+    <button type="button" class="mom-btn" id="momBtn"><span aria-hidden="true">🔒</span> 엄마 관리</button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="preview-chip" id="previewChip" hidden>
+    <span>🧪 미리보기 시각 <b id="previewTimeText">06:30</b></span>
+    <button type="button" id="previewClear">끄고 실제 시각으로</button>
+  </div>
+
+  <!-- ── 플레이어 카드 ─────────────────────────────── -->
+  <section class="card hero" id="heroCard" aria-label="플레이어">
+    <div class="hero-banner ok" id="heroBanner">
+      <div class="hb-main">
+        <span class="hb-icon" id="hbIcon" aria-hidden="true">☀️</span>
+        <div class="hb-text">
+          <strong id="hbLabel">오전 시간</strong>
+          <span id="hbRange">06:00 ~ 07:30</span>
+        </div>
+      </div>
+      <div class="hb-remain">
+        <span class="hb-k" id="hbRemainK">남은 가능 시간</span>
+        <strong id="hbRemain">--:--</strong>
+      </div>
+    </div>
+
+    <div class="goal-strip">
+      <div class="gs-head">
+        <span class="gs-k">🎯 오늘 목표</span>
+        <strong id="goalRemain">—</strong>
+        <span class="gs-detail" id="goalDetail"></span>
+      </div>
+      <div class="bar" id="goalBarWrap" role="progressbar" aria-label="오늘 목표 달성률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="goalBar"></i></div>
+    </div>
+
+    <div class="player-wrap" id="playerWrap">
+      <div class="player-ratio">
+        <div id="playerMount" class="player-mount"></div>
+        <div id="playerPlaceholder" class="player-placeholder">
+          <span class="pp-emoji" aria-hidden="true">🎬</span>
+          <p>목록에서 보고 싶은 영상을 골라 보세요</p>
+        </div>
+        <button type="button" id="resumeBtn" class="resume-btn" hidden>▶ 재생</button>
+        <div id="lockOverlay" class="lock-overlay" hidden>
+          <span class="lock-emoji" aria-hidden="true">💤</span>
+          <strong class="lock-title">지금은 쉬는 시간이에요</strong>
+          <span class="lock-next" id="lockNext">다음 열림: 🌤️ 오후 11:00</span>
+          <span class="lock-count" id="lockCountdown">3시간 15분 남았어요</span>
+          <span class="lock-note">엄마가 잠깐 열어 줄 수도 있어요</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="now-row">
+      <span class="now-dot" id="nowDot" aria-hidden="true"></span>
+      <span class="now-title" id="nowTitle">아직 고른 영상이 없어요</span>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="ctl" id="prevBtn" aria-label="이전 영상">⏮ <span>이전</span></button>
+      <button type="button" class="ctl" id="nextBtn" aria-label="다음 영상"><span>다음</span> ⏭</button>
+      <button type="button" class="ctl" id="repeatBtn" aria-pressed="false">🔁 <span>반복 재생</span></button>
+      <button type="button" class="ctl ctl-done" id="doneBtn">✅ <span>시청 완료</span></button>
+    </div>
+    <div class="sub-controls">
+      <label class="switch"><input type="checkbox" id="autoNextChk" checked><span>다음 영상 자동 재생</span></label>
+      <button type="button" class="linkbtn" id="syncNowBtn">📤 포트폴리오에 기록</button>
+    </div>
+
+    <!-- 평점 패널: 영상이 끝나거나 '시청 완료'·'평점 남기기'를 누르면 펼쳐진다 -->
+    <div class="rate-panel" id="ratePanel" hidden aria-label="영상 평점">
+      <div class="rate-head">
+        <div class="rate-headtext">
+          <span class="rate-kicker">오늘 본 영상 어땠어요?</span>
+          <strong id="rateTitle">—</strong>
+        </div>
+        <button type="button" class="icon-x" id="rateClose" aria-label="평점 창 닫기">✕</button>
+      </div>
+      <div class="rate-stars" id="rateStars" role="radiogroup" aria-label="별점 1~5점">
+        <button type="button" class="rate-star" data-star="1" role="radio" aria-checked="false" aria-label="1점 별로">★</button>
+        <button type="button" class="rate-star" data-star="2" role="radio" aria-checked="false" aria-label="2점 그래">★</button>
+        <button type="button" class="rate-star" data-star="3" role="radio" aria-checked="false" aria-label="3점 괜찮아">★</button>
+        <button type="button" class="rate-star" data-star="4" role="radio" aria-checked="false" aria-label="4점 재밌어">★</button>
+        <button type="button" class="rate-star" data-star="5" role="radio" aria-checked="false" aria-label="5점 최고야">★</button>
+      </div>
+      <div class="rate-chips" id="rateChips" aria-label="한마디">
+        <button type="button" class="chip" data-chip="재밌어!" aria-pressed="false">재밌어!</button>
+        <button type="button" class="chip" data-chip="또 보고 싶어" aria-pressed="false">또 보고 싶어</button>
+        <button type="button" class="chip" data-chip="조금 어려워" aria-pressed="false">조금 어려워</button>
+        <button type="button" class="chip" data-chip="쉬워" aria-pressed="false">쉬워</button>
+      </div>
+      <input type="text" id="rateNote" class="rate-note" maxlength="80" placeholder="한 줄 메모 (선택) — 예: 상어 이름을 외웠어" aria-label="한 줄 메모">
+      <div class="rate-actions">
+        <button type="button" class="btn primary" id="rateSave">평점 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="duo">
+  <!-- ── 오늘 본 영상 ─────────────────────────────── -->
+  <section class="card today-card" aria-labelledby="todayTitle">
+    <div class="card-head">
+      <h2 id="todayTitle">오늘 본 영상</h2>
+      <span class="sync-badge" id="syncStatus">…</span>
+    </div>
+    <p class="today-summary" id="todaySummary">아직 오늘 본 영상이 없어요.</p>
+    <ul class="today-list" id="todayList"></ul>
+  </section>
+
+  <!-- ── 최근 7일 ─────────────────────────────────── -->
+  <section class="card chart-card" aria-labelledby="chartTitle">
+    <div class="card-head">
+      <h2 id="chartTitle">최근 7일 흘려듣기</h2>
+      <span class="tiny muted" id="chartTotal"></span>
+    </div>
+    <div class="chart" id="chart" aria-label="최근 7일 재생 시간 막대그래프"></div>
+  </section>
+  </div>
+
+  <!-- ── 영상 목록 ────────────────────────────────── -->
+  <section class="playlist" id="playlist" aria-labelledby="plTitle">
+    <div class="pl-head">
+      <h2 id="plTitle">영상 목록 <span class="count" id="countText"></span></h2>
+    </div>
+    <div class="pl-tools">
+      <input type="search" id="searchInput" class="search" placeholder="🔍 제목·시리즈·채널 검색" autocomplete="off" aria-label="영상 검색">
+    </div>
+    <div class="pills" id="pills" role="tablist" aria-label="분류"></div>
+    <div class="video-list" id="videoList"></div>
+    <p class="empty" id="emptyMsg" hidden>조건에 맞는 영상이 없어요. 검색어나 분류를 바꿔 보세요.</p>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <p>이 페이지에는 공개된 영어 영상 목록만 있습니다. 시청 시간·평점·설정은 이 기기 브라우저에만 저장되고, 같은 기기의 독서·학습 포트폴리오(흘려듣기)로 이어집니다.</p>
+</footer>
+
+<!-- ── 열기: PIN / 엄마 관리 ───────────────────────── -->
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal pin-modal" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinTitle" hidden>
+    <h2 id="pinTitle">🔒 엄마 관리</h2>
+    <p class="muted">비밀번호 4자리를 눌러 주세요.</p>
+    <div class="pin-dots" id="pinDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="pin-msg" id="pinMsg" role="alert"></div>
+    <div class="numpad" id="numpad">
+      <button type="button" class="num" data-digit="1">1</button>
+      <button type="button" class="num" data-digit="2">2</button>
+      <button type="button" class="num" data-digit="3">3</button>
+      <button type="button" class="num" data-digit="4">4</button>
+      <button type="button" class="num" data-digit="5">5</button>
+      <button type="button" class="num" data-digit="6">6</button>
+      <button type="button" class="num" data-digit="7">7</button>
+      <button type="button" class="num" data-digit="8">8</button>
+      <button type="button" class="num" data-digit="9">9</button>
+      <button type="button" class="num num-fn" data-act="pin-clear">지움</button>
+      <button type="button" class="num" data-digit="0">0</button>
+      <button type="button" class="num num-fn" data-act="pin-del" aria-label="한 자리 지우기">⌫</button>
+    </div>
+    <button type="button" class="btn wide" data-act="modal-close">닫기</button>
+  </div>
+
+  <div class="modal mom-modal" id="momModal" role="dialog" aria-modal="true" aria-labelledby="momTitle" hidden>
+    <div class="modal-head">
+      <h2 id="momTitle">🔓 엄마 관리</h2>
+      <button type="button" class="icon-x" data-act="modal-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="mom-body">
+
+      <section class="mom-sec">
+        <h3>🔓 지금 잠깐 열어 주기</h3>
+        <p class="mom-status" id="unlockStatus">—</p>
+        <div class="btn-row">
+          <button type="button" class="btn" id="unlock30">30분 열기</button>
+          <button type="button" class="btn" id="unlock60">60분 열기</button>
+          <button type="button" class="btn" id="unlockToday">오늘 하루 열기</button>
+          <button type="button" class="btn" id="unlockAlways">항상 열기</button>
+          <button type="button" class="btn danger" id="relockBtn">지금 다시 잠그기</button>
+        </div>
+      </section>
+
+      <section class="mom-sec">
+        <h3>⏰ 재생 가능 시간대</h3>
+        <div class="win-grid">
+          <label class="win-row">
+            <input type="checkbox" id="mwMorningOn" checked>
+            <span class="win-name">☀️ 오전</span>
+            <input type="time" id="mwMorningStart" value="06:00" aria-label="오전 시작 시각"> ~ <input type="time" id="mwMorningEnd" value="07:30" aria-label="오전 종료 시각">
+          </label>
+          <label class="win-row">
+            <input type="checkbox" id="mwAfternoonOn" checked>
+            <span class="win-name">🌤️ 오후</span>
+            <input type="time" id="mwAfternoonStart" value="11:00" aria-label="오후 시작 시각"> ~ <input type="time" id="mwAfternoonEnd" value="17:00" aria-label="오후 종료 시각">
+          </label>
+        </div>
+        <p class="mom-hint">기본: 오전 <b>06:00 ~ 07:30</b> (아침밥 시간) · 오후 <b>11:00 ~ 17:00</b>. 시간대가 끝나면 재생이 저절로 멈춰요.</p>
+        <button type="button" class="btn primary" id="mwSaveWindows">시간표 저장</button>
+        <p class="mom-msg" id="mwWindowMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>🎯 목표 시간 (분)</h3>
+        <div class="goal-edit">
+          <div class="ge-row">
+            <span class="win-name">☀️ 오전 목표</span>
+            <div class="ge-presets" data-goal="morning">
+              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
+            </div>
+            <input type="number" id="mgMorning" min="0" max="240" step="5" value="20" aria-label="오전 목표 분"> <span>분</span>
+          </div>
+          <div class="ge-row">
+            <span class="win-name">🌤️ 오후 목표</span>
+            <div class="ge-presets" data-goal="afternoon">
+              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
+            </div>
+            <input type="number" id="mgAfternoon" min="0" max="240" step="5" value="30" aria-label="오후 목표 분"> <span>분</span>
+          </div>
+        </div>
+        <p class="mom-hint" id="mgTotal">오늘 합계: 50분 (오전 20분 + 오후 30분)</p>
+        <button type="button" class="btn primary" id="mgSave">목표 저장</button>
+      </section>
+
+      <section class="mom-sec">
+        <h3>➕ 영상 추가 (YouTube 주소나 ID)</h3>
+        <input type="text" id="addUrl" class="full" placeholder="https://youtu.be/… 또는 youtube.com/watch?v=… 또는 영상 ID" autocomplete="off" aria-label="YouTube 주소나 영상 ID">
+        <div class="row-gap">
+          <button type="button" class="btn" id="addFetch">제목 불러오기</button>
+          <span class="mom-msg inline" id="addFetchMsg"></span>
+        </div>
+        <label class="field"><span>제목</span><input type="text" id="addTitle" class="full" maxlength="120" placeholder="영상 제목"></label>
+        <label class="field"><span>분류</span>
+          <select id="addCat" class="full">
+            <option value="science">과학·탐구</option>
+            <option value="story">스토리·리딩</option>
+            <option value="fun" selected>일상·재미</option>
+            <option value="jd3">JD3 시리즈</option>
+          </select>
+        </label>
+        <label class="field"><span>메모 (선택)</span><input type="text" id="addNote" class="full" maxlength="120" placeholder="예: 화요일 아침에 보기"></label>
+        <button type="button" class="btn primary" id="addSubmit">목록에 추가</button>
+        <p class="mom-msg" id="addMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>🗂 영상 숨기기 · 지우기</h3>
+        <p class="mom-hint">숨긴 영상은 목록에서 빠지고, "되살리기"로 다시 넣을 수 있어요. "엄마 추가" 영상은 지울 수도 있어요.</p>
+        <div class="mw-list" id="mwList"></div>
+      </section>
+
+      <section class="mom-sec">
+        <h3>⭐ 평점 모아보기</h3>
+        <div class="mw-scores" id="mwScores"></div>
+      </section>
+
+      <section class="mom-sec">
+        <h3>📦 백업 (폰 ↔ 아이패드 옮기기)</h3>
+        <div class="btn-row">
+          <button type="button" class="btn" id="exportBtn">JSON 내보내기</button>
+          <label class="btn file-btn">JSON 가져오기<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        </div>
+        <p class="mom-msg" id="backupMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>🔑 비밀번호 바꾸기</h3>
+        <div class="pin-change">
+          <input type="text" id="newPin" inputmode="numeric" maxlength="4" placeholder="새 4자리 숫자" aria-label="새 비밀번호 4자리">
+          <button type="button" class="btn" id="newPinSave">바꾸기</button>
+        </div>
+        <p class="mom-msg" id="pinChangeMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>🔄 오늘 기록 초기화</h3>
+        <p class="mom-hint">오늘 들은 시간과 '시청 완료'만 지워요. 평점·찜은 그대로 남아요.</p>
+        <button type="button" class="btn danger" id="resetToday">오늘 타이머 초기화</button>
+      </section>
+
+      <section class="mom-sec">
+        <h3>🔗 독서·학습 포트폴리오</h3>
+        <p class="mom-status" id="mwSyncStatus">—</p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="mwSyncNow">지금 기록 보내기</button>
+          <a class="btn" href="https://jamsusim.github.io/reading-portfolio/#study" target="_blank" rel="noopener">포트폴리오 열기 ↗</a>
+        </div>
+        <p class="mom-hint">본 영상 제목·재생 시간·별점을 포트폴리오 학습노트의 <b>흘려듣기(흘듣)</b> 항목으로 오늘 하루 한 줄로 담아요. 평점을 바꾸면 같은 줄이 그 자리에서 바뀌어요(중복 없음).</p>
+      </section>
+
+      <section class="mom-sec note-sec">
+        <h3>ℹ️ 알아 두세요</h3>
+        <p class="mom-hint">• YouTube 자체가 잠시 멈춘 화면에서 작은 추천이나 정보 표시를 잠깐 보여 줄 수 있어요. 웹에 끼워 넣는 방식이라 100% 가릴 수는 없지만, 영상이 끝나면 '다음 영상 자동 재생'이 바로 넘겨 주어 관계없는 영상 목록이 뜨지 않아요.</p>
+        <p class="mom-hint">• 아이폰 사파리는 처음 한 번은 손가락으로 눌러야 재생돼요. 자동으로 이어 재생이 막히면 플레이어의 ▶ 버튼을 한 번 눌러 주세요.</p>
+        <p class="mom-hint">• '항상 열기'는 시간대를 잊었을 때만 켜고, 평소엔 꺼 두는 게 좋아요.</p>
+      </section>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn wide" data-act="modal-close">닫기 · 다시 잠그기</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="assets/data.js?v=1"></script>
+<script src="assets/core.js?v=1"></script>
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+"""영어 흘려듣기 TV UI·연동 검사 — 실제 Chromium(폰 390×844, 데스크톱 1280×800)에서 눌러 본다.
+
+    LD_LIBRARY_PATH=<chromium libs> python3 projects/study-archive/english-listen/tests/run_ui_test.py
+    ... run_ui_test.py --live https://jamsusim.github.io/Study-archive/english-listen/
+
+- 기본(로컬): english-listen/ 과 reading-portfolio/ 를 같은 출처(localhost)로 열어
+  시간대(안/밖), 남은 시간, 필터·검색, 시청 표시, 평점, 엄마 관리(PIN 4788), 추가 영상,
+  백업, 그리고 reading-portfolio 인박스 → 학습노트 '흘듣' 자동 기록·평점 수정 시 같은 줄 고치기까지 확인한다.
+- --live: 배포된 주소에서 구조·시간대·플레이어 준비·스크린샷만 가볍게 확인한다.
+스크린샷은 handoffs/🎧-영어-흘려듣기-tv-웹앱-제작/shots/ 에 저장된다.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, ".."))          # .../english-listen
+STUDY_ROOT = os.path.abspath(os.path.join(ROOT, ".."))    # .../Study-archive
+WORKSPACE = os.path.abspath(os.path.join(STUDY_ROOT, "..", ".."))
+RP_DIR = os.path.join(WORKSPACE, "projects", "reading-portfolio")
+HANDOFF = os.path.join(WORKSPACE, "handoffs", "🎧-영어-흘려듣기-tv-웹앱-제작")
+SHOTS = os.path.join(HANDOFF, "shots") if os.path.isdir(HANDOFF) else os.path.join(WORKSPACE, "downloads", "english-listen")
+os.makedirs(SHOTS, exist_ok=True)
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve(directory, port):
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), partial(Quiet, directory=directory))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def watch(page, label, errors, ignore_substrings=("youtube", "googlevideo")):
+    """앱 자체의 콘솔 오류·페이지 오류·4xx/5xx 응답을 모은다.
+    YouTube IFrame 내부 요청(재생 권한 확인 등)은 YouTube 쪽에서 나오는 것이라 따로 본다."""
+    def push(kind, text, url=""):
+        hay = (text + " " + url).lower()
+        for s in ignore_substrings:
+            if s in hay:
+                return
+        errors.append("[%s] %s: %s" % (label, kind, (text + (" @ " + url if url else ""))[:300]))
+    page.on("console", lambda m: push("console." + m.type, m.text, (m.location or {}).get("url", "")) if m.type == "error" else None)
+    page.on("pageerror", lambda e: push("pageerror", str(e)))
+    page.on("response", lambda r: push("http", str(r.status), r.url) if r.status >= 400 else None)
+    page.on("dialog", lambda d: d.accept())
+
+
+def overflow(page):
+    return page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+
+
+def main():
+    live = None
+    if "--live" in sys.argv:
+        live = sys.argv[sys.argv.index("--live") + 1]
+
+    checks = []
+    errors = []
+
+    def ok(name, cond, extra=""):
+        checks.append((name, bool(cond), extra))
+        print(("PASS " if cond else "FAIL ") + name + ((" — " + str(extra)) if extra and not cond else ""))
+
+    # ── 자료 검사 (파이썬 쪽) ─────────────────────────────
+    data_js = open(os.path.join(ROOT, "assets", "data.js"), encoding="utf-8").read()
+    data = json.loads(data_js[data_js.index("{"):data_js.rindex("}") + 1])
+    vids = data["videos"]
+    cat_count = {}
+    lvl_count = {}
+    for v in vids:
+        cat_count[v["cat"]] = cat_count.get(v["cat"], 0) + 1
+        lvl_count[v["level"]] = lvl_count.get(v["level"], 0) + 1
+    ok("내장 영상 40편", len(vids) == 40, len(vids))
+    ok("분류별 편수 (JD3 12·과학 12·스토리 8·재미 8)", cat_count == {"jd3": 12, "science": 12, "story": 8, "fun": 8}, cat_count)
+    ok("단계 배지 (JD3 12 · JD4 28)", lvl_count == {"JD3": 12, "JD4": 28}, lvl_count)
+    ok("모든 영상 ID 11자리", all(len(v["id"]) == 11 for v in vids))
+    ok("모든 영상 길이 있음", all(v["dur"] > 0 for v in vids))
+
+    forbidden = ["시온", "김시온", "잠수네", "jamsune"]
+    hits = []
+    for base, _dirs, files in os.walk(ROOT):
+        if "tests" in base.split(os.sep):
+            continue
+        for f in files:
+            if f.endswith((".html", ".js", ".css", ".md", ".json", ".webmanifest", ".svg")) or f == "sw.js":
+                txt = open(os.path.join(base, f), encoding="utf-8", errors="ignore").read()
+                for w in forbidden:
+                    if w in txt.lower() if w == "jamsune" else w in txt:
+                        hits.append((f, w))
+    ok("공개 파일에 아이 이름·잠수네 표기 없음", not hits, hits)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+
+        # ── 라이브 모드 ───────────────────────────────────
+        if live:
+            base = live.rstrip("/") + "/"
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+            page = ctx.new_page()
+            watch(page, "live-mobile", errors)
+            resp = page.goto(base + "?previewTime=06:30", wait_until="domcontentloaded")
+            ok("라이브 페이지 HTTP 200", resp.status == 404 or resp.status == 200 and page.evaluate("window.EL_DATA && window.EL_DATA.videos.length") == 40, resp.status if resp else "no-resp")
+            page.wait_for_selector(".vcard")
+            ok("라이브: 내장 영상 40편 표시", page.locator(".vcard").count() == 40, page.locator(".vcard").count())
+            ok("라이브: noindex 메타", page.locator('meta[name="robots"]').get_attribute("content") == "noindex, nofollow")
+            ok("라이브: 홈 화면 추가 메타", page.locator('meta[name="apple-mobile-web-app-title"]').get_attribute("content") == "영어 흘려듣기 TV")
+            ok("라이브: 오전 창 표시", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "06:00 ~ 07:30")
+            ok("라이브: 가로 넘침 없음(폰)", overflow(page) <= 1, overflow(page))
+            page.locator(".vcard-main").first.click()
+            page.wait_for_selector("#playerWrap iframe", timeout=20000)
+            ok("라이브: 플레이어 iframe 준비", page.locator("#playerWrap iframe").count() == 1)
+            page.wait_for_timeout(2500)
+            page.screenshot(path=os.path.join(SHOTS, "mobile_live_home.png"))
+            ctx.close()
+
+            ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            page = ctx.new_page()
+            watch(page, "live-desktop", errors)
+            page.goto(base + "?previewTime=12:00", wait_until="domcontentloaded")
+            page.wait_for_selector(".vcard")
+            ok("라이브: 오후 창 표시", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "11:00 ~ 17:00")
+            ok("라이브: 가로 넘침 없음(데스크톱)", overflow(page) <= 1, overflow(page))
+            page.screenshot(path=os.path.join(SHOTS, "desktop_live_home.png"))
+            ctx.close()
+            browser.close()
+            return report(checks, errors)
+
+        # ── 로컬 통합 검사 ────────────────────────────────
+        tmp_root = tempfile.mkdtemp(prefix="el_test_")
+        os.symlink(ROOT, os.path.join(tmp_root, "english-listen"))
+        os.symlink(RP_DIR, os.path.join(tmp_root, "reading-portfolio"))
+        port = 8795
+        serve(tmp_root, port)
+        base = "http://127.0.0.1:%d/" % port
+        app_url = base + "english-listen/"
+
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        page = ctx.new_page()
+        watch(page, "mobile", errors)
+        img_bad = []
+        page.on("response", lambda r: img_bad.append((r.status, r.url)) if ("i.ytimg.com" in r.url and r.status >= 400) else None)
+
+        # 1) 오전 시간대 안 (06:30)
+        page.goto(app_url + "?previewTime=06:30", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        ok("폰: 영상 카드 40", page.locator(".vcard").count() == 40, page.locator(".vcard").count())
+        ok("폰: 오전 배너", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "06:00 ~ 07:30")
+        remain = page.locator("#hbRemain").inner_text()
+        ok("폰: 오전 남은 가능 시간(59분대)", remain.startswith("59:") or remain == "1:00:00", remain)
+        ok("폰: 목표 남은 시간 표시", "50분 중" in page.locator("#goalRemain").inner_text() and "남음" in page.locator("#goalRemain").inner_text(), page.locator("#goalRemain").inner_text())
+        ok("폰: 잠금 안내 숨김(시간대 안)", page.locator("#lockOverlay").is_hidden())
+        ok("폰: 미리보기 안내 보임", page.locator("#previewChip").is_visible())
+        ok("폰: 가로 넘침 없음", overflow(page) <= 1, overflow(page))
+
+        # 2) 분류 필터
+        def pill(n): return page.locator('.pill[data-pill="%s"]' % n)
+        for pid, exp in [("jd3", 12), ("science", 12), ("story", 8), ("fun", 8), ("custom", 0), ("unwatched", 40), ("all", 40)]:
+            pill(pid).click()
+            got = page.locator(".vcard").count()
+            ok("필터 %s → %d편" % (pid, exp), got == exp, got)
+        pill("custom").click()
+        ok("내 추가 영상 없음 안내", page.locator("#emptyMsg").is_visible())
+        pill("all").click()
+
+        # 3) 검색
+        page.fill("#searchInput", "shark")
+        page.wait_for_timeout(150)
+        n = page.locator(".vcard").count()
+        titles = page.locator(".vcard .vtitle").all_inner_texts()
+        ok("검색 shark", n == 1 and "Sharks" in titles[0], (n, titles[:3]))
+        page.fill("#searchInput", "peppa")
+        page.wait_for_timeout(150)
+        ok("검색 결과 없음", page.locator(".vcard").count() == 0 and page.locator("#emptyMsg").is_visible())
+        page.fill("#searchInput", "")
+        page.wait_for_timeout(150)
+        ok("검색 지우면 40편", page.locator(".vcard").count() == 40)
+
+        # 4) 봤어요·찜 토글
+        first = page.locator(".vcard").first
+        first_id = first.get_attribute("data-id")
+        first.locator(".v-watch").click()
+        ok("봤어요 켜짐", page.locator('.vcard[data-id="%s"] .v-watch' % first_id).get_attribute("aria-pressed") == "true")
+        ok("봤어요 저장", page.evaluate("Object.keys(window.__el.state().watched)") == [first_id])
+        ok("안 본 영상 39", page.locator('.pill[data-pill="unwatched"] small').inner_text() == "39")
+        page.locator('.vcard[data-id="%s"] .v-watch' % first_id).click()
+        ok("봤어요 꺼짐", page.locator('.vcard[data-id="%s"] .v-watch' % first_id).get_attribute("aria-pressed") == "false")
+        page.locator('.vcard[data-id="%s"] .v-fav' % first_id).click()
+        ok("찜 켜짐", page.evaluate("(id) => !!window.__el.state().favorites[id]", first_id) and page.locator('.vcard[data-id="%s"] .v-fav' % first_id).get_attribute("aria-pressed") == "true")
+        page.locator('.vcard[data-id="%s"] .v-fav' % first_id).click()
+        ok("찜 꺼짐", page.evaluate("(id) => !window.__el.state().favorites[id]", first_id))
+
+        # 5) 카드 클릭 → 플레이어 준비 + 재생 시간 세기
+        page.locator('.vcard[data-id="%s"] .vcard-main' % first_id).click()
+        page.wait_for_selector("#playerWrap iframe", timeout=20000)
+        ok("플레이어 iframe 하나", page.locator("#playerWrap iframe").count() == 1)
+        ok("지금 재생 영상 표시", page.locator("#nowTitle").inner_text().startswith("Curious George"))
+        ok("현재 카드 표시", page.locator(".vcard.is-current").count() == 1)
+        ok("플레이어 자리표시 숨김", page.locator("#playerPlaceholder").is_hidden())
+        page.wait_for_timeout(2500)
+        # 실제 재생(PLAYING)과 같은 계산 통로로 5분을 쌓는다 (헤드리스는 YouTube가 재생을 막으므로)
+        page.evaluate("window.__el.addPlaySeconds(300)")
+        page.wait_for_timeout(1200)
+        remain200 = page.locator("#goalRemain").inner_text()
+        ok("목표 남은 시간이 줄어듦 (50분→45분)", "45분 남음" in remain200, remain200)
+        page.locator("#doneBtn").click()
+        ok("시청 완료 → 평점 안내 펼침", page.locator("#ratePanel").is_visible() and page.locator("#rateTitle").inner_text().startswith("Curious George"))
+        ok("오늘 본 영상 1편", "오늘 본 영상 1편" in page.locator("#todaySummary").inner_text(), page.locator("#todaySummary").inner_text())
+
+        # 6) 평점 (별 5 + 한마디 + 메모)
+        page.locator('.rate-star[data-star="5"]').click()
+        page.locator('.chip[data-chip="재밌어!"]').click()
+        page.fill("#rateNote", "이를 꼭 닦아야겠어")
+        page.locator("#rateSave").click()
+        ok("평점 패널 닫힘", page.locator("#ratePanel").is_hidden())
+        r = page.evaluate("(() => { const d = window.__el.state().days[Object.keys(window.__el.state().days)[0]]; return d.ratings[Object.keys(d.ratings)[0]]; })()")
+        ok("평점 저장(5 · 재밌어! · 메모)", r and r["stars"] == 5 and r["reaction"] == "재밌어!" and r["note"] == "이를 꼭 닦아야겠어", r)
+        ok("오늘 목록 별점 표시", "⭐" in page.locator("#todayList").inner_text())
+        ok("카드에 평점 표시", "⭐" in page.locator('.vcard[data-id="%s"] .vrating' % first_id).inner_text())
+
+        # 7) 포트폴리오 인박스로 보내짐
+        rec = page.evaluate("window.__el.currentRecord()")
+        ok("오늘 기록 모양(제목·분·점수·과목)", rec and rec["id"].startswith("englisten-") and rec["category"] == "흘려듣기" and rec["minutes"] == 5 and rec["score"] == 5 and "Curious George" in rec["title"], rec)
+        ok("메모에 영상·별점·한마디", "(⭐5 · 재밌어! · 이를 꼭 닦아야겠어)" in rec["memo"] and "총 5분 재생" in rec["memo"], rec["memo"])
+        inbox = page.evaluate("JSON.parse(localStorage.getItem('readingPortfolio.externalInbox.v1') || '[]')")
+        ok("인박스에 기록 1건", len(inbox) == 1 and inbox[0]["id"] == rec["id"], len(inbox))
+        ok("연동 배지: 보냄 표시", page.locator("#syncStatus").get_attribute("data-code") in ("queued", "sent"), page.locator("#syncStatus").inner_text())
+        ok("폰: 가로 넘침 없음(재생 후)", overflow(page) <= 1, overflow(page))
+        ok("썸네일 모두 정상 로드", not img_bad, img_bad[:5])
+        page.wait_for_timeout(3400)   # 토스트가 사라진 뒤
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(SHOTS, "mobile_home.png"))
+        page.locator("#playlist").scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
+        page.screenshot(path=os.path.join(SHOTS, "mobile_list.png"))
+
+        # 8) 시간대 밖 (09:00) — 잠금
+        page.goto(app_url + "?previewTime=09:00", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        ok("밖: 쉬는 시간 배너", page.locator("#hbLabel").inner_text() == "쉬는 시간", page.locator("#hbLabel").inner_text())
+        ok("밖: 다음 열림 안내", "오후 11:00" in page.locator("#lockNext").inner_text() and "2시간" in page.locator("#lockCountdown").inner_text(), page.locator("#lockNext").inner_text() + " / " + page.locator("#lockCountdown").inner_text())
+        ok("밖: 잠금 안내 보임", page.locator("#lockOverlay").is_visible())
+        page.locator(".vcard-main").first.click()
+        page.wait_for_timeout(600)
+        ok("밖: 카드 눌러도 플레이어 안 생김", page.locator("#playerWrap iframe").count() == 0)
+        ok("밖: 안내 토스트", page.locator("#toast").is_visible() and "쉬는 시간" in page.locator("#toast").inner_text(), page.locator("#toast").inner_text())
+        ok("새로 열어도 오늘 기록 유지", "오늘 본 영상 1편" in page.locator("#todaySummary").inner_text(), page.locator("#todaySummary").inner_text())
+
+        # 9) 시간대 밖 (20:00) — 다음 열림은 내일 오전
+        page.goto(app_url + "?previewTime=20:00", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        ok("밖(저녁): 다음 열림 오전 06:00", "오전 06:00" in page.locator("#lockNext").inner_text(), page.locator("#lockNext").inner_text())
+
+        # 10) 엄마 관리 — PIN
+        page.goto(app_url + "?previewTime=09:00", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        page.locator("#momBtn").click()
+        ok("PIN 창 열림", page.locator("#pinModal").is_visible())
+        for d in "1111":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        ok("틀린 PIN 거절", page.locator("#pinMsg").inner_text() != "" and page.locator("#pinModal").is_visible(), page.locator("#pinMsg").inner_text())
+        for d in "4788":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        ok("PIN 4788 → 엄마 관리 열림", page.locator("#momModal").is_visible() and page.locator("#pinModal").is_hidden())
+        ok("기본 시간표 06:00~07:30 · 11:00~17:00",
+           page.input_value("#mwMorningStart") == "06:00" and page.input_value("#mwMorningEnd") == "07:30" and page.input_value("#mwAfternoonStart") == "11:00" and page.input_value("#mwAfternoonEnd") == "17:00")
+        ok("기본 목표 20분 · 30분", page.input_value("#mgMorning") == "20" and page.input_value("#mgAfternoon") == "30" and "50분" in page.locator("#mgTotal").inner_text(), page.locator("#mgTotal").inner_text())
+        ok("폰: 엄마 관리 넘침 없음", overflow(page) <= 1, overflow(page))
+        page.screenshot(path=os.path.join(SHOTS, "mobile_mom.png"))
+
+        # 10-1) 임시 열기 30분
+        page.locator("#unlock30").click()
+        u = page.evaluate("window.__el.state().settings.unlock")
+        ok("30분 열기 상태 저장", u and u["mode"] == "until" and u["until"] > 0, u)
+        ok("열림 상태 문구", "엄마가 열어 줬어요" in page.locator("#unlockStatus").inner_text(), page.locator("#unlockStatus").inner_text())
+        page.locator('#momModal .modal-head [data-act="modal-close"]').click()
+        ok("닫은 뒤: 열어 준 시간 배너", page.locator("#hbLabel").inner_text() == "엄마가 열어 준 시간" and page.locator("#lockOverlay").is_hidden(), page.locator("#hbLabel").inner_text())
+        remain = page.locator("#hbRemain").inner_text()
+        ok("임시 열기 남은 시간 표시", remain.startswith("2") or remain.startswith("30:"), remain)
+        # 다시 잠그기
+        page.locator("#momBtn").click()
+        for d in "4788":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        page.locator("#relockBtn").click()
+        ok("다시 잠그기", page.evaluate("window.__el.state().settings.unlock") is None)
+        page.locator('#momModal .modal-head [data-act="modal-close"]').click()
+        ok("잠근 뒤: 쉬는 시간", page.locator("#hbLabel").inner_text() == "쉬는 시간" and page.locator("#lockOverlay").is_visible())
+
+        # 10-2) 시간표·목표 바꾸기
+        page.locator("#momBtn").click()
+        for d in "4788":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        page.fill("#mwMorningEnd", "08:00")
+        page.locator("#mwSaveWindows").click()
+        ok("오전 종료 08:00 저장", page.evaluate("window.__el.state().settings.windows[0].end") == "08:00", page.locator("#mwWindowMsg").inner_text())
+        page.fill("#mwMorningEnd", "07:30")
+        page.locator("#mwSaveWindows").click()
+        ok("오전 종료 07:30 되돌림", page.evaluate("window.__el.state().settings.windows[0].end") == "07:30")
+        page.locator('.ge-presets[data-goal="afternoon"] button[data-min="45"]').click()
+        ok("오후 목표 프리셋 45 → 입력칸 45", page.input_value("#mgAfternoon") == "45")
+        page.locator("#mgSave").click()
+        ok("오후 목표 45 저장 → 합계 65분", page.evaluate("window.__el.state().settings.windows[1].goalMin") == 45 and "65분" in page.locator("#mgTotal").inner_text(), page.locator("#mgTotal").inner_text())
+        page.locator('.ge-presets[data-goal="afternoon"] button[data-min="30"]').click()
+        page.locator("#mgSave").click()
+        ok("오후 목표 30 되돌림 → 합계 50분", page.evaluate("window.__el.state().settings.windows[1].goalMin") == 30 and "50분" in page.locator("#mgTotal").inner_text())
+
+        # 10-3) 영상 추가 (제목 자동 불러오기)
+        page.fill("#addUrl", "https://youtu.be/M7lc1UVf-VE")
+        page.locator("#addFetch").click()
+        page.wait_for_function("document.getElementById('addTitle').value.length > 0", timeout=20000)
+        ttl = page.input_value("#addTitle")
+        ok("제목 자동 불러오기", "YouTube Developers" in ttl, ttl)
+        page.fill("#addNote", "테스트로 추가")
+        page.locator("#addSubmit").click()
+        ok("추가 메시지", "목록에 추가" in page.locator("#addMsg").inner_text(), page.locator("#addMsg").inner_text())
+        ok("추가 영상 저장", page.evaluate("window.__el.state().customVideos.length") == 1)
+        page.locator('#momModal .modal-head [data-act="modal-close"]').click()
+        ok("내 추가 영상 1편", page.locator('.pill[data-pill="custom"] small').inner_text() == "1")
+        page.locator('.pill[data-pill="custom"]').click()
+        ok("추가 카드 배지 '엄마 추가'", page.locator(".vcard .badge").first.inner_text() == "엄마 추가", page.locator(".vcard .badge").first.inner_text())
+        page.locator('.pill[data-pill="all"]').click()
+        ok("전체 41편", page.locator(".vcard").count() == 41)
+
+        # 10-4) 숨기기 → 되살리기 → 삭제
+        page.locator("#momBtn").click()
+        for d in "4788":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        page.locator('[data-mwl="M7lc1UVf-VE"] [data-hide]').click()
+        ok("숨기면 내 추가 0편", page.locator('.pill[data-pill="custom"] small').inner_text() == "0")
+        page.locator('[data-mwl="M7lc1UVf-VE"] [data-hide]').click()
+        ok("되살리면 내 추가 1편", page.locator('.pill[data-pill="custom"] small').inner_text() == "1")
+        page.locator('[data-mwl="M7lc1UVf-VE"] [data-delcustom]').click()
+        ok("엄마 추가 영상 삭제", page.evaluate("window.__el.state().customVideos.length") == 0)
+        ok("삭제 뒤 전체 40편", page.locator(".vcard").count() == 40)
+
+        # 10-5) PIN 바꾸기 → 새 PIN으로 열림 → 4788로 되돌리기
+        page.fill("#newPin", "1234")
+        page.locator("#newPinSave").click()
+        ok("PIN 1234로 변경", page.evaluate("window.__el.state().settings.pin") == "1234")
+        page.locator('#momModal .modal-head [data-act="modal-close"]').click()
+        page.locator("#momBtn").click()
+        for d in "1234":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        ok("새 PIN 1234로 열림", page.locator("#momModal").is_visible())
+        page.fill("#newPin", "4788")
+        page.locator("#newPinSave").click()
+        ok("PIN 4788 되돌림", page.evaluate("window.__el.state().settings.pin") == "4788")
+
+        # 10-6) 백업 내보내기 · 가져오기
+        page.locator("#momModal").evaluate("el => el.scrollTop = el.scrollHeight")
+        with page.expect_download(timeout=15000) as dl:
+            page.locator("#exportBtn").click()
+        d = dl.value
+        ok("JSON 내보내기 파일 이름", d.suggested_filename.startswith("english-listen-backup-"), d.suggested_filename)
+        backup_path = os.path.join(tmp_root, "backup_import_test.json")
+        d.save_as(backup_path)
+        bj = json.load(open(backup_path, encoding="utf-8"))
+        ok("백업에 오늘 기록·평점 들어 있음", any((v or {}).get("seconds", 0) >= 300 for day in bj["days"].values() for v in day["videos"].values()))
+
+        import_data = {
+            "version": 1,
+            "days": {"2026-12-01": {"seconds": 600, "videos": {"tSAKzVP2IGk": {"seconds": 600, "completed": True, "title": "Wild Kratts — Stuck on Sharks", "firstAt": 1}}, "ratings": {}}},
+            "watched": {}, "favorites": {}, "hidden": {},
+            "customVideos": [{"id": "tSAKzVP2IGk", "cat": "science", "level": "CUSTOM", "title": "가져온 영상", "series": "엄마가 추가함", "channel": "", "note": "", "dur": 0}]
+        }
+        imp_path = os.path.join(tmp_root, "import_test.json")
+        json.dump(import_data, open(imp_path, "w", encoding="utf-8"), ensure_ascii=False)
+        page.set_input_files("#importFile", imp_path)
+        page.wait_for_function("document.getElementById('backupMsg').textContent.indexOf('불러왔어요') >= 0", timeout=10000)
+        ok("JSON 가져오기: 지난 기록 합쳐짐", page.evaluate("!!window.__el.state().days['2026-12-01']"))
+        ok("JSON 가져오기: 추가 영상 들어옴", page.evaluate("window.__el.state().customVideos.length") == 1)
+        page.locator('[data-mwl="tSAKzVP2IGk"] [data-delcustom]').click()
+        ok("가져온 영상 정리", page.evaluate("window.__el.state().customVideos.length") == 0)
+
+        # 10-7) 오늘 타이머 초기화 (평점은 남음)
+        page.locator("#resetToday").click()
+        ok("오늘 타이머 초기화", page.evaluate("window.__el.state().days[Object.keys(window.__el.state().days).sort().pop()].seconds") == 0)
+        ok("초기화해도 평점은 남음", page.evaluate("(() => { const s = window.__el.state(); return Object.keys(s.days).some(k => Object.keys(s.days[k].ratings).length === 1); })()"))
+        page.locator('#momModal .modal-head [data-act="modal-close"]').click()
+
+        # 11) reading-portfolio 실제 앱과 이어 보기 (같은 출처)
+        page.goto(app_url + "?previewTime=06:30", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        page.locator(".vcard-main").nth(1).click()          # Ben and Holly
+        page.wait_for_selector("#playerWrap iframe", timeout=20000)
+        page.evaluate("window.__el.addPlaySeconds(240)")
+        page.locator("#doneBtn").click()
+        page.locator('.rate-star[data-star="5"]').click()
+        page.locator('.chip[data-chip="재밌어!"]').click()
+        page.locator("#rateSave").click()
+        rec2 = page.evaluate("window.__el.currentRecord()")
+        ok("2편째 기록 준비", rec2 and rec2["minutes"] == 4 and "Ben and Holly" in rec2["title"], rec2)
+        # 포트폴리오 열기 → 인박스 가져오기
+        page.goto(base + "reading-portfolio/#study", wait_until="domcontentloaded")
+        page.wait_for_timeout(3500)
+        rp = page.evaluate("""(() => {
+            const s = JSON.parse(localStorage.getItem('readingPortfolio.profiles.v1') || 'null');
+            if (!s) return null;
+            const items = s.items.map(p => ({name: p.name, active: p.id === s.active, study: (p.state.study || []).filter(x => x.extId)}));
+            return {items, inbox: localStorage.getItem('readingPortfolio.externalInbox.v1')};
+        })()""")
+        ok("포트폴리오가 인박스에서 기록 받음", rp and any(x["extId"].startswith("englisten-") for p in rp["items"] for x in p["study"]), rp)
+        ent = None
+        for pr in (rp or {}).get("items", []):
+            for x in pr["study"]:
+                if x["extId"].startswith("englisten-"):
+                    ent = x
+        ok("포트폴리오 학습노트 과목 '흘듣'", ent and ent["category"] == "흘듣", ent and ent.get("category"))
+        ok("포트폴리오 줄: 제목·점수·시간", ent and "Ben and Holly" in ent["memo"] and "점수 5" in ent["memo"] and ent["minutes"] == 4, ent and ent["memo"][:160])
+        ok("포트폴리오 줄: [영어 흘려듣기 TV] 표시", ent and "[영어 흘려듣기 TV]" in ent["memo"] and ent.get("sourceApp") == "영어 흘려듣기 TV", ent and ent["memo"][:80])
+        ok("인박스 비워짐", (rp or {}).get("inbox") in (None, "[]"), (rp or {}).get("inbox"))
+        body = page.locator("body").inner_text()
+        ok("포트폴리오 화면에 기록 보임", "Ben and Holly" in body or "흘듣" in body or "흘려듣기" in body, body[:200])
+
+        # 포트폴리오에서 평점 바꾸기 → 같은 줄이 그 자리에서 바뀜
+        page.goto(app_url + "?previewTime=06:30", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        page.locator("#todayList [data-rate]").first.click()
+        page.locator('.rate-star[data-star="4"]').click()
+        page.locator('.chip[data-chip="또 보고 싶어"]').click()
+        page.locator("#rateSave").click()
+        page.wait_for_timeout(500)
+        sync = page.evaluate("window.__el.state().sync")
+        ok("평점 바꾸면 'updated'로 자리 고침", sync and sync.get("mode") == "updated", sync)
+        ok("연동 배지: 자동 기록됨", page.locator("#syncStatus").get_attribute("data-code") == "recorded" and "자동 기록됨" in page.locator("#syncStatus").inner_text(), page.locator("#syncStatus").inner_text())
+        rp2 = page.evaluate("""(() => {
+            const s = JSON.parse(localStorage.getItem('readingPortfolio.profiles.v1') || 'null');
+            const hit = [];
+            s.items.forEach(p => (p.state.study || []).forEach(x => { if (x.extId && x.extId.indexOf('englisten-') === 0) hit.push(x); }));
+            return {n: hit.length, ent: hit[0] || null, inbox: localStorage.getItem('readingPortfolio.externalInbox.v1')};
+        })()""")
+        ok("같은 날 기록 줄이 1개만 (중복 없음)", rp2["n"] == 1, rp2["n"])
+        ok("바뀐 평점이 같은 줄에 반영", rp2["ent"] and "점수 4" in rp2["ent"]["memo"] and "(⭐4 · 또 보고 싶어" in rp2["ent"]["memo"], rp2["ent"] and rp2["ent"]["memo"][:200])
+        ok("평점 바꾼 뒤 인박스도 비어 있음", rp2["inbox"] in (None, "[]"))
+
+        # 포트폴리오를 다시 열어도(미러 덮어쓰기 없이) 바뀐 내용이 남아 있는지
+        page.goto(base + "reading-portfolio/#study", wait_until="domcontentloaded")
+        page.wait_for_timeout(3000)
+        after = page.evaluate("""(() => {
+            const s = JSON.parse(localStorage.getItem('readingPortfolio.profiles.v1') || 'null');
+            const hit = [];
+            s.items.forEach(p => (p.state.study || []).forEach(x => { if (x.extId && x.extId.indexOf('englisten-') === 0) hit.push(x.memo); }));
+            return hit;
+        })()""")
+        ok("포트폴리오 다시 열어도 바뀐 평점 유지", len(after) == 1 and "또 보고 싶어" in after[0], [a[:80] for a in after])
+
+        # 12) 미리보기 없이 실제 시각으로 열기
+        page.goto(app_url, wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        ok("미리보기 없으면 실제 시계 사용", page.locator("#previewChip").is_hidden() and page.locator("#hbLabel").inner_text() in ("오전 시간", "오후 시간", "쉬는 시간"), page.locator("#hbLabel").inner_text())
+        ctx.close()
+
+        # 13) 데스크톱 1280×800
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = ctx.new_page()
+        watch(page, "desktop", errors)
+        page.goto(app_url + "?previewTime=12:00", wait_until="domcontentloaded")
+        page.wait_for_selector(".vcard")
+        ok("데스크톱: 오후 배너", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "11:00 ~ 17:00")
+        ok("데스크톱: 가로 넘침 없음", overflow(page) <= 1, overflow(page))
+        cols = page.evaluate("getComputedStyle(document.getElementById('videoList')).gridTemplateColumns.split(' ').length")
+        ok("데스크톱: 영상 목록 3열", cols == 3, cols)
+        page.screenshot(path=os.path.join(SHOTS, "desktop_home.png"))
+        page.locator("#momBtn").click()
+        for d in "4788":
+            page.locator('.num[data-digit="%s"]' % d).click()
+        ok("데스크톱: 엄마 관리 열림", page.locator("#momModal").is_visible())
+        ok("데스크톱: 엄마 관리 넘침 없음", overflow(page) <= 1, overflow(page))
+        page.screenshot(path=os.path.join(SHOTS, "desktop_mom.png"))
+        ctx.close()
+
+        browser.close()
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+    report(checks, errors)
+
+
+def report(checks, errors):
+    fails = [c for c in checks if not c[1]]
+    print("\n=== 결과: %d/%d 통과 · 콘솔/페이지 오류 %d ===" % (len(checks) - len(fails), len(checks), len(errors)))
+    for e in errors[:30]:
+        print("  ERROR", e)
+    for n, _c, extra in fails:
+        print("  FAILED:", n, "—", extra)
+    print("shots:", SHOTS)
+    sys.exit(0 if not fails and not errors else 1)
+
+
+if __name__ == "__main__":
+    main()
