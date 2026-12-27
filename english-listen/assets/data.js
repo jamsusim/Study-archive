@@ -23,6 +23,11 @@ window.EL_DATA = {
    "id": "fun",
    "label": "일상·재미",
    "desc": "초4 추천 · 유쾌한 애니메이션과 퀴즈"
+  },
+  {
+   "id": "challenge",
+   "label": "도전용 (JD4~JD6)",
+   "desc": "JD4~JD6 · 긴 호흡의 시리즈·영화 영어 이야기"
   }
  ],
  "videos": [
@@ -465,6 +470,116 @@ window.EL_DATA = {
    "ytTitle": "Odd Squad FULL EPISODE | O Games | PBS KIDS",
    "dur": 1353,
    "note": "수학으로 푸는 수수께끼"
+  },
+  {
+   "id": "SGOt-BPOpWw",
+   "cat": "challenge",
+   "level": "JD4",
+   "title": "Ada Twist, Scientist — Ada's Plan to Save the Planet!",
+   "series": "Ada Twist, Scientist",
+   "channel": "Netflix Jr.",
+   "ytTitle": "Ada's Plan to Save the Planet! 🌏 FULL EPISODE | Ada Twist, Scientist | Netflix Jr",
+   "dur": 1424,
+   "note": "에이다의 지구 구하기 실험"
+  },
+  {
+   "id": "lc0gis09VZs",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "Avatar: The Last Airbender — Book 1: Water (Ep. 1–11)",
+   "series": "Avatar: The Last Airbender",
+   "channel": "Avatar Legends",
+   "ytTitle": "1 HOUR from Avatar: The Last Airbender - Book 1: Water 🌊 | Episodes 1 - 11 | @TeamAvatar",
+   "dur": 4293,
+   "note": "물의 나라 1~11화 1시간"
+  },
+  {
+   "id": "nID6AAw4zQ4",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "Avatar: The Last Airbender — Book 2: Earth",
+   "series": "Avatar: The Last Airbender",
+   "channel": "Avatar: The Last Airbender",
+   "ytTitle": "1 HOUR from Avatar: The Last Airbender - Book 2: Earth ⛰ | @TeamAvatar",
+   "dur": 3612,
+   "note": "대지의 나라 1시간"
+  },
+  {
+   "id": "omzlT4Dhmxc",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "Pup Academy — The Stray's First Day (S1 E1)",
+   "series": "Pup Academy",
+   "channel": "Air Bud TV",
+   "ytTitle": "The Stray's First Day | Pup Academy Full Episode S1E1",
+   "dur": 2761,
+   "note": "강아지 학교 첫날"
+  },
+  {
+   "id": "5Z8UJaTuDgg",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "The Smurfs — The Smurfette (HD Remastered Ep. 1)",
+   "series": "The Smurfs",
+   "channel": "The Smurfs • Official Channel!",
+   "ytTitle": "The Smurfette • The Smurfs • HD Remastered • Episode 1 • Cartoon movies • New!",
+   "dur": 1357,
+   "note": "스머프 공주님 첫 에피소드"
+  },
+  {
+   "id": "xoLOsbgKRoM",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "The Smurfs — Bringing Up Smurfy (3D Full Episode)",
+   "series": "The Smurfs",
+   "channel": "The Smurfs • Official Channel!",
+   "ytTitle": "Bringing Up Smurfy | Full Episode | The Smurfs New Series 3D | Cartoons For Kids",
+   "dur": 691,
+   "note": "3D 스머프 새 시리즈"
+  },
+  {
+   "id": "yXkhKMG8BPY",
+   "cat": "challenge",
+   "level": "JD6",
+   "title": "We Can Be Heroes — Best Battles",
+   "series": "We Can Be Heroes",
+   "channel": "Netflix Family",
+   "ytTitle": "Best Battles in We Can Be Heroes | Netflix Family",
+   "dur": 549,
+   "note": "슈퍼 키즈들의 전투 모음"
+  },
+  {
+   "id": "cBCgw2VjQDo",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "Moana — Best of Moana & Maui's Wild Adventures (1 Hour)",
+   "series": "Moana",
+   "channel": "Disney Kids",
+   "ytTitle": "Best of Moana & Maui's Wild Adventures | 1 Hour Compilation | Disney Princess",
+   "dur": 3823,
+   "note": "모아나와 마우이 1시간 모음"
+  },
+  {
+   "id": "CuFLaSqNvQk",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "Frozen — \"Elsa's Palace\" Extended Scene",
+   "series": "Frozen",
+   "channel": "Walt Disney Animation Studios",
+   "ytTitle": "Disney's Frozen - \"Elsa's Palace\" Extended Scene",
+   "dur": 373,
+   "note": "엘사의 얼음 궁전"
+  },
+  {
+   "id": "RTuYTfPzLUc",
+   "cat": "challenge",
+   "level": "JD5",
+   "title": "How the Grinch Stole Christmas! — Official Animated Read-Along",
+   "series": "How the Grinch Stole Christmas",
+   "channel": "Dr. Seuss",
+   "ytTitle": "How the Grinch Stole Christmas! | Brand New Full Episode | Official Animated Read-Along | Dr. Seuss",
+   "dur": 657,
+   "note": "그린치가 크리스마스를 훔치려던 밤"
   }
  ]
 };

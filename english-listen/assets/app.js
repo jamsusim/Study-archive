@@ -1,6 +1,6 @@
 /* 영어 흘려듣기 TV — 화면과 조작
    - 한 개의 YouTube 플레이어(iframe)로만 재생: 홈 피드·추천·댓글 없음
-   - 시간대(오전 06:00~07:30 · 오후 11:00~17:00)에만 재생, 남은 시간·목표 표시
+   - 시간대(오전 06:00~07:30 · 오전 11:00~오후 5:00)에만 재생, 남은 시간·목표 표시
    - 본 영상·시간·평점을 독서·학습 포트폴리오(reading-portfolio)로 자동 기록 */
 (function () {
   'use strict';
@@ -90,6 +90,8 @@
   function badgeOf(v) {
     if (v.custom || v.level === 'CUSTOM') return { text: '엄마 추가', cls: 'b-mom' };
     if (v.level === 'JD3') return { text: 'JD3 · 아침용', cls: 'b-jd3' };
+    if (v.level === 'JD5') return { text: 'JD5 도전', cls: 'b-jd5' };
+    if (v.level === 'JD6') return { text: 'JD6 도전', cls: 'b-jd6' };
     return { text: 'JD4 추천', cls: 'b-jd4' };
   }
   function subChannel(v) {
@@ -158,7 +160,7 @@
       banner.className = 'hero-banner ok';
       $('hbIcon').textContent = a.window.icon;
       $('hbLabel').textContent = a.window.label + ' 시간';
-      $('hbRange').textContent = a.window.start + ' ~ ' + a.window.end;
+      $('hbRange').textContent = C.fmtKoreanRange(a.window.start, a.window.end);
       $('hbRemainK').textContent = '남은 가능 시간';
       $('hbRemain').textContent = C.fmtClock(a.window.remainSec);
     } else if (a.kind === 'unlock') {
@@ -173,7 +175,7 @@
       $('hbIcon').textContent = '💤';
       $('hbLabel').textContent = '쉬는 시간';
       $('hbRange').textContent = a.next
-        ? '다음 열림 ' + a.next.icon + ' ' + a.next.label + ' ' + a.next.start + ' · ' + C.fmtKoreanLeft(a.next.inSec) + ' 남음'
+        ? '다음 열림 ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start) + ' · ' + C.fmtKoreanLeft(a.next.inSec) + ' 남음'
         : '켜 둔 시간대가 없어요';
       $('hbRemainK').textContent = '남은 가능 시간';
       $('hbRemain').textContent = '⏸';
@@ -201,7 +203,7 @@
     lock.hidden = !locked;
     if (locked) {
       if (a.next) {
-        $('lockNext').textContent = '다음 열림: ' + a.next.icon + ' ' + a.next.label + ' ' + a.next.start;
+        $('lockNext').textContent = '다음 열림: ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start);
         $('lockCountdown').textContent = C.fmtKoreanLeft(a.next.inSec) + ' 남았어요';
       } else {
         $('lockNext').textContent = '엄마가 시간대를 켜면 열려요';
@@ -322,7 +324,7 @@
     access = C.checkAccess(state.settings, now, Date.now());
     if (!access.allowed && !opts.force) {
       var nx = access.next;
-      toast('지금은 쉬는 시간이에요 💤' + (nx ? ' ' + nx.icon + ' ' + nx.start + '에 다시 만나요!' : ''));
+      toast('지금은 쉬는 시간이에요 💤' + (nx ? ' ' + nx.icon + ' ' + C.fmtKoreanTime(nx.start) + '에 다시 만나요!' : ''));
       return;
     }
     ui.currentId = id;
@@ -677,6 +679,7 @@
     $('mwAfternoonStart').value = wa.start; $('mwAfternoonEnd').value = wa.end;
     $('mgMorning').value = wm.goalMin; $('mgAfternoon').value = wa.goalMin;
     paintGoalTotal();
+    paintWindowPreview();
     renderUnlockStatus();
     renderMomList();
     renderMomScores();
@@ -690,12 +693,23 @@
     $('mgTotal').textContent = '오늘 합계: ' + (a + b) + '분 (오전 ' + a + '분 + 오후 ' + b + '분)';
   }
 
+  // 시간표가 실제로 몇 시에 열고 닫는지 — '오전 11:00 ~ 오후 5:00' 처럼 오전·오후를 바르게 붙여 보여 준다.
+  function paintWindowPreview() {
+    var el = $('mwWindowPreview');
+    if (!el) return;
+    var s = state.settings.windows;
+    var parts = [s[0], s[1]].map(function (w) {
+      return (w.enabled === false ? '⏸ ' : w.icon + ' ') + C.fmtKoreanRange(w.start, w.end) + (w.enabled === false ? ' (꺼짐)' : '');
+    });
+    el.textContent = '지금 시간표: ' + parts.join(' · ');
+  }
+
   function renderUnlockStatus() {
     var a = C.checkAccess(state.settings, nowDate(), Date.now());
     var txt;
-    if (a.kind === 'window') txt = '지금은 ' + a.window.label + ' 시간(' + a.window.start + '~' + a.window.end + ')이라 그대로 볼 수 있어요 · 남은 시간 ' + C.fmtClock(a.window.remainSec);
+    if (a.kind === 'window') txt = '지금은 ' + a.window.label + ' 시간(' + C.fmtKoreanRange(a.window.start, a.window.end) + ')이라 그대로 볼 수 있어요 · 남은 시간 ' + C.fmtClock(a.window.remainSec);
     else if (a.kind === 'unlock') txt = '🔓 엄마가 열어 줬어요 · ' + (a.unlock.mode === 'always' ? '항상 열기' : '남은 시간 ' + C.fmtClock(a.unlock.remainSec));
-    else txt = '💤 지금은 쉬는 시간이에요' + (a.next ? ' · 다음 열림 ' + a.next.icon + ' ' + a.next.label + ' ' + a.next.start + ' (' + C.fmtKoreanLeft(a.next.inSec) + ' 뒤)' : '');
+    else txt = '💤 지금은 쉬는 시간이에요' + (a.next ? ' · 다음 열림 ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start) + ' (' + C.fmtKoreanLeft(a.next.inSec) + ' 뒤)' : '');
     $('unlockStatus').textContent = txt;
     $('unlockAlways').textContent = (state.settings.unlock && state.settings.unlock.mode === 'always') ? '항상 열기 끄기' : '항상 열기';
   }
@@ -932,10 +946,23 @@
       s.windows[0].start = C.fmtHM(v1); s.windows[0].end = C.fmtHM(v2); s.windows[0].enabled = !!$('mwMorningOn').checked;
       s.windows[1].start = C.fmtHM(v3); s.windows[1].end = C.fmtHM(v4); s.windows[1].enabled = !!$('mwAfternoonOn').checked;
       flushSave();
+      paintWindowPreview();
       $('mwWindowMsg').textContent = '✅ 시간표를 저장했어요 (' +
-        s.windows[0].start + '~' + s.windows[0].end + (s.windows[0].enabled ? '' : ' 꺼짐') + ' · ' +
-        s.windows[1].start + '~' + s.windows[1].end + (s.windows[1].enabled ? '' : ' 꺼짐') + ')';
+        C.fmtKoreanRange(s.windows[0].start, s.windows[0].end) + (s.windows[0].enabled ? '' : ' 꺼짐') + ' · ' +
+        C.fmtKoreanRange(s.windows[1].start, s.windows[1].end) + (s.windows[1].enabled ? '' : ' 꺼짐') + ')';
       renderUnlockStatus(); renderHeroLive(); renderChart();
+    });
+    ['mwMorningStart', 'mwMorningEnd', 'mwAfternoonStart', 'mwAfternoonEnd'].forEach(function (id) {
+      $(id).addEventListener('input', function () {
+        var a1 = C.parseHM($('mwMorningStart').value), a2 = C.parseHM($('mwMorningEnd').value);
+        var b1 = C.parseHM($('mwAfternoonStart').value), b2 = C.parseHM($('mwAfternoonEnd').value);
+        var el = $('mwWindowPreview');
+        if (!el) return;
+        var bits = [];
+        if (a1 != null && a2 != null) bits.push('☀️ ' + C.fmtKoreanRange(C.fmtHM(a1), C.fmtHM(a2)));
+        if (b1 != null && b2 != null) bits.push('🌤️ ' + C.fmtKoreanRange(C.fmtHM(b1), C.fmtHM(b2)));
+        el.textContent = bits.length ? '적은 시간표: ' + bits.join(' · ') + ' (저장을 눌러야 반영돼요)' : '지금 시간표: ' + C.fmtKoreanRange(state.settings.windows[0].start, state.settings.windows[0].end) + ' · ' + C.fmtKoreanRange(state.settings.windows[1].start, state.settings.windows[1].end);
+      });
     });
 
     // 목표 저장
@@ -1070,7 +1097,7 @@
   function init() {
     if (ui.previewSec != null) {
       $('previewChip').hidden = false;
-      $('previewTimeText').textContent = C.fmtHM(Math.floor(ui.previewSec / 60));
+      $('previewTimeText').textContent = C.fmtKoreanTime(C.fmtHM(Math.floor(ui.previewSec / 60)));
     }
     bind();
     // 이어 보기: 마지막 영상이 있으면 플레이어에 올려 둔다(자동 재생은 하지 않음)

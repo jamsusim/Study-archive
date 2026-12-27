@@ -33,6 +33,20 @@
     return pad2(Math.floor(min / 60)) + ':' + pad2(min % 60);
   }
 
+  // 시각 표기 — 00:00~11:59 는 '오전 HH:MM', 12:00~23:59 는 '오후 H:MM'
+  // ('11:00' → '오전 11:00', '17:00' → '오후 5:00', '12:30' → '오후 12:30')
+  function fmtKoreanTime(hm) {
+    var m = parseHM(hm);
+    if (m == null) return String(hm == null ? '' : hm);
+    var h = Math.floor(m / 60), mi = m % 60;
+    if (h < 12) return '오전 ' + pad2(h) + ':' + pad2(mi);
+    return '오후 ' + (h === 12 ? 12 : h - 12) + ':' + pad2(mi);
+  }
+
+  function fmtKoreanRange(start, end) {
+    return fmtKoreanTime(start) + ' ~ ' + fmtKoreanTime(end);
+  }
+
   function secOfDay(d) { return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); }
 
   // 주소의 ?previewTime=06:30 — 시각 미리보기(초). 없거나 틀리면 null.
@@ -600,6 +614,8 @@
     dayKey: dayKey,
     parseHM: parseHM,
     fmtHM: fmtHM,
+    fmtKoreanTime: fmtKoreanTime,
+    fmtKoreanRange: fmtKoreanRange,
     secOfDay: secOfDay,
     parsePreviewTime: parsePreviewTime,
     fmtClock: fmtClock,

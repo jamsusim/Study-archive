@@ -7,7 +7,7 @@
   시간대(안/밖), 남은 시간, 필터·검색, 시청 표시, 평점, 엄마 관리(PIN 4788), 추가 영상,
   백업, 그리고 reading-portfolio 인박스 → 학습노트 '흘듣' 자동 기록·평점 수정 시 같은 줄 고치기까지 확인한다.
 - --live: 배포된 주소에서 구조·시간대·플레이어 준비·스크린샷만 가볍게 확인한다.
-스크린샷은 handoffs/🎧-영어-흘려듣기-tv-웹앱-제작/shots/ 에 저장된다.
+스크린샷은 handoffs/🎧-영어-흘려듣기-tv-웹앱-수정/shots/ 에 저장된다.
 """
 import json
 import os
@@ -26,7 +26,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))          # .../english-listen
 STUDY_ROOT = os.path.abspath(os.path.join(ROOT, ".."))    # .../Study-archive
 WORKSPACE = os.path.abspath(os.path.join(STUDY_ROOT, "..", ".."))
 RP_DIR = os.path.join(WORKSPACE, "projects", "reading-portfolio")
-HANDOFF = os.path.join(WORKSPACE, "handoffs", "🎧-영어-흘려듣기-tv-웹앱-제작")
+HANDOFF = os.path.join(WORKSPACE, "handoffs", "🎧-영어-흘려듣기-tv-웹앱-수정")
 SHOTS = os.path.join(HANDOFF, "shots") if os.path.isdir(HANDOFF) else os.path.join(WORKSPACE, "downloads", "english-listen")
 os.makedirs(SHOTS, exist_ok=True)
 
@@ -82,9 +82,11 @@ def main():
     for v in vids:
         cat_count[v["cat"]] = cat_count.get(v["cat"], 0) + 1
         lvl_count[v["level"]] = lvl_count.get(v["level"], 0) + 1
-    ok("내장 영상 40편", len(vids) == 40, len(vids))
-    ok("분류별 편수 (JD3 12·과학 12·스토리 8·재미 8)", cat_count == {"jd3": 12, "science": 12, "story": 8, "fun": 8}, cat_count)
-    ok("단계 배지 (JD3 12 · JD4 28)", lvl_count == {"JD3": 12, "JD4": 28}, lvl_count)
+    ok("내장 영상 50편", len(vids) == 50, len(vids))
+    ok("분류별 편수 (JD3 12·과학 12·스토리 8·재미 8·도전 10)", cat_count == {"jd3": 12, "science": 12, "story": 8, "fun": 8, "challenge": 10}, cat_count)
+    ok("단계 배지 (JD3 12 · JD4 29 · JD5 8 · JD6 1)", lvl_count == {"JD3": 12, "JD4": 29, "JD5": 8, "JD6": 1}, lvl_count)
+    ok("도전용 분류 칩 있음", any(c["id"] == "challenge" and "JD4~JD6" in c["label"] and "도전" in c["label"] for c in data["categories"]), [c["label"] for c in data["categories"]])
+    ok("영상 ID 중복 없음", len({v["id"] for v in vids}) == len(vids))
     ok("모든 영상 ID 11자리", all(len(v["id"]) == 11 for v in vids))
     ok("모든 영상 길이 있음", all(v["dur"] > 0 for v in vids))
 
@@ -112,12 +114,12 @@ def main():
             watch(page, "live-mobile", errors)
             resp = page.goto(base + "?previewTime=06:30", wait_until="domcontentloaded")
             page.wait_for_selector(".vcard", timeout=30000)
-            ok("라이브 페이지 HTTP 200 + 자료 로드", bool(resp) and resp.status == 200 and page.evaluate("window.EL_DATA && window.EL_DATA.videos.length") == 40, resp.status if resp else "no-resp")
+            ok("라이브 페이지 HTTP 200 + 자료 로드", bool(resp) and resp.status == 200 and page.evaluate("window.EL_DATA && window.EL_DATA.videos.length") == 50, resp.status if resp else "no-resp")
 
-            ok("라이브: 내장 영상 40편 표시", page.locator(".vcard").count() == 40, page.locator(".vcard").count())
+            ok("라이브: 내장 영상 50편 표시", page.locator(".vcard").count() == 50, page.locator(".vcard").count())
             ok("라이브: noindex 메타", page.locator('meta[name="robots"]').get_attribute("content") == "noindex, nofollow")
             ok("라이브: 홈 화면 추가 메타", page.locator('meta[name="apple-mobile-web-app-title"]').get_attribute("content") == "영어 흘려듣기 TV")
-            ok("라이브: 오전 창 표시", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "06:00 ~ 07:30")
+            ok("라이브: 오전 창 표시", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "오전 06:00 ~ 오전 07:30")
             ok("라이브: 가로 넘침 없음(폰)", overflow(page) <= 1, overflow(page))
             page.locator(".vcard-main").first.click()
             page.wait_for_selector("#playerWrap iframe", timeout=20000)
@@ -131,9 +133,20 @@ def main():
             watch(page, "live-desktop", errors)
             page.goto(base + "?previewTime=12:00", wait_until="domcontentloaded")
             page.wait_for_selector(".vcard")
-            ok("라이브: 오후 창 표시", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "11:00 ~ 17:00")
+            ok("라이브: 오후 창 표시", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "오전 11:00 ~ 오후 5:00")
             ok("라이브: 가로 넘침 없음(데스크톱)", overflow(page) <= 1, overflow(page))
             page.screenshot(path=os.path.join(SHOTS, "desktop_live_home.png"))
+            ctx.close()
+
+            # 잠금 안내 시각 표기 (09:00 → 다음 열림 오전 11:00, '오후 11:00' 아님)
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+            page = ctx.new_page()
+            watch(page, "live-locked", errors)
+            page.goto(base + "?previewTime=09:00", wait_until="domcontentloaded")
+            page.wait_for_selector(".vcard")
+            ln = page.locator("#lockNext").inner_text()
+            ok("라이브: 잠금 안내 '오전 11:00' (오후 11:00 아님)", "오전 11:00" in ln and "오후 11:00" not in ln, ln)
+            page.screenshot(path=os.path.join(SHOTS, "mobile_locked_0900_live.png"))
             ctx.close()
             browser.close()
             return report(checks, errors)
@@ -156,8 +169,11 @@ def main():
         # 1) 오전 시간대 안 (06:30)
         page.goto(app_url + "?previewTime=06:30", wait_until="domcontentloaded")
         page.wait_for_selector(".vcard")
-        ok("폰: 영상 카드 40", page.locator(".vcard").count() == 40, page.locator(".vcard").count())
-        ok("폰: 오전 배너", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "06:00 ~ 07:30")
+        ok("폰: 영상 카드 50", page.locator(".vcard").count() == 50, page.locator(".vcard").count())
+        ok("폰: 오전 배너(오전 시각 표기)", page.locator("#hbLabel").inner_text() == "오전 시간" and page.locator("#hbRange").inner_text() == "오전 06:00 ~ 오전 07:30", page.locator("#hbRange").inner_text())
+        kt = page.evaluate("() => ['00:00','06:00','11:00','12:00','12:30','17:00','23:59'].map(window.ELCore.fmtKoreanTime)")
+        ok("시각 표기 helper (00~11시 오전 · 12~23시 오후)", kt == ["오전 00:00", "오전 06:00", "오전 11:00", "오후 12:00", "오후 12:30", "오후 5:00", "오후 11:59"], kt)
+        ok("미리보기 안내도 오전 시각", "오전 06:30" in page.locator("#previewTimeText").inner_text(), page.locator("#previewTimeText").inner_text())
         remain = page.locator("#hbRemain").inner_text()
         ok("폰: 오전 남은 가능 시간(59분대)", remain.startswith("59:") or remain == "1:00:00", remain)
         ok("폰: 목표 남은 시간 표시", "50분 중" in page.locator("#goalRemain").inner_text() and "남음" in page.locator("#goalRemain").inner_text(), page.locator("#goalRemain").inner_text())
@@ -167,10 +183,13 @@ def main():
 
         # 2) 분류 필터
         def pill(n): return page.locator('.pill[data-pill="%s"]' % n)
-        for pid, exp in [("jd3", 12), ("science", 12), ("story", 8), ("fun", 8), ("custom", 0), ("unwatched", 40), ("all", 40)]:
+        for pid, exp in [("jd3", 12), ("science", 12), ("story", 8), ("fun", 8), ("challenge", 10), ("custom", 0), ("unwatched", 50), ("all", 50)]:
             pill(pid).click()
             got = page.locator(".vcard").count()
             ok("필터 %s → %d편" % (pid, exp), got == exp, got)
+        pill("challenge").click()
+        bgs = page.locator(".vcard .badge").all_inner_texts()
+        ok("도전용 배지 (JD4 추천 1 · JD5 도전 8 · JD6 도전 1)", bgs.count("JD4 추천") == 1 and bgs.count("JD5 도전") == 8 and bgs.count("JD6 도전") == 1, bgs)
         pill("custom").click()
         ok("내 추가 영상 없음 안내", page.locator("#emptyMsg").is_visible())
         pill("all").click()
@@ -184,9 +203,12 @@ def main():
         page.fill("#searchInput", "peppa")
         page.wait_for_timeout(150)
         ok("검색 결과 없음", page.locator(".vcard").count() == 0 and page.locator("#emptyMsg").is_visible())
+        page.fill("#searchInput", "smurfs")
+        page.wait_for_timeout(150)
+        ok("검색 smurfs → 2편 (도전용)", page.locator(".vcard").count() == 2, page.locator(".vcard").count())
         page.fill("#searchInput", "")
         page.wait_for_timeout(150)
-        ok("검색 지우면 40편", page.locator(".vcard").count() == 40)
+        ok("검색 지우면 50편", page.locator(".vcard").count() == 50)
 
         # 4) 봤어요·찜 토글
         first = page.locator(".vcard").first
@@ -194,7 +216,7 @@ def main():
         first.locator(".v-watch").click()
         ok("봤어요 켜짐", page.locator('.vcard[data-id="%s"] .v-watch' % first_id).get_attribute("aria-pressed") == "true")
         ok("봤어요 저장", page.evaluate("Object.keys(window.__el.state().watched)") == [first_id])
-        ok("안 본 영상 39", page.locator('.pill[data-pill="unwatched"] small').inner_text() == "39")
+        ok("안 본 영상 49", page.locator('.pill[data-pill="unwatched"] small').inner_text() == "49")
         page.locator('.vcard[data-id="%s"] .v-watch' % first_id).click()
         ok("봤어요 꺼짐", page.locator('.vcard[data-id="%s"] .v-watch' % first_id).get_attribute("aria-pressed") == "false")
         page.locator('.vcard[data-id="%s"] .v-fav' % first_id).click()
@@ -251,12 +273,15 @@ def main():
         page.goto(app_url + "?previewTime=09:00", wait_until="domcontentloaded")
         page.wait_for_selector(".vcard")
         ok("밖: 쉬는 시간 배너", page.locator("#hbLabel").inner_text() == "쉬는 시간", page.locator("#hbLabel").inner_text())
-        ok("밖: 다음 열림 안내", "오후 11:00" in page.locator("#lockNext").inner_text() and "2시간" in page.locator("#lockCountdown").inner_text(), page.locator("#lockNext").inner_text() + " / " + page.locator("#lockCountdown").inner_text())
+        ok("밖: 다음 열림 안내(오전 11:00 · 2시간)", "오전 11:00" in page.locator("#lockNext").inner_text() and "오후 11:00" not in page.locator("#lockNext").inner_text() and "2시간" in page.locator("#lockCountdown").inner_text(), page.locator("#lockNext").inner_text() + " / " + page.locator("#lockCountdown").inner_text())
+        ok("밖: 배너 한 줄도 오전 11:00", "오전 11:00" in page.locator("#hbRange").inner_text() and "오후 11:00" not in page.locator("#hbRange").inner_text(), page.locator("#hbRange").inner_text())
         ok("밖: 잠금 안내 보임", page.locator("#lockOverlay").is_visible())
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(SHOTS, "mobile_locked_0900.png"))
         page.locator(".vcard-main").first.click()
         page.wait_for_timeout(600)
         ok("밖: 카드 눌러도 플레이어 안 생김", page.locator("#playerWrap iframe").count() == 0)
-        ok("밖: 안내 토스트", page.locator("#toast").is_visible() and "쉬는 시간" in page.locator("#toast").inner_text(), page.locator("#toast").inner_text())
+        ok("밖: 안내 토스트", page.locator("#toast").is_visible() and "쉬는 시간" in page.locator("#toast").inner_text() and "오전 11:00" in page.locator("#toast").inner_text(), page.locator("#toast").inner_text())
         ok("새로 열어도 오늘 기록 유지", "오늘 본 영상 1편" in page.locator("#todaySummary").inner_text(), page.locator("#todaySummary").inner_text())
 
         # 9) 시간대 밖 (20:00) — 다음 열림은 내일 오전
@@ -279,6 +304,8 @@ def main():
            page.input_value("#mwMorningStart") == "06:00" and page.input_value("#mwMorningEnd") == "07:30" and page.input_value("#mwAfternoonStart") == "11:00" and page.input_value("#mwAfternoonEnd") == "17:00")
         ok("기본 목표 20분 · 30분", page.input_value("#mgMorning") == "20" and page.input_value("#mgAfternoon") == "30" and "50분" in page.locator("#mgTotal").inner_text(), page.locator("#mgTotal").inner_text())
         ok("폰: 엄마 관리 넘침 없음", overflow(page) <= 1, overflow(page))
+        ok("엄마 관리: 잠금 상태 문구 오전 11:00", "오전 11:00" in page.locator("#unlockStatus").inner_text() and "오후 11:00" not in page.locator("#unlockStatus").inner_text(), page.locator("#unlockStatus").inner_text())
+        ok("엄마 관리: 시간표 미리보기 오전·오후 표기", page.locator("#mwWindowPreview").inner_text() == "지금 시간표: ☀️ 오전 06:00 ~ 오전 07:30 · 🌤️ 오전 11:00 ~ 오후 5:00", page.locator("#mwWindowPreview").inner_text())
         page.screenshot(path=os.path.join(SHOTS, "mobile_mom.png"))
 
         # 10-1) 임시 열기 30분
@@ -304,8 +331,10 @@ def main():
         for d in "4788":
             page.locator('.num[data-digit="%s"]' % d).click()
         page.fill("#mwMorningEnd", "08:00")
+        ok("시간표 입력 미리보기 갱신", "오전 06:00 ~ 오전 08:00" in page.locator("#mwWindowPreview").inner_text(), page.locator("#mwWindowPreview").inner_text())
         page.locator("#mwSaveWindows").click()
         ok("오전 종료 08:00 저장", page.evaluate("window.__el.state().settings.windows[0].end") == "08:00", page.locator("#mwWindowMsg").inner_text())
+        ok("저장 메시지 시각 표기", "오전 06:00 ~ 오전 08:00" in page.locator("#mwWindowMsg").inner_text(), page.locator("#mwWindowMsg").inner_text())
         page.fill("#mwMorningEnd", "07:30")
         page.locator("#mwSaveWindows").click()
         ok("오전 종료 07:30 되돌림", page.evaluate("window.__el.state().settings.windows[0].end") == "07:30")
@@ -332,7 +361,7 @@ def main():
         page.locator('.pill[data-pill="custom"]').click()
         ok("추가 카드 배지 '엄마 추가'", page.locator(".vcard .badge").first.inner_text() == "엄마 추가", page.locator(".vcard .badge").first.inner_text())
         page.locator('.pill[data-pill="all"]').click()
-        ok("전체 41편", page.locator(".vcard").count() == 41)
+        ok("전체 51편", page.locator(".vcard").count() == 51)
 
         # 10-4) 숨기기 → 되살리기 → 삭제
         page.locator("#momBtn").click()
@@ -344,7 +373,7 @@ def main():
         ok("되살리면 내 추가 1편", page.locator('.pill[data-pill="custom"] small').inner_text() == "1")
         page.locator('[data-mwl="M7lc1UVf-VE"] [data-delcustom]').click()
         ok("엄마 추가 영상 삭제", page.evaluate("window.__el.state().customVideos.length") == 0)
-        ok("삭제 뒤 전체 40편", page.locator(".vcard").count() == 40)
+        ok("삭제 뒤 전체 50편", page.locator(".vcard").count() == 50)
 
         # 10-5) PIN 바꾸기 → 새 PIN으로 열림 → 4788로 되돌리기
         page.fill("#newPin", "1234")
@@ -469,7 +498,7 @@ def main():
         watch(page, "desktop", errors)
         page.goto(app_url + "?previewTime=12:00", wait_until="domcontentloaded")
         page.wait_for_selector(".vcard")
-        ok("데스크톱: 오후 배너", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "11:00 ~ 17:00")
+        ok("데스크톱: 오후 배너(오전 11:00 ~ 오후 5:00)", page.locator("#hbLabel").inner_text() == "오후 시간" and page.locator("#hbRange").inner_text() == "오전 11:00 ~ 오후 5:00", page.locator("#hbRange").inner_text())
         ok("데스크톱: 가로 넘침 없음", overflow(page) <= 1, overflow(page))
         cols = page.evaluate("getComputedStyle(document.getElementById('videoList')).gridTemplateColumns.split(' ').length")
         ok("데스크톱: 영상 목록 3열", cols == 3, cols)

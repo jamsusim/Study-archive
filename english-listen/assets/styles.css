@@ -13,6 +13,10 @@
   --jd3-ink: #9A6216;
   --jd4-bg: #E4F0EA;
   --jd4-ink: #22533F;
+  --jd5-bg: #FCE7DF;
+  --jd5-ink: #A8432A;
+  --jd6-bg: #EFE4F8;
+  --jd6-ink: #5E3A8C;
   --mom-bg: #EFEAFA;
   --mom-ink: #56469A;
   --radius: 18px;
@@ -309,6 +313,8 @@ h2 { font-size: 16.5px; margin: 0; }
 .badge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .b-jd3 { background: var(--jd3-bg); color: var(--jd3-ink); }
 .b-jd4 { background: var(--jd4-bg); color: var(--jd4-ink); }
+.b-jd5 { background: var(--jd5-bg); color: var(--jd5-ink); }
+.b-jd6 { background: var(--jd6-bg); color: var(--jd6-ink); }
 .b-mom { background: var(--mom-bg); color: var(--mom-ink); }
 .vrating { font-size: 11px; letter-spacing: -1px; }
 .vtitle {

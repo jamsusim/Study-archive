@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=2">
+<link rel="stylesheet" href="assets/styles.css?v=3">
 </head>
 <body>
 <a class="skip-link" href="#playlist">영상 목록으로 바로 가기</a>
@@ -51,7 +51,7 @@
         <span class="hb-icon" id="hbIcon" aria-hidden="true">☀️</span>
         <div class="hb-text">
           <strong id="hbLabel">오전 시간</strong>
-          <span id="hbRange">06:00 ~ 07:30</span>
+          <span id="hbRange">오전 06:00 ~ 오전 07:30</span>
         </div>
       </div>
       <div class="hb-remain">
@@ -80,7 +80,7 @@
         <div id="lockOverlay" class="lock-overlay" hidden>
           <span class="lock-emoji" aria-hidden="true">💤</span>
           <strong class="lock-title">지금은 쉬는 시간이에요</strong>
-          <span class="lock-next" id="lockNext">다음 열림: 🌤️ 오후 11:00</span>
+          <span class="lock-next" id="lockNext">다음 열림: 🌤️ 오전 11:00</span>
           <span class="lock-count" id="lockCountdown">3시간 15분 남았어요</span>
           <span class="lock-note">엄마가 잠깐 열어 줄 수도 있어요</span>
         </div>
@@ -228,7 +228,8 @@
             <input type="time" id="mwAfternoonStart" value="11:00" aria-label="오후 시작 시각"> ~ <input type="time" id="mwAfternoonEnd" value="17:00" aria-label="오후 종료 시각">
           </label>
         </div>
-        <p class="mom-hint">기본: 오전 <b>06:00 ~ 07:30</b> (아침밥 시간) · 오후 <b>11:00 ~ 17:00</b>. 시간대가 끝나면 재생이 저절로 멈춰요.</p>
+        <p class="mom-hint">기본: ☀️ 오전 06:00 ~ 오전 07:30 (아침밥 시간) · 🌤️ 오전 11:00 ~ 오후 5:00. 시간대가 끝나면 재생이 저절로 멈춰요.</p>
+        <p class="mom-hint mom-preview" id="mwWindowPreview">지금 시간표: ☀️ 오전 06:00 ~ 오전 07:30 · 🌤️ 오전 11:00 ~ 오후 5:00</p>
         <button type="button" class="btn primary" id="mwSaveWindows">시간표 저장</button>
         <p class="mom-msg" id="mwWindowMsg" role="status"></p>
       </section>
@@ -269,6 +270,7 @@
             <option value="story">스토리·리딩</option>
             <option value="fun" selected>일상·재미</option>
             <option value="jd3">JD3 시리즈</option>
+            <option value="challenge">도전용 (JD4~JD6)</option>
           </select>
         </label>
         <label class="field"><span>메모 (선택)</span><input type="text" id="addNote" class="full" maxlength="120" placeholder="예: 화요일 아침에 보기"></label>
@@ -334,8 +336,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="assets/data.js?v=2"></script>
-<script src="assets/core.js?v=2"></script>
-<script src="assets/app.js?v=2"></script>
+<script src="assets/data.js?v=3"></script>
+<script src="assets/core.js?v=3"></script>
+<script src="assets/app.js?v=3"></script>
 </body>
 </html>
