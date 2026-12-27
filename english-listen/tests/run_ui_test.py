@@ -507,7 +507,7 @@ def main():
         # 앞 시험에서 남은 인박스·평점을 비우고 새로 시작
         page.evaluate("localStorage.removeItem('readingPortfolio.externalInbox.v1')")
         page.evaluate("(() => { const st = window.__el.state(); st.days[Object.keys(st.days)[0]].ratings = {}; localStorage.setItem('englishListen.v1', JSON.stringify(st)); })()")
-        ok("📚 포트폴리오 열기 버튼(저장 버튼 옆)·헤더 링크", page.locator("#openPortfolioBtn").get_attribute("href") == "https://jamsusim.github.io/reading-portfolio/" and page.locator("#openPortfolioBtn").get_attribute("target") == "_blank" and page.locator("#openPortfolioBtn").is_visible() and page.locator("#hdrPortfolioLink").get_attribute("href") == "https://jamsusim.github.io/reading-portfolio/" and page.locator("#openPortfolioBtn").inner_text().strip().endswith("포트폴리오 열기"), page.locator("#openPortfolioBtn").inner_text())
+        ok("📚 포트폴리오 열기 버튼(저장 버튼 옆)·헤더 링크 → 학습노트 #study", page.locator("#openPortfolioBtn").get_attribute("href") == "https://jamsusim.github.io/reading-portfolio/#study" and page.locator("#openPortfolioBtn").get_attribute("target") == "_blank" and page.locator("#openPortfolioBtn").is_visible() and page.locator("#hdrPortfolioLink").get_attribute("href") == "https://jamsusim.github.io/reading-portfolio/#study" and page.locator("#openPortfolioBtn").inner_text().strip().endswith("포트폴리오 열기"), page.locator("#openPortfolioBtn").inner_text())
         page.locator(".vcard-main").nth(0).click()          # Curious George (JD3)
         page.wait_for_selector("#playerWrap iframe", timeout=20000)
         page.evaluate("window.__el.addPlaySeconds(500)")     # 8분 20초
