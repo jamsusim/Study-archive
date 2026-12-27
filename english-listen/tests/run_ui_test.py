@@ -111,8 +111,9 @@ def main():
             page = ctx.new_page()
             watch(page, "live-mobile", errors)
             resp = page.goto(base + "?previewTime=06:30", wait_until="domcontentloaded")
-            ok("라이브 페이지 HTTP 200", resp.status == 404 or resp.status == 200 and page.evaluate("window.EL_DATA && window.EL_DATA.videos.length") == 40, resp.status if resp else "no-resp")
-            page.wait_for_selector(".vcard")
+            page.wait_for_selector(".vcard", timeout=30000)
+            ok("라이브 페이지 HTTP 200 + 자료 로드", bool(resp) and resp.status == 200 and page.evaluate("window.EL_DATA && window.EL_DATA.videos.length") == 40, resp.status if resp else "no-resp")
+
             ok("라이브: 내장 영상 40편 표시", page.locator(".vcard").count() == 40, page.locator(".vcard").count())
             ok("라이브: noindex 메타", page.locator('meta[name="robots"]').get_attribute("content") == "noindex, nofollow")
             ok("라이브: 홈 화면 추가 메타", page.locator('meta[name="apple-mobile-web-app-title"]').get_attribute("content") == "영어 흘려듣기 TV")
