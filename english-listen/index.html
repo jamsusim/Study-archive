@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=3">
+<link rel="stylesheet" href="assets/styles.css?v=4">
 </head>
 <body>
 <a class="skip-link" href="#playlist">영상 목록으로 바로 가기</a>
@@ -34,7 +34,10 @@
         <small>보고 싶은 영어 영상만 모아 둔 우리 집 채널</small>
       </span>
     </div>
-    <button type="button" class="mom-btn" id="momBtn"><span aria-hidden="true">🔒</span> 엄마 관리</button>
+    <div class="hdr-right">
+      <a class="hdr-link" id="hdrPortfolioLink" href="https://jamsusim.github.io/reading-portfolio/" target="_blank" rel="noopener" aria-label="독서·학습 포트폴리오 열기">📚<span class="hl-t"> 포트폴리오</span></a>
+      <button type="button" class="mom-btn" id="momBtn"><span aria-hidden="true">🔒</span> 엄마 관리</button>
+    </div>
   </div>
 </header>
 
@@ -55,14 +58,14 @@
         </div>
       </div>
       <div class="hb-remain">
-        <span class="hb-k" id="hbRemainK">남은 가능 시간</span>
+        <span class="hb-k" id="hbRemainK">시간대 마감까지</span>
         <strong id="hbRemain">--:--</strong>
       </div>
     </div>
 
     <div class="goal-strip">
       <div class="gs-head">
-        <span class="gs-k">🎯 오늘 목표</span>
+        <span class="gs-k" aria-hidden="true">🎯</span>
         <strong id="goalRemain">—</strong>
         <span class="gs-detail" id="goalDetail"></span>
       </div>
@@ -79,10 +82,10 @@
         <button type="button" id="resumeBtn" class="resume-btn" hidden>▶ 재생</button>
         <div id="lockOverlay" class="lock-overlay" hidden>
           <span class="lock-emoji" aria-hidden="true">💤</span>
-          <strong class="lock-title">지금은 쉬는 시간이에요</strong>
+          <strong class="lock-title" id="lockTitle">지금은 쉬는 시간이에요</strong>
           <span class="lock-next" id="lockNext">다음 열림: 🌤️ 오전 11:00</span>
           <span class="lock-count" id="lockCountdown">3시간 15분 남았어요</span>
-          <span class="lock-note">엄마가 잠깐 열어 줄 수도 있어요</span>
+          <span class="lock-note" id="lockNote">엄마가 잠깐 열어 줄 수도 있어요</span>
         </div>
       </div>
     </div>
@@ -92,15 +95,51 @@
       <span class="now-title" id="nowTitle">아직 고른 영상이 없어요</span>
     </div>
 
+    <!-- 살아 움직이는 재생 타이머 — 실제로 재생되는 동안 1초씩 오른다 -->
+    <div class="live-timer" id="liveTimer" data-state="idle" aria-label="오늘 실제 재생 시간">
+      <div class="lt-main">
+        <span class="lt-k">오늘 실제 재생</span>
+        <strong class="lt-clock" id="ltClock">00:00</strong>
+        <span class="lt-status" id="ltStatus"><span id="ltDot" aria-hidden="true">⏸</span> <span id="ltStatusText">대기 중</span></span>
+      </div>
+      <span class="lt-note" id="ltNote">이 영상 0분 00초 · 오늘 최대 1시간 20분 중 1시간 20분 남음</span>
+    </div>
+
     <div class="controls">
       <button type="button" class="ctl" id="prevBtn" aria-label="이전 영상">⏮ <span>이전</span></button>
       <button type="button" class="ctl" id="nextBtn" aria-label="다음 영상"><span>다음</span> ⏭</button>
       <button type="button" class="ctl" id="repeatBtn" aria-pressed="false">🔁 <span>반복 재생</span></button>
       <button type="button" class="ctl ctl-done" id="doneBtn">✅ <span>시청 완료</span></button>
     </div>
+    <div class="ext-controls">
+      <a class="btn ext-open" id="openYtAppBtn" href="https://www.youtube.com/" target="_blank" rel="noopener">▶ 유튜브 앱으로 열기</a>
+      <button type="button" class="btn" id="extTimerBtn">⏱ 외부 시청 시간 기록</button>
+    </div>
+    <p class="ext-note" id="extTimerNote" hidden></p>
+
     <div class="sub-controls">
       <label class="switch"><input type="checkbox" id="autoNextChk" checked><span>다음 영상 자동 재생</span></label>
-      <button type="button" class="linkbtn" id="syncNowBtn">📤 포트폴리오에 기록</button>
+      <a class="linkbtn" id="openSyncBtn" href="https://jamsusim.github.io/reading-portfolio/#study" target="_blank" rel="noopener">🔗 포트폴리오 열며 동기화 ↗</a>
+    </div>
+    <p class="sync-hint">홈 화면에 따로 추가한 앱끼리·인앱 브라우저에서는 저장소가 분리될 수 있어요. 사파리에서 둘 다 열면 자동 연동되고, 아니면 <b>🔗 포트폴리오 열며 동기화</b>가 기록을 주소에 담아 바로 보내요.</p>
+
+    <!-- 오늘 기록은 '저장'을 누를 때만 포트폴리오로 간다 (합산 미리보기 → 확인) -->
+    <div class="save-bar">
+      <button type="button" class="btn primary save-main" id="syncNowBtn">📤 오늘 기록 포트폴리오에 저장</button>
+      <a class="btn save-open" id="openPortfolioBtn" href="https://jamsusim.github.io/reading-portfolio/" target="_blank" rel="noopener">📚 포트폴리오 열기</a>
+    </div>
+    <div class="save-panel" id="savePanel" hidden aria-label="포트폴리오 저장 확인">
+      <div class="sp-head">
+        <strong>📤 오늘 기록을 포트폴리오에 저장할까요?</strong>
+        <button type="button" class="icon-x" id="saveClose" aria-label="닫기">✕</button>
+      </div>
+      <div class="sp-summary" id="saveSummary">—</div>
+      <ul class="sp-list" id="saveList"></ul>
+      <p class="sp-warn" id="saveWarn" hidden></p>
+      <div class="sp-actions">
+        <button type="button" class="btn" id="saveCancel">취소</button>
+        <button type="button" class="btn primary" id="saveConfirm">✅ 이대로 저장</button>
+      </div>
     </div>
 
     <!-- 평점 패널: 영상이 끝나거나 '시청 완료'·'평점 남기기'를 누르면 펼쳐진다 -->
@@ -125,9 +164,11 @@
         <button type="button" class="chip" data-chip="조금 어려워" aria-pressed="false">조금 어려워</button>
         <button type="button" class="chip" data-chip="쉬워" aria-pressed="false">쉬워</button>
       </div>
-      <input type="text" id="rateNote" class="rate-note" maxlength="80" placeholder="한 줄 메모 (선택) — 예: 상어 이름을 외웠어" aria-label="한 줄 메모">
+      <label class="rate-note-k" for="rateNote">✏️ 한 줄 소감 <small>누르면 바로 저장돼요</small></label>
+      <input type="text" id="rateNote" class="rate-note" maxlength="100" placeholder="이 영상 어땠어? 한 줄 소감..." aria-label="한 줄 소감 메모">
       <div class="rate-actions">
-        <button type="button" class="btn primary" id="rateSave">평점 저장</button>
+        <span class="rate-saved" id="rateSavedMsg" role="status"></span>
+        <button type="button" class="btn primary" id="rateSave">평점·소감 저장</button>
       </div>
     </div>
   </section>
@@ -235,25 +276,72 @@
       </section>
 
       <section class="mom-sec">
+        <h3>🎬 YouTube 재생 방식 (프리미엄)</h3>
+        <label class="win-row"><input type="radio" name="mwYtHost" id="mwYtHostYoutube" value="youtube" checked> <span>YouTube 프리미엄 호환 모드 (<b>youtube.com</b> · 기본 ON)</span></label>
+        <label class="win-row"><input type="radio" name="mwYtHost" id="mwYtHostNocookie" value="nocookie"> <span>프라이버시 모드 (<b>youtube-nocookie.com</b>)</span></label>
+        <p class="mom-hint">유튜브 프리미엄을 쓰면 <b>youtube.com</b>으로 재생해야 로그인 쿠키를 써서 광고가 안 떠요. youtube-nocookie.com은 쿠키를 막아 프리미엄이어도 광고가 나올 수 있어요. 광고 없이 100% 확실히 보려면 <b>"▶ 유튜브 앱으로 열기"</b> 버튼으로 유튜브 앱에서 보고, <b>"⏱ 외부 시청 시간 기록"</b>으로 시간을 남기세요.</p>
+        <p class="mom-msg" id="mwYtHostMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
         <h3>🎯 목표 시간 (분)</h3>
         <div class="goal-edit">
           <div class="ge-row">
             <span class="win-name">☀️ 오전 목표</span>
             <div class="ge-presets" data-goal="morning">
-              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
+              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="40">40</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
             </div>
             <input type="number" id="mgMorning" min="0" max="240" step="5" value="20" aria-label="오전 목표 분"> <span>분</span>
           </div>
           <div class="ge-row">
             <span class="win-name">🌤️ 오후 목표</span>
             <div class="ge-presets" data-goal="afternoon">
-              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
+              <button type="button" data-min="10">10</button><button type="button" data-min="15">15</button><button type="button" data-min="20">20</button><button type="button" data-min="30">30</button><button type="button" data-min="40">40</button><button type="button" data-min="45">45</button><button type="button" data-min="60">60</button>
             </div>
-            <input type="number" id="mgAfternoon" min="0" max="240" step="5" value="30" aria-label="오후 목표 분"> <span>분</span>
+            <input type="number" id="mgAfternoon" min="0" max="240" step="5" value="40" aria-label="오후 목표 분"> <span>분</span>
           </div>
         </div>
-        <p class="mom-hint" id="mgTotal">오늘 합계: 50분 (오전 20분 + 오후 30분)</p>
+        <p class="mom-hint" id="mgTotal">오늘 합계: 60분 (오전 20분 + 오후 40분)</p>
+        <p class="mom-status" id="mgStatus">—</p>
         <button type="button" class="btn primary" id="mgSave">목표 저장</button>
+        <p class="mom-msg" id="mgMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>⏳ 하루 최대 허용 시간 (분)</h3>
+        <p class="mom-status" id="mxStatus">—</p>
+        <div class="ge-row">
+          <span class="win-name">하루 최대</span>
+          <div class="ge-presets" data-max="daily">
+            <button type="button" data-min="60">60</button><button type="button" data-min="80">80</button><button type="button" data-min="90">90</button><button type="button" data-min="100">100</button><button type="button" data-min="120">120</button>
+          </div>
+          <input type="number" id="mxDaily" min="30" max="240" step="5" value="80" aria-label="하루 최대 허용 분"> <span>분</span>
+        </div>
+        <p class="mom-hint">열린 시간대여도 오늘 이만큼 다 들으면 저절로 멈춰요. 기본 80분(1시간 20분) — 다 들으면 "오늘 다 들었어요" 화면이 떠요.</p>
+        <button type="button" class="btn primary" id="mxSave">최대 시간 저장</button>
+        <p class="mom-msg" id="mxMsg" role="status"></p>
+      </section>
+
+      <section class="mom-sec">
+        <h3>⏱ 오늘 최대 시간 더 열기</h3>
+        <p class="mom-status" id="capStatus">—</p>
+        <div class="btn-row">
+          <button type="button" class="btn" id="capAdd30">+30분 더 열기</button>
+          <button type="button" class="btn" id="capAdd60">+60분 더 열기</button>
+          <button type="button" class="btn" id="capResetExtra">더 연 것 취소</button>
+        </div>
+      </section>
+
+      <section class="mom-sec">
+        <h3>⏱ 시간 수동 보정/추가</h3>
+        <p class="mom-hint">iframe 밖에서 봤거나 기록이 빠졌을 때 오늘 흘려듣기 시간으로 더해요.</p>
+        <div class="ge-row">
+          <span class="win-name">오늘 더하기</span>
+          <input type="number" id="wmManualMin" min="1" max="180" step="1" value="10" aria-label="더할 분"> <span>분</span>
+        </div>
+        <input type="text" id="wmManualNote" class="full" maxlength="60" placeholder="무엇을 봤어요? (예: DVD로 흘려듣기)" aria-label="수동 기록 메모">
+        <button type="button" class="btn primary" id="wmManualAdd">오늘 흘려듣기 시간에 더하기</button>
+        <p class="mom-msg" id="wmManualMsg" role="status"></p>
       </section>
 
       <section class="mom-sec">
@@ -317,10 +405,10 @@
         <h3>🔗 독서·학습 포트폴리오</h3>
         <p class="mom-status" id="mwSyncStatus">—</p>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="mwSyncNow">지금 기록 보내기</button>
-          <a class="btn" href="https://jamsusim.github.io/reading-portfolio/#study" target="_blank" rel="noopener">포트폴리오 열기 ↗</a>
+          <button type="button" class="btn primary" id="mwSyncNow">📤 오늘 기록 합산 저장</button>
+          <a class="btn" id="mwOpenSync" href="https://jamsusim.github.io/reading-portfolio/#study" target="_blank" rel="noopener">🔗 포트폴리오 열며 동기화 ↗</a>
         </div>
-        <p class="mom-hint">본 영상 제목·재생 시간·별점을 포트폴리오 학습노트의 <b>흘려듣기(흘듣)</b> 항목으로 오늘 하루 한 줄로 담아요. 평점을 바꾸면 같은 줄이 그 자리에서 바뀌어요(중복 없음).</p>
+        <p class="mom-hint">오늘 본 영상들을 <b>모두 합친 시간(분)</b>과 [JD3]~[JD6] 단계·⭐별점·한마디·소감을 포트폴리오 학습노트의 <b>흘려듣기(흘듣)</b> 한 줄로 담아요. 다시 저장하면 같은 줄이 새 합계로 바뀌어요(중복 없음). 저장은 자동이 아니라 이 버튼을 누를 때만 해요.</p>
       </section>
 
       <section class="mom-sec note-sec">
@@ -336,8 +424,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="assets/data.js?v=3"></script>
-<script src="assets/core.js?v=3"></script>
-<script src="assets/app.js?v=3"></script>
+<script src="assets/data.js?v=4"></script>
+<script src="assets/core.js?v=4"></script>
+<script src="assets/app.js?v=4"></script>
 </body>
 </html>

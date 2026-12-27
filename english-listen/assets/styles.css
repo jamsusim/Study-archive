@@ -410,3 +410,81 @@ input[type="time"] {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); opacity: 0; transition: opacity 0.2s, transform 0.2s; text-align: center;
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── 살아 움직이는 재생 타이머 ─────────────────── */
+.hero-banner.done { background: linear-gradient(135deg, #E7F4EC, #D6EBDD); color: #235B3F; }
+.live-timer {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin: 6px 0 2px; padding: 8px 12px; border-radius: 14px;
+  background: #F4EFE4; border: 1px solid #EADFCB;
+}
+.live-timer[data-state="playing"] { background: #E9F4EC; border-color: #A9D0B7; }
+.live-timer[data-state="paused"] { background: #FBF3E2; border-color: #EED9AE; }
+.lt-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.lt-k { font-size: 12px; font-weight: 800; color: #6F6257; }
+.lt-clock { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--jd4-ink, #24513F); letter-spacing: 0.3px; }
+.lt-side { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; min-width: 0; }
+.lt-status { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.lt-note { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+.sync-hint { font-size: 11.5px; color: var(--muted); margin: 2px 2px 8px; line-height: 1.5; }
+.sub-controls .linkbtn { white-space: nowrap; }
+a.linkbtn { display: inline-flex; align-items: center; }
+
+/* ── 포트폴리오 저장 버튼 · 미리보기 확인 ─────── */
+.save-bar { margin: 2px 0 4px; }
+.save-main { min-height: 48px; font-size: 14.5px; }
+.save-panel { margin-top: 10px; border: 1.5px solid #A9D0B7; background: #F4FBF6; border-radius: 16px; padding: 12px; }
+.sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sp-head strong { font-size: 14.5px; }
+.sp-summary { font-size: 13px; font-weight: 800; color: #235B3F; margin: 6px 0 8px; }
+.sp-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sp-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; background: #fff; border: 1px solid #DCEBE0; border-radius: 10px; padding: 6px 9px; font-size: 12.5px; }
+.sp-lv { font-size: 11px; font-weight: 800; color: #3F6B53; background: #E3F0E7; border-radius: 5px; padding: 1px 5px; }
+.sp-item b { font-size: 13px; }
+.sp-meta { color: var(--muted); font-size: 12px; width: 100%; }
+.sp-warn { font-size: 12.5px; font-weight: 800; color: #8A5A2B; background: #FBF0D6; border: 1px solid #F0DFB4; border-radius: 9px; padding: 7px 10px; margin: 0 0 8px; }
+.sp-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ── 평점 패널: 소감 입력칸 ───────────────────── */
+.rate-note-k { display: block; font-size: 12.5px; font-weight: 800; color: #7A4F13; margin-top: 4px; }
+.rate-note-k small { font-weight: 600; color: var(--muted); margin-left: 4px; }
+.rate-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rate-saved { font-size: 12px; font-weight: 800; color: #2F6A52; }
+
+.ti-lv { font-size: 10.5px; font-weight: 800; color: #3F6B53; background: #E3F0E7; border-radius: 5px; padding: 1px 4px; margin-right: 2px; }
+
+/* 재생 중(PLAYING=1)일 때만 초록불 — 대기·일시정지는 회색 */
+.lt-status { color: #8A7C70; }
+.live-timer[data-state="playing"] .lt-status { color: #1F7A4C; }
+.live-timer[data-state="paused"] .lt-status { color: #8A7C70; }
+.live-timer[data-state="playing"] .lt-clock { color: #1F7A4C; }
+
+/* 유튜브 앱으로 열기 · 외부 시청 시간 기록 */
+.ext-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ext-controls .btn { min-height: 46px; font-size: 13.5px; padding: 0 8px; white-space: nowrap; }
+.ext-open { background: #FFF1F0; border-color: #F3C1BC; color: #B33A2E; }
+.ext-controls .btn.is-on { background: #E9F4EC; border-color: #86B39A; color: #1F5C3F; }
+.ext-note { font-size: 12px; font-weight: 800; color: #1F5C3F; background: #E9F4EC; border: 1px solid #A9D0B7; border-radius: 10px; padding: 6px 10px; margin: 6px 0 0; }
+
+/* 📚 포트폴리오 바로가기 (저장 버튼 옆 + 헤더) */
+.save-bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+.save-main { min-height: 48px; font-size: 13.5px; line-height: 1.3; white-space: normal; padding: 0 10px; }
+.save-open { min-height: 48px; padding: 0 12px; font-size: 13px; white-space: nowrap; background: #FFF8EA; border-color: #EBC97C; color: #7A4F13; }
+.hdr-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.hdr-link {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 999px;
+  background: #FFF8EA; border: 1px solid #EBC97C; color: #7A4F13; font-size: 12.5px; font-weight: 800;
+  text-decoration: none; white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .hdr-link { padding: 0 8px; font-size: 12px; }
+}
+@media (max-width: 420px) { .hdr-link .hl-t { display: none; } }
+
+/* 재생 타이머 칸 정리 — 한 줄에 라벨·시계·상태, 아래 줄에 설명 */
+.live-timer { flex-direction: column; align-items: stretch; gap: 2px; }
+.lt-main { display: flex; align-items: baseline; gap: 8px; width: 100%; min-width: 0; }
+.lt-k { white-space: nowrap; }
+.lt-status { margin-left: auto; white-space: nowrap; }
+.lt-note { white-space: normal; line-height: 1.4; }

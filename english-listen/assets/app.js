@@ -1,15 +1,16 @@
 /* 영어 흘려듣기 TV — 화면과 조작
    - 한 개의 YouTube 플레이어(iframe)로만 재생: 홈 피드·추천·댓글 없음
-   - 시간대(오전 06:00~07:30 · 오전 11:00~오후 5:00)에만 재생, 남은 시간·목표 표시
-   - 본 영상·시간·평점을 독서·학습 포트폴리오(reading-portfolio)로 자동 기록 */
+   - 시간대(오전 06:00~07:30 · 오전 11:00~오후 5:00)에만 재생 + 하루 목표 60분 · 하루 최대 80분(1시간 20분)
+   - 재생한 시간은 실제 재생 중에만 1초씩 오르고, 상태 이벤트가 늦어도 getCurrentTime() 이 흐르면 센다
+   - 오늘 기록은 자동으로 보내지 않고, '📤 오늘 기록 포트폴리오에 저장'을 누를 때만 합산해서 보낸다 */
 (function () {
   'use strict';
 
   var C = window.ELCore;
   var DATA = window.EL_DATA || { categories: [], videos: [] };
-  var YT_HOST = 'https://www.youtube-nocookie.com';
+  // 재생 호스트는 설정(ytHost)에 따라 바뀐다 — 기본 www.youtube.com (프리미엄 광고 제거), 프라이버시 모드는 youtube-nocookie.com
+  function ytHost() { return C.ytHostUrl(state.settings); }
   var PORTFOLIO_URL = 'https://jamsusim.github.io/reading-portfolio/#study';
-  var SESSION_NAMES = { morning: '오전', afternoon: '오후' };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -24,9 +25,12 @@
   var ui = {
     pill: 'all', q: '', currentId: null, ratingTarget: null, ratingStars: 0, ratingChip: '',
     previewSec: C.parsePreviewTime(location.search), ytLoading: false, unlockedMom: false,
-    pinBuf: '', momRendered: false, everPlayed: false
+    pinBuf: '', momRendered: false, everPlayed: false, rateSaveTimer: null
   };
-  var player = null, playerState = -1, access = null, lastAutoSync = 0, lastPersist = 0;
+  var player = null, playerState = -1, access = null, lastPersist = 0;
+  var playAccumMs = 0, lastTickMs = 0, lastEndedAt = 0;
+  var pb = { polledState: null };
+  var lastBridgeUrl = '';
   var bootReal = Date.now();
   var bootNow = (function () {
     var d = new Date();
@@ -51,10 +55,11 @@
   function today() { return state.days[todayKey()] || null; }
   function ensureToday() {
     var k = todayKey();
-    if (!state.days[k]) state.days[k] = { seconds: 0, videos: {}, ratings: {} };
+    if (!state.days[k]) state.days[k] = { seconds: 0, extraMin: 0, videos: {}, ratings: {} };
     var d = state.days[k];
     if (!d.videos) d.videos = {};
     if (!d.ratings) d.ratings = {};
+    if (d.extraMin == null) d.extraMin = 0;
     return d;
   }
 
@@ -86,6 +91,10 @@
       if (dv && dv.title) return dv.title;
     }
     return '';
+  }
+  function levelOfVideo(v) {
+    if (!v) return 'ADD';
+    return v.level === 'CUSTOM' ? 'ADD' : C.levelOf(v.level);
   }
   function badgeOf(v) {
     if (v.custom || v.level === 'CUSTOM') return { text: '엄마 추가', cls: 'b-mom' };
@@ -147,52 +156,62 @@
     toastTimer = setTimeout(function () { el.classList.remove('is-on'); setTimeout(function () { el.hidden = true; }, 250); }, 3200);
   }
 
-  /* ── 시간대·남은 시간 표시 ───────────────────────────── */
+  /* ── 시간대·남은 시간·목표·하루 한도 표시 ───────────── */
 
   function renderHeroLive() {
     var now = nowDate(), nowMs = Date.now();
     var prevAllowed = access ? access.allowed : null;
-    access = C.checkAccess(state.settings, now, nowMs);
+    var prevKind = access ? access.kind : null;
+    var day = today();
+    access = C.checkAccess(state.settings, now, nowMs, day);
     var a = access;
+    var cap = a.cap || C.capInfo(day, state.settings);
 
     var banner = $('heroBanner');
     if (a.kind === 'window') {
       banner.className = 'hero-banner ok';
       $('hbIcon').textContent = a.window.icon;
       $('hbLabel').textContent = a.window.label + ' 시간';
-      $('hbRange').textContent = C.fmtKoreanRange(a.window.start, a.window.end);
-      $('hbRemainK').textContent = '남은 가능 시간';
-      $('hbRemain').textContent = C.fmtClock(a.window.remainSec);
+      $('hbRange').textContent = C.fmtKoreanRange(a.window.start, a.window.end) + ' · ' + C.fmtKoreanTime(a.window.end) + ' 마감';
+      $('hbRemainK').textContent = '시간대 마감까지';
+      $('hbRemain').textContent = C.fmtKoreanLeft(a.window.remainSec);
     } else if (a.kind === 'unlock') {
       banner.className = 'hero-banner unlock';
       $('hbIcon').textContent = '🔓';
       $('hbLabel').textContent = '엄마가 열어 준 시간';
-      $('hbRange').textContent = a.unlock.mode === 'always' ? '항상 열기' : (a.unlock.mode === 'today' ? '오늘 하루 열기' : '지금 잠깐 열기');
-      $('hbRemainK').textContent = '남은 시간';
-      $('hbRemain').textContent = a.unlock.mode === 'always' ? '∞' : C.fmtClock(a.unlock.remainSec);
+      $('hbRange').textContent = (a.unlock.mode === 'always' ? '항상 열기' : (a.unlock.mode === 'today' ? '오늘 하루 열기' : '지금 잠깐 열기')) + ' · 오늘 최대 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' · 지금 ' + C.fmtExact(cap.usedSec) + ' 재생';
+      $('hbRemainK').textContent = '남은 가능 시간';
+      $('hbRemain').textContent = C.fmtKoreanLeft(a.remainSec);
+    } else if (a.kind === 'cap') {
+      banner.className = 'hero-banner done';
+      $('hbIcon').textContent = '🎉';
+      $('hbLabel').textContent = '오늘 다 들었어요!';
+      $('hbRange').textContent = '오늘 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 다 들음 · 내일 또 만나요';
+      $('hbRemainK').textContent = '오늘 한도';
+      $('hbRemain').textContent = C.fmtKoreanLeft(cap.capMin * 60);
     } else {
       banner.className = 'hero-banner locked';
       $('hbIcon').textContent = '💤';
       $('hbLabel').textContent = '쉬는 시간';
       $('hbRange').textContent = a.next
-        ? '다음 열림 ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start) + ' · ' + C.fmtKoreanLeft(a.next.inSec) + ' 남음'
+        ? '다음 열림 ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start)
         : '켜 둔 시간대가 없어요';
-      $('hbRemainK').textContent = '남은 가능 시간';
-      $('hbRemain').textContent = '⏸';
+      $('hbRemainK').textContent = a.next ? '다음 열림까지' : '남은 가능 시간';
+      $('hbRemain').textContent = a.next ? C.fmtKoreanLeft(a.next.inSec) : '⏸';
     }
 
-    var g = C.goalInfo(today(), state.settings);
+    var g = C.goalInfo(day, state.settings);
     if (g.goalSec <= 0) {
       $('goalRemain').textContent = '오늘 목표가 아직 없어요';
       $('goalDetail').textContent = '';
       $('goalBar').style.width = '0%';
     } else if (g.done) {
-      $('goalRemain').textContent = g.goalMin + '분 달성! 🎉';
-      $('goalDetail').textContent = '지금까지 ' + C.fmtMinutesText(g.doneSec) + ' · 100%';
+      $('goalRemain').textContent = '오늘 목표 ' + g.goalMin + '분 달성! 🎉';
+      $('goalDetail').textContent = '지금까지 ' + C.fmtExact(g.doneSec) + ' · 100%' + (g.parts.length ? ' (' + g.parts.join(' + ') + ')' : '');
       $('goalBar').style.width = '100%';
     } else {
-      $('goalRemain').textContent = g.goalMin + '분 중 ' + Math.max(1, Math.ceil(g.remainSec / 60)) + '분 남음';
-      $('goalDetail').textContent = '지금까지 ' + C.fmtMinutesText(g.doneSec) + ' · ' + g.pct + '%' + (g.parts.length ? ' (' + g.parts.join(' + ') + ')' : '');
+      $('goalRemain').textContent = '오늘 목표 ' + g.goalMin + '분 중 ' + Math.max(1, Math.ceil(g.remainSec / 60)) + '분 남음';
+      $('goalDetail').textContent = '지금까지 ' + C.fmtExact(g.doneSec) + ' · ' + g.pct + '%' + (g.parts.length ? ' (' + g.parts.join(' + ') + ')' : '');
       $('goalBar').style.width = g.pct + '%';
     }
     $('goalBarWrap').setAttribute('aria-valuenow', String(g.pct));
@@ -202,31 +221,46 @@
     var lock = $('lockOverlay');
     lock.hidden = !locked;
     if (locked) {
-      if (a.next) {
-        $('lockNext').textContent = '다음 열림: ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start);
-        $('lockCountdown').textContent = C.fmtKoreanLeft(a.next.inSec) + ' 남았어요';
+      if (a.kind === 'cap') {
+        $('lockTitle').textContent = '오늘 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 다 들었어요! 🎉';
+        $('lockNext').textContent = '내일 또 만나요 🌙';
+        $('lockCountdown').textContent = a.next ? '다음 열림: ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start) : '';
+        $('lockNote').textContent = '엄마가 30분 더 열어 줄 수도 있어요';
       } else {
-        $('lockNext').textContent = '엄마가 시간대를 켜면 열려요';
-        $('lockCountdown').textContent = '';
+        $('lockTitle').textContent = '지금은 쉬는 시간이에요';
+        if (a.next) {
+          $('lockNext').textContent = '다음 열림: ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start);
+          $('lockCountdown').textContent = C.fmtKoreanLeft(a.next.inSec) + ' 남았어요';
+        } else {
+          $('lockNext').textContent = '엄마가 시간대를 켜면 열려요';
+          $('lockCountdown').textContent = '';
+        }
+        $('lockNote').textContent = '엄마가 잠깐 열어 줄 수도 있어요';
       }
     }
 
     // 재생 버튼 힌트
     updateResumeBtn(locked);
 
-    if (prevAllowed !== null && prevAllowed !== a.allowed) onAccessChange(prevAllowed, a.allowed);
+    if (prevAllowed !== null && (prevAllowed !== a.allowed || prevKind !== a.kind)) onAccessChange(prevAllowed, a.allowed, a.kind);
   }
 
-  function onAccessChange(prev, nowAllowed) {
+  function onAccessChange(prev, nowAllowed, kind) {
     if (!nowAllowed) {
-      if (player && playerState === 1) { try { player.pauseVideo(); } catch (e) { /* 무시 */ } }
-      flushSave(); syncPortfolio(false, 'locked');
-      toast('⏰ 재생 가능 시간이 끝났어요. 이제 쉬는 시간이에요 💤');
+      if (player && (playerState === 1 || isPlayingNow())) { try { player.pauseVideo(); } catch (e) { /* 무시 */ } }
+      flushSave();
+      if (kind === 'cap') {
+        var cap = C.capInfo(today(), state.settings);
+        toast('🎉 오늘 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 다 들었어요! 내일 또 만나요');
+      } else {
+        toast('⏰ 재생 가능 시간이 끝났어요. 이제 쉬는 시간이에요 💤');
+      }
     } else {
       toast('🔓 이제 볼 수 있어요!');
       if (ui.currentId && !player) cueCurrent();
     }
     renderVideoList();
+    renderSaveButton();
   }
 
   /* ── YouTube 플레이어 ─────────────────────────────────── */
@@ -263,19 +297,22 @@
       var mount = $('playerMount');
       mount.innerHTML = '';
       player = new YT.Player('playerMount', {
-        width: '100%', height: '100%', videoId: videoId, host: YT_HOST,
+        width: '100%', height: '100%', videoId: videoId, host: ytHost(),
         playerVars: {
           rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3,
-          autoplay: autoplay ? 1 : 0, controls: 1, fs: 1, origin: location.origin
+          autoplay: autoplay ? 1 : 0, controls: 1, fs: 1, enablejsapi: 1, origin: location.origin
         },
         events: {
           onReady: function () {
             $('playerPlaceholder').hidden = true;
             $('playerWrap').classList.add('has-player');
+            pollPlayer();
             setTimeout(updateResumeBtn, 400);
+            updateLiveTimer();
           },
           onStateChange: onPlayerState,
-          onError: onPlayerError
+          onError: onPlayerError,
+          onAutoplayBlocked: function () { ui.everPlayed = false; updateResumeBtn(); updateLiveTimer(); }
         }
       });
     });
@@ -287,22 +324,45 @@
     ensurePlayer(ui.currentId, false);
   }
 
-  function onPlayerState(ev) {
-    var s = ev.data;
+  // 재생 상태 하나로 모으기 — 이벤트(onStateChange)와 1초마다 읽기(getPlayerState)가 둘 다 부른다
+  function handlePlayerState(s) {
+    if (typeof s !== 'number' || s < -1 || s > 5) return;
     var prev = playerState;
+    if (s === prev) return;
     playerState = s;
     if (s === 1) ui.everPlayed = true;
-    if ((s === 2 || s === 0) && prev === 1) {
-      flushSave();
-      syncPortfolio(false, 'pause');
+    if ((s === 2 || s === 0) && prev === 1) flushSave();   // 멈추면 바로 저장 (포트폴리오로는 보내지 않는다)
+    if (s === 0 && (prev === 1 || prev === 3)) {
+      var nowMs = Date.now();
+      if (nowMs - lastEndedAt > 1500) { lastEndedAt = nowMs; onEnded(); }
     }
-    if (s === 0) onEnded();
     updateResumeBtn();
+    renderNowPlaying();
+    updateLiveTimer();
+  }
+
+  function onPlayerState(ev) { handlePlayerState(ev.data); }
+
+  // 1초마다 플레이어에게 직접 묻는다 — onStateChange 이벤트가 늦거나 빠져도 '재생 중(1)'인지 놓치지 않게.
+  // 재생 시간은 오직 YT.PlayerState.PLAYING === 1 일 때만 센다.
+  // (대기 -1 · 종료 0 · 일시정지 2 · 버퍼링 3 · 예약 5 · 카드만 누른 상태에서는 절대 세지 않는다)
+  function pollPlayer() {
+    if (!player || typeof player.getPlayerState !== 'function') return;
+    var s = null;
+    try { s = player.getPlayerState(); } catch (e) { s = null; }
+    if (typeof s === 'number' && s >= -1 && s <= 5) {
+      pb.polledState = s;
+      if (s !== playerState) handlePlayerState(s);
+    }
+  }
+
+  // 재생 중은 오직 PLAYING(1) 하나뿐 — 버퍼링·일시정지·시작 전은 모두 0초
+  function isPlayingNow() {
+    return !!player && playerState === 1;
   }
 
   function onPlayerError(ev) {
     var code = ev.data;
-    var v = videoById(ui.currentId);
     toast('이 영상은 지금 재생할 수 없어요 😢 (' + code + ') 다음 영상으로 넘어갈게요');
     var n = neighbor(1);
     if (n && n.id !== ui.currentId) playVideo(n.id);
@@ -321,20 +381,29 @@
     var v = videoById(id);
     if (!v) return;
     var now = nowDate();
-    access = C.checkAccess(state.settings, now, Date.now());
+    access = C.checkAccess(state.settings, now, Date.now(), today());
     if (!access.allowed && !opts.force) {
-      var nx = access.next;
-      toast('지금은 쉬는 시간이에요 💤' + (nx ? ' ' + nx.icon + ' ' + C.fmtKoreanTime(nx.start) + '에 다시 만나요!' : ''));
+      if (access.kind === 'cap') {
+        var cap = access.cap || C.capInfo(today(), state.settings);
+        toast('🎉 오늘 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 다 들었어요! 내일 또 만나요');
+      } else {
+        var nx = access.next;
+        toast('지금은 쉬는 시간이에요 💤' + (nx ? ' ' + nx.icon + ' ' + C.fmtKoreanTime(nx.start) + '에 다시 만나요!' : ''));
+      }
       return;
     }
     ui.currentId = id;
     ui.everPlayed = false;
+    playerState = -1;
+    pb.polledState = null;
+    playAccumMs = 0; lastTickMs = Date.now();
     state.lastVideoId = id;
     flushSave();
     ensureToday();
     renderNowPlaying();
     renderVideoList();
     ensurePlayer(id, true);
+    updateLiveTimer();
     // 플레이어가 화면 밖이면 부드럽게 올려 준다
     var wrap = $('heroCard');
     var r = wrap.getBoundingClientRect();
@@ -349,13 +418,13 @@
     if (!id) return;
     var v = videoById(id);
     var day = ensureToday();
-    var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now() });
+    var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now(), level: levelOfVideo(v) });
     dv.completed = true;
     dv.lastAt = Date.now();
     dv.title = v ? v.title : (dv.title || id);
+    dv.level = levelOfVideo(v);
     state.watched[id] = { date: todayKey(), at: Date.now() };
     flushSave();
-    syncPortfolio(false, 'ended');
     openRatePanel(id);
     renderToday();
     renderVideoList();
@@ -369,18 +438,96 @@
     }
   }
 
-  /* ── 지금 재생 중 표시 ────────────────────────────────── */
+  /* ── 지금 재생 중 표시 · 살아 움직이는 재생 타이머 ────── */
 
   function renderNowPlaying() {
     var v = ui.currentId ? videoById(ui.currentId) : null;
     $('nowTitle').textContent = v ? v.title : (ui.currentId ? titleOf(ui.currentId) : '아직 고른 영상이 없어요');
-    $('nowDot').classList.toggle('is-live', playerState === 1);
+    $('nowDot').classList.toggle('is-live', isPlayingNow());
     $('repeatBtn').setAttribute('aria-pressed', state.settings.repeat ? 'true' : 'false');
     $('repeatBtn').classList.toggle('is-on', state.settings.repeat);
     $('autoNextChk').checked = state.settings.autoNext;
+    var yt = $('openYtAppBtn');
+    if (yt) {
+      if (ui.currentId) { yt.href = C.youtubeWatchUrl(ui.currentId); yt.classList.add('is-ready'); }
+      else { yt.href = 'https://www.youtube.com/'; yt.classList.remove('is-ready'); }
+    }
+    updateExtTimerUi();
   }
 
-  /* ── 평점 ─────────────────────────────────────────────── */
+  /* ── 유튜브 앱에서 본 시간 기록 (외부 시청 타이머) ─────
+     유튜브 앱으로 열어 광고 없이 볼 때는 여기서 시작→끝내기를 눌러 시간을 남긴다.
+     시작 시각(startedAt)을 저장해 두어 앱을 오가도 실제로 흐른 시간만큼 더해진다. */
+  function extTimerState() { return (state.extTimer && state.extTimer.startedAt) ? state.extTimer : null; }
+
+  function startExtTimer() {
+    if (!ui.currentId) { toast('먼저 볼 영상을 골라 주세요'); return; }
+    state.extTimer = { date: todayKey(), videoId: ui.currentId, startedAt: Date.now() };
+    flushSave();
+    updateExtTimerUi();
+    toast('⏱ 외부 시청 시간을 재기 시작했어요 — 유튜브 앱으로 보고 오면 "끝내고 기록"을 눌러 주세요');
+  }
+
+  function stopExtTimer() {
+    var t = extTimerState();
+    if (!t) return;
+    var sec = Math.max(0, Math.round((Date.now() - t.startedAt) / 1000));
+    state.extTimer = null;
+    var added = 0;
+    if (sec > 0) added = addSecondsTo(t.videoId, sec, true, t.date);
+    flushSave();
+    updateExtTimerUi();
+    renderToday();
+    renderHeroLive();
+    renderChart();
+    updateLiveTimer();
+    if (ui.unlockedMom) { paintMaxStatus(); paintCapStatus(); }
+    toast(added > 0 ? ('✅ 외부에서 본 ' + C.fmtExact(added) + ' 를 오늘 흘려듣기에 더했어요') : '기록할 시간이 없었어요');
+  }
+
+  function toggleExtTimer() {
+    if (extTimerState()) stopExtTimer(); else startExtTimer();
+  }
+
+  function updateExtTimerUi() {
+    var btn = $('extTimerBtn');
+    var note = $('extTimerNote');
+    if (!btn) return;
+    var t = extTimerState();
+    if (t) {
+      var sec = Math.max(0, Math.round((Date.now() - t.startedAt) / 1000));
+      var txt = '⏹ 외부 시청 끝내고 기록 (' + C.fmtMMSS(sec) + ')';
+      if (btn.textContent !== txt) btn.textContent = txt;
+      btn.classList.add('is-on');
+      if (note) {
+        note.hidden = false;
+        note.textContent = '▶ 유튜브 앱에서 보는 중이에요 — 다 보면 "끝내고 기록"을 눌러 주세요 (지금 ' + C.fmtExact(sec) + ')';
+      }
+    } else {
+      if (btn.textContent !== '⏱ 외부 시청 시간 기록') btn.textContent = '⏱ 외부 시청 시간 기록';
+      btn.classList.remove('is-on');
+      if (note) { note.hidden = true; note.textContent = ''; }
+    }
+  }
+
+  function updateLiveTimer() {
+    var day = today();
+    var dv = (ui.currentId && day && day.videos) ? day.videos[ui.currentId] : null;
+    var curSec = dv ? Math.max(0, Math.round(Number(dv.seconds) || 0)) : 0;
+    var totSec = day ? Math.max(0, Math.round(Number(day.seconds) || 0)) : 0;
+    var cap = C.capInfo(day, state.settings);
+    $('ltClock').textContent = C.fmtMMSS(totSec);
+    $('ltNote').textContent = '이 영상 ' + C.fmtExact(curSec) + ' · 오늘 최대 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 중 ' + C.fmtExact(cap.remainSec) + ' 남음';
+    var dot = '⏸', txt = '대기 중', st = 'idle';
+    if (ui.currentId && isPlayingNow()) { dot = '🟢'; txt = '재생 기록 중'; st = 'playing'; }
+    else if (ui.currentId && ui.everPlayed && (playerState === 2 || playerState === 0 || playerState === 3)) { dot = '⏸'; txt = '일시정지'; st = 'paused'; }
+    $('ltDot').textContent = dot;
+    $('ltStatusText').textContent = txt;
+    $('liveTimer').setAttribute('data-state', st);
+    renderSaveButton();
+  }
+
+  /* ── 평점 · 소감 ─────────────────────────────────────── */
 
   function openRatePanel(id) {
     var v = videoById(id);
@@ -391,6 +538,7 @@
     ui.ratingStars = r && r.stars ? r.stars : 0;
     ui.ratingChip = r && r.reaction ? r.reaction : '';
     $('rateNote').value = r && r.note ? r.note : '';
+    $('rateSavedMsg').textContent = '';
     paintRateStars();
     paintRateChips();
     $('ratePanel').hidden = false;
@@ -410,22 +558,47 @@
       btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-chip') === ui.ratingChip ? 'true' : 'false');
     }
   }
-  function saveRating() {
+  // 별점·한마디·소감을 오늘 기록에 담는다 (저장은 '저장'을 누를 때 포트폴리오로 간다)
+  function saveRating(opts) {
+    opts = opts || {};
     var id = ui.ratingTarget;
-    if (!id) return;
-    if (!ui.ratingStars) { toast('별점을 먼저 눌러 주세요 ⭐'); return; }
-    var day = ensureToday();
-    day.ratings[id] = {
-      stars: ui.ratingStars, reaction: ui.ratingChip || '',
-      note: String($('rateNote').value || '').trim().slice(0, 80), updatedAt: new Date().toISOString()
+    if (!id) return false;
+    var input = {
+      stars: ui.ratingStars || 0,
+      reaction: ui.ratingChip || '',
+      note: String($('rateNote').value || '').trim().slice(0, 100)
     };
-    flushSave();
-    $('ratePanel').hidden = true;
-    toast('⭐ ' + ui.ratingStars + '점 저장! 오늘 기록에 담았어요');
-    renderToday();
-    renderVideoList();
-    if (ui.unlockedMom) renderMomScores();
-    syncPortfolio(false, 'rating');
+    if (!input.stars && !input.reaction && !input.note) {
+      if (!opts.silent) toast('별점이나 한 줄 소감을 먼저 적어 주세요 ⭐');
+      return false;
+    }
+    var day = ensureToday();
+    var prev = day.ratings[id];
+    var same = prev && (prev.stars || 0) === input.stars && (prev.reaction || '') === input.reaction && (prev.note || '') === input.note;
+    if (!same) {
+      day.ratings[id] = { stars: input.stars, reaction: input.reaction, note: input.note, updatedAt: new Date().toISOString() };
+      flushSave();
+      renderToday();
+      renderVideoList();
+      if (ui.unlockedMom) renderMomScores();
+    }
+    if (!opts.keepOpen) $('ratePanel').hidden = true;
+    var bits = [];
+    if (input.stars) bits.push('⭐' + input.stars + '점');
+    if (input.reaction) bits.push(input.reaction);
+    if (input.note) bits.push('“' + input.note + '”');
+    if (opts.silent) {
+      $('rateSavedMsg').textContent = '저장됨 ✓ ' + bits.join(' · ');
+    } else {
+      $('rateSavedMsg').textContent = '';
+      toast((input.stars ? '⭐ ' + input.stars + '점' : '✏️ 소감') + ' 저장! 오늘 기록에 담았어요');
+    }
+    return true;
+  }
+  function scheduleRateAutoSave() {
+    clearTimeout(ui.rateSaveTimer);
+    if ($('ratePanel').hidden) return;
+    ui.rateSaveTimer = setTimeout(function () { saveRating({ silent: true, keepOpen: true }); }, 700);
   }
 
   /* ── 오늘 본 영상 · 차트 ──────────────────────────────── */
@@ -457,21 +630,23 @@
       if (r && r.stars) { starSum += r.stars; starN++; }
     });
     var avg = starN ? (starSum / starN).toFixed(1) : '';
-    $('todaySummary').textContent = '오늘 본 영상 ' + ids.length + '편 · 총 ' + C.fmtMinutesText(total) +
+    $('todaySummary').textContent = '오늘 본 영상 ' + ids.length + '편 · 총 ' + C.fmtExact(total) +
       (avg ? ' · 평균 ⭐' + avg : ' · 아직 평점 없음');
     $('todayList').innerHTML = ids.map(function (id) {
       var dv = day.videos[id];
       var r = day.ratings[id];
       var title = dv.title || titleOf(id) || id;
+      var lv = C.levelOf(dv.level);
+      var tag = lv === 'ADD' ? '' : '<span class="ti-lv">' + esc(C.levelTag(lv)) + '</span> ';
       var stars = r && r.stars ? new Array(r.stars + 1).join('⭐') + ' ' + r.stars : '';
       var extra = [];
       if (r && r.reaction) extra.push(r.reaction);
-      if (r && r.note) extra.push(r.note);
+      if (r && r.note) extra.push('“' + r.note + '”');
       return '<li class="today-item" data-tid="' + id + '">' +
-        '<div class="ti-main"><strong>' + esc(title) + '</strong>' +
-        '<span class="ti-meta">' + C.fmtMinutesText(dv.seconds) + (dv.completed ? ' · 끝까지 봄' : '') + (extra.length ? ' · ' + esc(extra.join(' · ')) : '') + '</span></div>' +
+        '<div class="ti-main"><strong>' + tag + esc(title) + '</strong>' +
+        '<span class="ti-meta">' + C.fmtExact(dv.seconds) + (dv.completed ? ' · 끝까지 봄' : '') + (extra.length ? ' · ' + esc(extra.join(' · ')) : '') + '</span></div>' +
         '<div class="ti-right">' + (stars ? '<span class="ti-stars" aria-label="별점 ' + r.stars + '점">' + stars + '</span>' : '') +
-        '<button type="button" class="btn tiny" data-rate="' + id + '">' + (r && r.stars ? '⭐ 바꾸기' : '⭐ 평점 남기기') + '</button></div></li>';
+        '<button type="button" class="btn tiny" data-rate="' + id + '">' + (r && (r.stars || r.reaction || r.note) ? '⭐ 바꾸기' : '⭐ 평점·소감') + '</button></div></li>';
     }).join('');
     renderSyncStatus();
   }
@@ -495,15 +670,15 @@
       var h = c.sec > 0 ? Math.max(8, Math.round(c.sec / maxSec * 100)) : 0;
       var wd = '일월화수목금토'.charAt(c.d.getDay());
       var val = c.sec >= 60 ? Math.round(c.sec / 60) + '분' : (c.sec > 0 ? Math.round(c.sec) + '초' : '');
-      return '<div class="ch-col' + (idx === 6 ? ' is-today' : '') + '" title="' + c.k + ' · ' + C.fmtMinutesText(c.sec) + '">' +
+      return '<div class="ch-col' + (idx === 6 ? ' is-today' : '') + '" title="' + c.k + ' · ' + C.fmtExact(c.sec) + '">' +
         '<span class="ch-val">' + val + '</span>' +
         '<div class="ch-barwrap"><i class="ch-bar" style="height:' + h + '%"></i></div>' +
         '<span class="ch-day">' + wd + '</span></div>';
     }).join('');
-    $('chartTotal').textContent = '7일 합계 ' + C.fmtMinutesText(week);
+    $('chartTotal').textContent = '7일 합계 ' + C.fmtExact(week);
   }
 
-  /* ── 포트폴리오 연동 상태 ─────────────────────────────── */
+  /* ── 포트폴리오 저장 (누를 때만!) ────────────────────── */
 
   function currentRecord() {
     var date = todayKey();
@@ -522,13 +697,15 @@
     try { res = C.syncPortfolio(localStorage, rec); } catch (e) { res = { ok: false, reason: 'error' }; }
     if (res && res.ok) {
       state.sync = { at: Date.now(), date: date, mode: res.mode };
-      lastAutoSync = Date.now();
       flushSave();
     }
     renderSyncStatus();
+    refreshBridgeLinks(true);
     if (manual) {
-      if (res && res.ok) toast(res.mode === 'updated' ? '✅ 포트폴리오 기록을 새로 고쳤어요' : '📨 포트폴리오로 보냈어요 · 포트폴리오를 열면 반영돼요');
-      else toast('포트폴리오에 보내지 못했어요');
+      if (res && res.ok) {
+        var n = rec.items ? rec.items.length : 1;
+        toast('✅ 포트폴리오에 저장했어요 (영상 ' + n + '편 · 총 ' + C.fmtExact(rec.totalSeconds) + ')');
+      } else toast('포트폴리오에 저장하지 못했어요');
     }
     return res;
   }
@@ -540,6 +717,70 @@
     if (el) { el.textContent = st.text; el.className = 'sync-badge is-' + st.code; el.setAttribute('data-code', st.code); }
     var mel = $('mwSyncStatus');
     if (mel) mel.textContent = st.text;
+    refreshBridgeLinks(false);
+    renderSaveButton();
+  }
+
+  function refreshBridgeLinks(force) {
+    var rec = currentRecord();
+    var url = rec ? C.buildImportUrl(rec) : PORTFOLIO_URL;
+    if (!force && url === lastBridgeUrl) return;
+    lastBridgeUrl = url;
+    ['openSyncBtn', 'mwOpenSync'].forEach(function (id) {
+      var a = $(id);
+      if (a) a.setAttribute('href', url);
+    });
+  }
+
+  function renderSaveButton() {
+    var btn = $('syncNowBtn');
+    if (!btn) return;
+    var rec = currentRecord();
+    if (rec) {
+      var n = rec.items ? rec.items.length : 1;
+      var sec = rec.totalSeconds != null ? rec.totalSeconds : rec.minutes * 60;
+      var txt = '📤 오늘 기록 포트폴리오에 저장 · 영상 ' + n + '편 · 총 ' + C.fmtExact(sec);
+      if (btn.textContent !== txt) btn.textContent = txt;
+    } else if (btn.textContent !== '📤 오늘 기록 포트폴리오에 저장') {
+      btn.textContent = '📤 오늘 기록 포트폴리오에 저장';
+    }
+  }
+
+  // 저장 미리보기 — 합산 시간·[JD] 배지·별점·한마디·소감을 보여 주고 확인을 받는다
+  function paintSavePanel(rec) {
+    var n = rec.items ? rec.items.length : 1;
+    var sec = rec.totalSeconds != null ? rec.totalSeconds : rec.minutes * 60;
+    var h = Math.floor(rec.minutes / 60), m = rec.minutes % 60;
+    $('saveSummary').textContent = '영상 ' + n + '편 · 합산 ' + C.fmtExact(sec) + ' → 포트폴리오 시간 ' + (h ? h + '시간 ' : '') + m + '분' + (rec.score !== '' ? ' · 평균 ⭐' + rec.score : '');
+    $('saveList').innerHTML = (rec.items || []).map(function (it) {
+      var bits = [C.fmtExact(it.seconds)];
+      if (it.stars) bits.push('⭐' + it.stars);
+      if (it.reaction) bits.push(it.reaction);
+      if (it.note) bits.push('소감: ' + it.note);
+      return '<li class="sp-item"><span class="sp-lv">' + esc(C.levelTag(it.level)) + '</span> <b>' + esc(it.title) + '</b>' +
+        '<span class="sp-meta">' + esc(bits.join(' · ')) + '</span></li>';
+    }).join('');
+    var warn = $('saveWarn');
+    if (sec < 60) {
+      warn.hidden = false;
+      warn.textContent = '⚠️ 오늘 본 시간이 ' + C.fmtExact(sec) + '밖에 안 돼요. 1분이 안 되면 포트폴리오의 시간 칸(h/m)에 0분으로 들어가요. 그래도 저장할까요?';
+    } else {
+      warn.hidden = true;
+      warn.textContent = '';
+    }
+  }
+
+  function openSavePanel() {
+    var rec = currentRecord();
+    if (!rec) { toast('오늘 본 영상이 아직 없어요 — 영상을 보고 나서 저장해 주세요'); return; }
+    paintSavePanel(rec);
+    $('savePanel').hidden = false;
+    try { $('savePanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* 무시 */ }
+  }
+  function closeSavePanel() { $('savePanel').hidden = true; }
+  function confirmSavePanel() {
+    var res = syncPortfolio(true, 'manual');
+    if (res && res.ok) closeSavePanel();
   }
 
   /* ── 목록 그리기 ──────────────────────────────────────── */
@@ -569,7 +810,7 @@
       var fav = !!state.favorites[v.id];
       var r = latest[v.id];
       var isCur = v.id === ui.currentId;
-      var stars = r ? new Array(r.stars + 1).join('⭐') : '';
+      var stars = r && r.stars ? new Array(r.stars + 1).join('⭐') : '';
       return '<article class="vcard' + (isCur ? ' is-current' : '') + (watched ? ' is-watched' : '') + '" data-id="' + v.id + '">' +
         '<button type="button" class="vcard-main" data-play="' + v.id + '" aria-label="' + esc(v.title) + ' 재생">' +
           '<span class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg" alt="" width="320" height="180">' +
@@ -598,16 +839,17 @@
       state.watched[id] = { date: todayKey(), at: Date.now() };
       var v = videoById(id);
       var day = ensureToday();
-      var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now() });
+      var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now(), level: levelOfVideo(v) });
       dv.completed = true;
       dv.lastAt = Date.now();
       dv.title = v ? v.title : (dv.title || id);
+      dv.level = levelOfVideo(v);
     }
     flushSave();
     renderVideoList();
     renderPills();
     renderToday();
-    syncPortfolio(false, 'watched');
+    updateLiveTimer();
   }
 
   function toggleFav(id) {
@@ -625,11 +867,17 @@
     document.body.classList.add('modal-open');
   }
   function closeModal() {
+    // 목표·최대 칸을 고쳐 놓고 '저장'을 안 누른 채 닫아도, 적어 둔 값은 그대로 반영한다
+    if ($('momModal') && !$('momModal').hidden) {
+      applyGoalInputs(true);
+      applyMaxInputs(true);
+    }
     $('modalBackdrop').hidden = true;
     $('pinModal').hidden = true;
     $('momModal').hidden = true;
     document.body.classList.remove('modal-open');
     ui.unlockedMom = false;
+    renderHeroLive();
   }
 
   function openPin() {
@@ -678,7 +926,13 @@
     $('mwAfternoonOn').checked = wa.enabled !== false;
     $('mwAfternoonStart').value = wa.start; $('mwAfternoonEnd').value = wa.end;
     $('mgMorning').value = wm.goalMin; $('mgAfternoon').value = wa.goalMin;
+    $('mxDaily').value = s.maxDailyMin;
+    $('mwYtHostYoutube').checked = s.ytHost !== 'nocookie';
+    $('mwYtHostNocookie').checked = s.ytHost === 'nocookie';
     paintGoalTotal();
+    paintGoalStatus();
+    paintMaxStatus();
+    paintCapStatus();
     paintWindowPreview();
     renderUnlockStatus();
     renderMomList();
@@ -687,10 +941,90 @@
     renderPills();
   }
 
+  // YouTube 재생 호스트 바꾸기 — 플레이어를 새 호스트로 다시 만든다
+  function applyYtHost(v) {
+    var host = v === 'nocookie' ? 'nocookie' : 'youtube';
+    state.settings.ytHost = host;
+    flushSave();
+    $('mwYtHostYoutube').checked = host === 'youtube';
+    $('mwYtHostNocookie').checked = host === 'nocookie';
+    if (player) {
+      try { player.destroy(); } catch (e) { /* 무시 */ }
+      player = null; playerState = -1; pb.polledState = null; ui.everPlayed = false;
+      // destroy() 가 iframe(#playerMount)을 통째로 지우므로 플레이어 자리를 다시 만들어 둔다
+      if (!$('playerMount')) {
+        var d = document.createElement('div');
+        d.id = 'playerMount'; d.className = 'player-mount';
+        var ratio = document.querySelector('#playerWrap .player-ratio');
+        if (ratio) ratio.insertBefore(d, ratio.firstChild);
+      }
+      $('playerWrap').classList.remove('has-player');
+      $('playerPlaceholder').hidden = !!(ui.currentId);
+      if (ui.currentId && access && access.allowed) ensurePlayer(ui.currentId, false);
+    }
+    $('mwYtHostMsg').textContent = host === 'nocookie'
+      ? '✅ 프라이버시 모드(youtube-nocookie.com)로 바꿨어요 — 프리미엄이어도 광고가 나올 수 있어요'
+      : '✅ YouTube 프리미엄 호환 모드(youtube.com)로 바꿨어요';
+    toast(host === 'nocookie' ? '🛡 프라이버시 모드로 바꿨어요' : '▶ YouTube 프리미엄 호환 모드로 바꿨어요');
+    updateLiveTimer();
+  }
+
   function paintGoalTotal() {
     var a = Math.max(0, Math.round(Number($('mgMorning').value) || 0));
     var b = Math.max(0, Math.round(Number($('mgAfternoon').value) || 0));
     $('mgTotal').textContent = '오늘 합계: ' + (a + b) + '분 (오전 ' + a + '분 + 오후 ' + b + '분)';
+  }
+  function paintGoalStatus() {
+    var el = $('mgStatus');
+    if (!el) return;
+    var g = C.goalInfo(today(), state.settings);
+    el.textContent = '지금 적용된 오늘 목표: ' + g.goalMin + '분' + (g.parts.length ? ' (' + g.parts.join(' + ') + ')' : '') + ' · 오늘 ' + C.fmtExact(g.doneSec) + ' 봄';
+  }
+  function paintMaxStatus() {
+    var el = $('mxStatus');
+    if (!el) return;
+    var cap = C.capInfo(today(), state.settings);
+    el.textContent = '지금 적용된 하루 최대: ' + cap.maxMin + '분 (' + C.fmtKoreanLeft(cap.maxMin * 60) + ')' + (cap.extraMin ? ' + 오늘 더 연 ' + cap.extraMin + '분 = ' + cap.capMin + '분' : '') + ' · 오늘 ' + C.fmtExact(cap.usedSec) + ' 봄';
+  }
+  function paintCapStatus() {
+    var el = $('capStatus');
+    if (!el) return;
+    var cap = C.capInfo(today(), state.settings);
+    el.textContent = cap.reached
+      ? '오늘 한도(' + C.fmtKoreanLeft(cap.capMin * 60) + ')를 다 들었어요 — 더 열어 주면 이어서 볼 수 있어요'
+      : '오늘 최대 ' + C.fmtKoreanLeft(cap.capMin * 60) + ' 중 ' + C.fmtExact(cap.usedSec) + ' 들었어요 · ' + C.fmtExact(cap.remainSec) + ' 남음';
+  }
+
+  // 목표 저장 — 값을 state에 담고 localStorage에 바로 쓰고, 홈 화면(목표 글자·진행 막대·남은 시간)을 즉시 다시 그린다
+  function applyGoalInputs(silent) {
+    var a = Math.min(240, Math.max(0, Math.round(Number($('mgMorning').value) || 0)));
+    var b = Math.min(240, Math.max(0, Math.round(Number($('mgAfternoon').value) || 0)));
+    state.settings.windows[0].goalMin = a;
+    state.settings.windows[1].goalMin = b;
+    flushSave();
+    paintGoalTotal();
+    paintGoalStatus();
+    renderHeroLive();
+    renderChart();
+    if (!silent) {
+      $('mgMsg').textContent = '✅ 오늘 목표 ' + (a + b) + '분으로 저장했어요 (오전 ' + a + '분 + 오후 ' + b + '분)';
+      toast('🎯 오늘 목표 ' + (a + b) + '분으로 저장했어요');
+    }
+  }
+
+  function applyMaxInputs(silent) {
+    var m = Math.min(240, Math.max(30, Math.round(Number($('mxDaily').value) || 80)));
+    $('mxDaily').value = m;
+    state.settings.maxDailyMin = m;
+    flushSave();
+    paintMaxStatus();
+    paintCapStatus();
+    renderHeroLive();
+    renderChart();
+    if (!silent) {
+      $('mxMsg').textContent = '✅ 하루 최대 ' + m + '분 (' + C.fmtKoreanLeft(m * 60) + ')으로 저장했어요';
+      toast('⏳ 하루 최대 ' + m + '분으로 저장했어요');
+    }
   }
 
   // 시간표가 실제로 몇 시에 열고 닫는지 — '오전 11:00 ~ 오후 5:00' 처럼 오전·오후를 바르게 붙여 보여 준다.
@@ -705,10 +1039,11 @@
   }
 
   function renderUnlockStatus() {
-    var a = C.checkAccess(state.settings, nowDate(), Date.now());
+    var a = C.checkAccess(state.settings, nowDate(), Date.now(), today());
     var txt;
-    if (a.kind === 'window') txt = '지금은 ' + a.window.label + ' 시간(' + C.fmtKoreanRange(a.window.start, a.window.end) + ')이라 그대로 볼 수 있어요 · 남은 시간 ' + C.fmtClock(a.window.remainSec);
-    else if (a.kind === 'unlock') txt = '🔓 엄마가 열어 줬어요 · ' + (a.unlock.mode === 'always' ? '항상 열기' : '남은 시간 ' + C.fmtClock(a.unlock.remainSec));
+    if (a.kind === 'cap') txt = '🎉 오늘 ' + C.fmtKoreanLeft(a.cap.capMin * 60) + ' 다 들었어요 — 내일 또 만나요. 오늘만 더 열려면 아래 "더 열기"를 누르세요';
+    else if (a.kind === 'window') txt = '지금은 ' + a.window.label + ' 시간(' + C.fmtKoreanRange(a.window.start, a.window.end) + ')이라 그대로 볼 수 있어요 · 남은 시간 ' + C.fmtClock(a.remainSec);
+    else if (a.kind === 'unlock') txt = '🔓 엄마가 열어 줬어요 · ' + (a.unlock.mode === 'always' ? '항상 열기' : '남은 시간 ' + C.fmtClock(a.remainSec));
     else txt = '💤 지금은 쉬는 시간이에요' + (a.next ? ' · 다음 열림 ' + a.next.icon + ' ' + C.fmtKoreanTime(a.next.start) + ' (' + C.fmtKoreanLeft(a.next.inSec) + ' 뒤)' : '');
     $('unlockStatus').textContent = txt;
     $('unlockAlways').textContent = (state.settings.unlock && state.settings.unlock.mode === 'always') ? '항상 열기 끄기' : '항상 열기';
@@ -720,6 +1055,37 @@
     renderUnlockStatus();
     renderHeroLive();
     renderVideoList();
+  }
+
+  function addExtraCap(min) {
+    var day = ensureToday();
+    day.extraMin = Math.min(300, (Number(day.extraMin) || 0) + min);
+    flushSave();
+    paintMaxStatus();
+    paintCapStatus();
+    renderHeroLive();
+    renderUnlockStatus();
+    toast('⏱ 오늘 ' + min + '분 더 열었어요 — 오늘 최대 ' + C.fmtKoreanLeft(C.capInfo(day, state.settings).capMin * 60));
+  }
+
+  function addManualTime() {
+    var m = Math.min(180, Math.max(1, Math.round(Number($('wmManualMin').value) || 0)));
+    if (!m) { $('wmManualMsg').textContent = '더할 분을 1분 이상 적어 주세요.'; return; }
+    var note = String($('wmManualNote').value || '').trim().slice(0, 60);
+    var day = ensureToday();
+    var id = 'manual-' + Date.now();
+    day.videos[id] = { seconds: m * 60, title: note || '직접 추가한 흘려듣기', level: 'ADD', manual: true, completed: false, firstAt: Date.now(), lastAt: Date.now() };
+    day.seconds = (Number(day.seconds) || 0) + m * 60;
+    flushSave();
+    $('wmManualNote').value = '';
+    $('wmManualMsg').textContent = '✅ 오늘 흘려듣기에 ' + m + '분 더했어요 · 오늘 총 ' + C.fmtExact(day.seconds);
+    toast('⏱ 오늘 흘려듣기에 ' + m + '분 더했어요');
+    renderToday();
+    renderHeroLive();
+    renderChart();
+    paintMaxStatus();
+    paintCapStatus();
+    renderUnlockStatus();
   }
 
   function renderMomList() {
@@ -743,14 +1109,14 @@
     var latest = C.latestRatings(state);
     var ids = Object.keys(latest);
     if (!ids.length) { $('mwScores').innerHTML = '<p class="mom-hint">아직 평점을 남긴 영상이 없어요.</p>'; return; }
-    var sum = 0;
-    ids.forEach(function (id) { sum += latest[id].stars; });
-    var avg = (sum / ids.length).toFixed(1);
-    ids.sort(function (a, b) { return latest[b].stars - latest[a].stars || String(latest[b].date).localeCompare(String(latest[a].date)); });
-    $('mwScores').innerHTML = '<p class="mom-status">평점 남긴 영상 ' + ids.length + '편 · 평균 ⭐' + avg + '</p>' +
+    var sum = 0, sn = 0;
+    ids.forEach(function (id) { if (latest[id].stars) { sum += latest[id].stars; sn++; } });
+    var avg = sn ? (sum / sn).toFixed(1) : '';
+    ids.sort(function (a, b) { return (latest[b].stars || 0) - (latest[a].stars || 0) || String(latest[b].date).localeCompare(String(latest[a].date)); });
+    $('mwScores').innerHTML = '<p class="mom-status">평점 남긴 영상 ' + ids.length + '편' + (avg ? ' · 평균 ⭐' + avg : '') + '</p>' +
       ids.map(function (id) {
         var r = latest[id];
-        return '<div class="mws-row"><span class="mws-stars">' + new Array(r.stars + 1).join('⭐') + '</span>' +
+        return '<div class="mws-row"><span class="mws-stars">' + (r.stars ? new Array(r.stars + 1).join('⭐') : '✏️') + '</span>' +
           '<span class="mws-title">' + esc(titleOf(id) || id) + '</span>' +
           '<span class="mws-meta">' + esc(r.date) + (r.reaction ? ' · ' + esc(r.reaction) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</span></div>';
       }).join('');
@@ -810,12 +1176,14 @@
       if (!out.days[k]) { out.days[k] = inc.days[k]; return; }
       var a = out.days[k], b = inc.days[k];
       a.seconds = Math.max(Number(a.seconds) || 0, Number(b.seconds) || 0);
+      a.extraMin = Math.max(Number(a.extraMin) || 0, Number(b.extraMin) || 0);
       Object.keys(b.videos || {}).forEach(function (id) {
         var x = a.videos[id], y = b.videos[id];
         if (!x) { a.videos[id] = y; return; }
         x.seconds = Math.max(Number(x.seconds) || 0, Number(y.seconds) || 0);
         x.completed = !!(x.completed || y.completed);
         x.title = x.title || y.title;
+        x.level = x.level || y.level;
       });
       Object.keys(b.ratings || {}).forEach(function (id) {
         var x = a.ratings[id], y = b.ratings[id];
@@ -841,7 +1209,7 @@
         var inc = C.normalizeState(raw);
         state = mergeStates(state, inc);
         flushSave();
-        renderMom(); renderPills(); renderVideoList(); renderToday(); renderChart(); renderHeroLive(); renderNowPlaying();
+        renderMom(); renderPills(); renderVideoList(); renderToday(); renderChart(); renderHeroLive(); renderNowPlaying(); updateLiveTimer();
         $('backupMsg').textContent = '✅ 불러왔어요 — 기록 ' + Object.keys(inc.days).length + '일 · 추가 영상 ' + inc.customVideos.length + '개';
       } catch (e) { $('backupMsg').textContent = '백업 파일을 읽지 못했어요. 이 앱에서 내보낸 JSON인지 확인해 주세요.'; }
     };
@@ -878,31 +1246,40 @@
       if (!ui.currentId) { toast('먼저 볼 영상을 골라 주세요'); return; }
       var id = ui.currentId, v = videoById(id);
       var day = ensureToday();
-      var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now() });
-      dv.completed = true; dv.lastAt = Date.now(); dv.title = v ? v.title : dv.title;
+      var dv = day.videos[id] || (day.videos[id] = { seconds: 0, title: v ? v.title : id, firstAt: Date.now(), level: levelOfVideo(v) });
+      dv.completed = true; dv.lastAt = Date.now(); dv.title = v ? v.title : dv.title; dv.level = levelOfVideo(v);
       state.watched[id] = { date: todayKey(), at: Date.now() };
       flushSave();
       openRatePanel(id);
-      renderToday(); renderVideoList(); renderPills();
-      syncPortfolio(false, 'done');
-      toast('✅ 오늘 본 영상으로 적었어요. 어땠는지 별점도 남겨요!');
+      renderToday(); renderVideoList(); renderPills(); updateLiveTimer();
+      toast('✅ 오늘 본 영상으로 적었어요. 어땠는지 별점·소감도 남겨요!');
     });
     $('autoNextChk').addEventListener('change', function () {
       state.settings.autoNext = !!$('autoNextChk').checked;
       flushSave();
     });
-    $('syncNowBtn').addEventListener('click', function () { syncPortfolio(true, 'manual'); });
+
+    // 포트폴리오 저장 — 누를 때만 확인 창을 열고, 확인하면 합산 기록을 보낸다
+    $('syncNowBtn').addEventListener('click', function () { openSavePanel(); });
+    $('saveClose').addEventListener('click', closeSavePanel);
+    $('saveCancel').addEventListener('click', closeSavePanel);
+    $('saveConfirm').addEventListener('click', confirmSavePanel);
+    $('openSyncBtn').addEventListener('click', function () { syncPortfolio(false, 'bridge'); });
     $('resumeBtn').addEventListener('click', function () { try { player.playVideo(); } catch (e) { /* 무시 */ } });
     $('rateClose').addEventListener('click', function () { $('ratePanel').hidden = true; });
     $('rateStars').addEventListener('click', function (e) {
       var b = e.target.closest('.rate-star'); if (!b) return;
       ui.ratingStars = Number(b.getAttribute('data-star')); paintRateStars();
+      saveRating({ silent: true, keepOpen: true });
     });
     $('rateChips').addEventListener('click', function (e) {
       var b = e.target.closest('.chip'); if (!b) return;
       var c = b.getAttribute('data-chip');
       ui.ratingChip = ui.ratingChip === c ? '' : c; paintRateChips();
+      saveRating({ silent: true, keepOpen: true });
     });
+    $('rateNote').addEventListener('input', scheduleRateAutoSave);
+    $('rateNote').addEventListener('change', function () { saveRating({ silent: true, keepOpen: true }); });
     $('rateSave').addEventListener('click', function () { saveRating(); });
 
     // 오늘 목록의 평점 버튼
@@ -965,26 +1342,41 @@
       });
     });
 
-    // 목표 저장
-    $('mgMorning').addEventListener('input', paintGoalTotal);
-    $('mgAfternoon').addEventListener('input', paintGoalTotal);
+    // 목표·최대 시간 — 프리셋을 누르거나 값을 고치면 곧바로 저장되고 홈 화면에 반영된다
+    ['mgMorning', 'mgAfternoon'].forEach(function (id) {
+      $(id).addEventListener('input', paintGoalTotal);
+      $(id).addEventListener('change', function () { applyGoalInputs(false); });
+    });
+    $('mgSave').addEventListener('click', function () { applyGoalInputs(false); });
+    $('mxDaily').addEventListener('change', function () { applyMaxInputs(false); });
+    $('mxSave').addEventListener('click', function () { applyMaxInputs(false); });
     $('momModal').addEventListener('click', function (e) {
       var b = e.target.closest('.ge-presets button'); if (!b) return;
       var box = b.closest('.ge-presets');
+      if (box.getAttribute('data-max') === 'daily') {
+        $('mxDaily').value = b.getAttribute('data-min');
+        applyMaxInputs(false);
+        return;
+      }
       var target = box.getAttribute('data-goal') === 'morning' ? $('mgMorning') : $('mgAfternoon');
       target.value = b.getAttribute('data-min');
       paintGoalTotal();
+      applyGoalInputs(false);   // 누르는 즉시 저장·반영 (닫기만 해도 반영되게)
     });
-    $('mgSave').addEventListener('click', function () {
-      var a = Math.min(240, Math.max(0, Math.round(Number($('mgMorning').value) || 0)));
-      var b = Math.min(240, Math.max(0, Math.round(Number($('mgAfternoon').value) || 0)));
-      state.settings.windows[0].goalMin = a;
-      state.settings.windows[1].goalMin = b;
-      flushSave();
-      paintGoalTotal();
-      toast('🎯 목표를 저장했어요 (오전 ' + a + '분 · 오후 ' + b + '분)');
-      renderHeroLive(); renderChart();
+    ['mwYtHostYoutube', 'mwYtHostNocookie'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        if ($(id).checked) applyYtHost($(id).value);
+      });
     });
+    $('extTimerBtn').addEventListener('click', toggleExtTimer);
+    $('capAdd30').addEventListener('click', function () { addExtraCap(30); });
+    $('capAdd60').addEventListener('click', function () { addExtraCap(60); });
+    $('capResetExtra').addEventListener('click', function () {
+      var day = ensureToday(); day.extraMin = 0; flushSave();
+      paintMaxStatus(); paintCapStatus(); renderHeroLive(); renderUnlockStatus();
+      toast('오늘 더 연 시간을 취소했어요');
+    });
+    $('wmManualAdd').addEventListener('click', addManualTime);
 
     // 영상 추가
     $('addFetch').addEventListener('click', function () {
@@ -1037,14 +1429,16 @@
     $('resetToday').addEventListener('click', function () {
       if (!window.confirm('오늘 들은 시간과 시청 완료를 지울까요? 평점은 남아요.')) return;
       var k = todayKey();
-      if (state.days[k]) { state.days[k].seconds = 0; state.days[k].videos = {}; }
+      if (state.days[k]) { state.days[k].seconds = 0; state.days[k].extraMin = 0; state.days[k].videos = {}; }
       flushSave();
-      renderToday(); renderHeroLive(); renderChart(); renderVideoList(); renderPills();
+      renderToday(); renderHeroLive(); renderChart(); renderVideoList(); renderPills(); updateLiveTimer();
+      paintMaxStatus(); paintCapStatus();
       toast('오늘 타이머를 초기화했어요');
     });
 
-    // 포트폴리오 지금 보내기
-    $('mwSyncNow').addEventListener('click', function () { syncPortfolio(true, 'manual'); });
+    // 포트폴리오 — 엄마 관리에서 합산 저장 / 링크로 열며 동기화
+    $('mwSyncNow').addEventListener('click', function () { confirmSavePanel(); });
+    $('mwOpenSync').addEventListener('click', function () { syncPortfolio(false, 'bridge'); });
 
     // 미리보기 시각 끄기
     $('previewClear').addEventListener('click', function () {
@@ -1055,10 +1449,10 @@
       } catch (e) { location.href = location.pathname; }
     });
 
-    // 탭 닫기·숨기기 전에 저장 + 포트폴리오로 보내기
-    window.addEventListener('pagehide', function () { flushSave(); syncPortfolio(false, 'pagehide'); });
+    // 탭 닫기·숨기기 전에 이 기기에만 저장한다 (포트폴리오로는 보내지 않음 — 저장은 버튼으로만)
+    window.addEventListener('pagehide', function () { flushSave(); });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') { flushSave(); syncPortfolio(false, 'hidden'); }
+      if (document.visibilityState === 'hidden') flushSave();
     });
     window.addEventListener('beforeunload', function () { flushSave(); });
   }
@@ -1067,29 +1461,58 @@
 
   function tick() {
     var now = nowDate();
+    if (player) pollPlayer();
     renderHeroLive();
-    if (playerState === 1 && ui.currentId && access && access.allowed) {
-      addPlaySeconds(1);
+    if (isPlayingNow() && ui.currentId && access && access.allowed) {
+      var nowMs = Date.now();
+      var dt = lastTickMs ? (nowMs - lastTickMs) : 1000;
+      if (dt < 0) dt = 0;
+      if (dt > 3000) dt = 1000;     // 탭이 잠들었다 깨어난 경우 그 사이는 세지 않는다
+      playAccumMs += dt;
+      var whole = Math.floor(playAccumMs / 1000);
+      if (whole > 0) { playAccumMs -= whole * 1000; addPlaySeconds(whole); }
       $('nowDot').classList.toggle('is-live', true);
-      if (Date.now() - lastAutoSync > 90000) syncPortfolio(false, 'auto');
+    } else {
+      playAccumMs = 0;
+      $('nowDot').classList.toggle('is-live', isPlayingNow());
     }
-    if (Date.now() - lastPersist > 8000) flushSave();
-    if (ui.unlockedMom) { renderUnlockStatus(); }
+    lastTickMs = Date.now();
+    if (Date.now() - lastPersist > 5000) flushSave();   // 5초마다 localStorage에 저장 (아이폰 전환·잠금 대비)
+    updateLiveTimer();
+    updateExtTimerUi();
+    if (ui.unlockedMom) { renderUnlockStatus(); paintGoalStatus(); paintMaxStatus(); paintCapStatus(); }
   }
 
-  // 실제 재생(PLAYING) 중에만 불린다 — 오늘·영상별 재생 시간을 1초씩 늘린다
+  // 실제 재생 중(PLAYING=1)에만 불린다 — 오늘·영상별 재생 시간을 초 단위로 늘린다 (하루 최대를 넘지 않게)
   function addPlaySeconds(n) {
     if (!ui.currentId) return;
+    addSecondsTo(ui.currentId, n, false, null);
+  }
+
+  // 영상 하나에 초를 더한다 (하루 최대 한도 안에서만). external=true 면 '유튜브 앱에서 본 시간'
+  function addSecondsTo(videoId, n, external, dateKey) {
+    if (!videoId) return 0;
     n = Math.max(0, Math.round(Number(n) || 0));
-    if (!n) return;
-    var day = ensureToday();
-    var v = videoById(ui.currentId);
-    var dv = day.videos[ui.currentId];
-    if (!dv) dv = day.videos[ui.currentId] = { seconds: 0, title: v ? v.title : ui.currentId, firstAt: Date.now() };
-    day.seconds = (Number(day.seconds) || 0) + n;
-    dv.seconds = (Number(dv.seconds) || 0) + n;
+    if (!n) return 0;
+    var k = dateKey || todayKey();
+    var day = state.days[k];
+    if (!day) day = state.days[k] = { seconds: 0, extraMin: 0, videos: {}, ratings: {} };
+    if (!day.videos) day.videos = {};
+    if (!day.ratings) day.ratings = {};
+    var cap = C.capInfo(day, state.settings);
+    var room = Math.max(0, cap.capSec - (Number(day.seconds) || 0));
+    if (room <= 0) return 0;
+    var add = Math.min(n, room);
+    var v = videoById(videoId);
+    var dv = day.videos[videoId];
+    if (!dv) dv = day.videos[videoId] = { seconds: 0, title: v ? v.title : videoId, firstAt: Date.now(), level: levelOfVideo(v) };
+    day.seconds = (Number(day.seconds) || 0) + add;
+    dv.seconds = (Number(dv.seconds) || 0) + add;
     dv.lastAt = Date.now();
-    dv.title = v ? v.title : (dv.title || ui.currentId);
+    dv.title = v ? v.title : (dv.title || videoId);
+    dv.level = levelOfVideo(v);
+    if (external) dv.external = true;
+    return add;
   }
 
   /* ── 시작 ─────────────────────────────────────────────── */
@@ -1108,6 +1531,10 @@
     renderChart();
     renderNowPlaying();
     renderHeroLive();
+    updateLiveTimer();
+    updateExtTimerUi();
+    refreshBridgeLinks(true);
+    lastTickMs = Date.now();
     if (ui.currentId && access && access.allowed) cueCurrent();
     setInterval(tick, 1000);
 
@@ -1130,6 +1557,18 @@
     syncPortfolio: syncPortfolio,
     currentRecord: currentRecord,
     openRatePanel: openRatePanel,
-    addPlaySeconds: addPlaySeconds
+    addPlaySeconds: addPlaySeconds,
+    handleState: handlePlayerState,
+    openSavePanel: openSavePanel,
+    confirmSavePanel: confirmSavePanel,
+    applyGoalInputs: applyGoalInputs,
+    applyMaxInputs: applyMaxInputs,
+    addExtraCap: addExtraCap,
+    addManualTime: addManualTime,
+    startExtTimer: startExtTimer,
+    stopExtTimer: stopExtTimer,
+    applyYtHost: applyYtHost,
+    player: function () { return player; },
+    buildImportUrl: function (rec) { return C.buildImportUrl(rec || currentRecord()); }
   };
 })();
