@@ -1,14 +1,14 @@
 /* 오프라인에서도 열리도록 핵심 파일을 저장해 두는 서비스 워커
    파일을 고쳐서 올릴 때는 아래 CACHE 이름의 v 숫자와 index.html 의 ?v= 숫자를 함께 올려 주세요. */
-var CACHE = 'english-listen-v1';
+var CACHE = 'english-listen-v2';
 var ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/styles.css?v=1',
-  './assets/data.js?v=1',
-  './assets/core.js?v=1',
-  './assets/app.js?v=1',
+  './assets/styles.css?v=2',
+  './assets/data.js?v=2',
+  './assets/core.js?v=2',
+  './assets/app.js?v=2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

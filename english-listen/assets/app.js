@@ -24,7 +24,7 @@
   var ui = {
     pill: 'all', q: '', currentId: null, ratingTarget: null, ratingStars: 0, ratingChip: '',
     previewSec: C.parsePreviewTime(location.search), ytLoading: false, unlockedMom: false,
-    pinBuf: '', momRendered: false
+    pinBuf: '', momRendered: false, everPlayed: false
   };
   var player = null, playerState = -1, access = null, lastAutoSync = 0, lastPersist = 0;
   var bootReal = Date.now();
@@ -281,6 +281,7 @@
 
   function cueCurrent() {
     if (!ui.currentId) return;
+    ui.everPlayed = false;
     ensurePlayer(ui.currentId, false);
   }
 
@@ -288,6 +289,7 @@
     var s = ev.data;
     var prev = playerState;
     playerState = s;
+    if (s === 1) ui.everPlayed = true;
     if ((s === 2 || s === 0) && prev === 1) {
       flushSave();
       syncPortfolio(false, 'pause');
@@ -307,7 +309,8 @@
   function updateResumeBtn(locked) {
     var btn = $('resumeBtn');
     if (!btn) return;
-    var show = !!(player && ui.currentId && !locked && playerState !== 1 && playerState !== 3);
+    // 처음 재생이 아직 시작되지 않았을 때만 '▶ 재생'를 띄운다 (아이폰 사파리 첫 탭·자동 재생 차단 대비)
+    var show = !!(player && ui.currentId && !locked && !ui.everPlayed && playerState !== 1 && playerState !== 3);
     btn.hidden = !show;
   }
 
@@ -323,6 +326,7 @@
       return;
     }
     ui.currentId = id;
+    ui.everPlayed = false;
     state.lastVideoId = id;
     flushSave();
     ensureToday();
