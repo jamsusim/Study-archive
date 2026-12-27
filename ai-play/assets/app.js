@@ -350,17 +350,46 @@
   }
 
   /* ── 로봇 미로 플레이 상태 ───────────────── */
+  /* 방향 상수 d: 0=오른쪽(동) 1=아래(남) 2=왼쪽(서) 3=위(북) — DIRS 순서와 같다.
+     로봇 그림은 "위(북)"를 보고 있는 모습이 기본(0deg)이다.
+     → 화면 회전각 = [90, 180, 270, 0][d]  (동=90°, 남=180°, 서=270°, 북=0°)
+     회전은 누적 각도(robotAngle)에 ±90/180만 더한다.
+     그래서 270° → 0°처럼 보이는 경우에도 실제로는 270° → 360°로 +90°(시계)만 돈다. */
+  var DIR_BASE_DEG = [90, 180, 270, 0];
+  function dirBaseDeg(d) { return DIR_BASE_DEG[(((d || 0) % 4) + 4) % 4]; }
+  function turnDeltaDeg(fromD, toD) {
+    var step = (((toD - fromD) % 4) + 4) % 4;
+    if (step === 1) return 90;   // 오른쪽 돌기 = 시계방향 +90°
+    if (step === 2) return 180;
+    if (step === 3) return -90;  // 왼쪽 돌기 = 반시계방향 -90°
+    return 0;
+  }
+  function turnIcoSvg(dir) {
+    // dir === 'right' → 시계방향(오른쪽 돌기), 'left' → 반시계방향(왼쪽 돌기)
+    // 글꼴마다 ↻/↺ 모양이 뒤집혀 보이는 문제를 없애려고 직접 그린다.
+    return '<svg class="ico-turn' + (dir === 'left' ? ' is-left' : '') + '" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+      '<path d="M12 19.5a7.5 7.5 0 1 1 7.5-7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M19.5 16.2l-3.6-5.4h7.2z" fill="currentColor"/></svg>';
+  }
+  var ICO_FWD = '<svg class="ico-fwd" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+    '<path d="M4 12h12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>' +
+    '<path d="M12.5 5.4L20 12l-7.5 6.6z" fill="currentColor"/></svg>';
+  var ICO_LOOP = '<span class="ico-loop" aria-hidden="true">🔁</span>';
+
   var maze = null, mazeTimer = null;
   function startMazeState(levelId) {
     var level = byId(TRACK1, levelId); if (!level) return null;
     stopMazeTimer();
-    maze = { level: level, program: [], path: [], running: false, fails: 0, solutionUsed: false, hintShown: false, finished: null, resultMsg: null, resultType: 'info', nodeSeq: 0 };
+    var d0 = level.dir || 0, st = findStart(level);
+    maze = { level: level, program: [], openId: null, running: false, fails: 0, solutionUsed: false, hintShown: false,
+      finished: null, resultMsg: null, resultType: 'info', nodeSeq: 0,
+      robotDir: d0, robotAngle: dirBaseDeg(d0), robotPos: { r: st.r, c: st.c } };
     return maze;
   }
   function stopMazeTimer() { if (mazeTimer) { clearInterval(mazeTimer); mazeTimer = null; } }
   function parsePath(s) { return (!s) ? [] : String(s).split('.').map(Number); }
   function objAtPath(fullPath) {
-    if (!maze) return null;
+    if (!maze || !fullPath || !fullPath.length) return null;
     var list = maze.program, node = null;
     for (var i = 0; i < fullPath.length; i++) {
       if (!list || !list[fullPath[i]]) return null;
@@ -369,23 +398,56 @@
     }
     return node;
   }
-  function contextList() {
+  function isBlock(node) { return !!node && (node.t === 'loop' || node.t === 'if'); }
+  /* 카드는 인덱스 경로 대신 __id로 "지금 넣을 곳(openId)"을 기억한다.
+     카드를 지우거나 옮겨도 인덱스가 밀려 엉뚱한 블록이 선택되거나 잠기지 않는다. */
+  function findPathById(id, list, prefix) {
+    list = list || (maze ? maze.program : []);
+    prefix = prefix || [];
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i];
+      if (n.__id === id) return prefix.concat(i);
+      if (n.body && n.body.length) {
+        var p = findPathById(id, n.body, prefix.concat(i));
+        if (p) return p;
+      }
+    }
+    return null;
+  }
+  function openPath() {
+    if (!maze || maze.openId == null) return [];
+    var p = findPathById(maze.openId);
+    if (!p) { maze.openId = null; return []; }
+    return p;
+  }
+  function listAtPath(fullPath) {
+    if (!maze) return null;
     var list = maze.program;
-    for (var i = 0; i < maze.path.length; i++) list = list[maze.path[i]].body;
+    for (var i = 0; i < (fullPath || []).length; i++) {
+      var n = list[fullPath[i]];
+      if (!n || !n.body) return null;
+      list = n.body;
+    }
     return list;
   }
-  function clampMazePath() {
-    if (!maze) return;
-    while (maze.path.length) {
-      var ok = true, list = maze.program;
-      for (var i = 0; i < maze.path.length; i++) {
-        var node = list[maze.path[i]];
-        if (!node || !node.body) { ok = false; break; }
-        list = node.body;
-      }
-      if (ok) break;
-      maze.path.pop();
-    }
+  function contextList() { return listAtPath(openPath()) || maze.program; }
+  function ensureOpenValid() {
+    if (!maze || maze.openId == null) return;
+    var p = findPathById(maze.openId);
+    var node = p ? objAtPath(p) : null;
+    if (!node || !isBlock(node) || p.length > 2) maze.openId = null;
+  }
+  /* 블록 겹 수 제한: 맨 바깥(목록 깊이 0)에 놓인 블록이 1겹, 그 안이 2겹 — 두 겹까지. */
+  function blockDepth(node) {
+    if (!isBlock(node)) return 0;
+    var m = 0;
+    (node.body || []).forEach(function (ch) { m = Math.max(m, blockDepth(ch)); });
+    return 1 + m;
+  }
+  function canPlaceBlockAt(listDepth) { return listDepth + 1 <= 2; }
+  function canMoveNodeTo(node, destListDepth) {
+    if (!isBlock(node)) return true;
+    return destListDepth + blockDepth(node) <= 2;
   }
   function newNode(kind) {
     maze.nodeSeq++;
@@ -403,28 +465,101 @@
   function addNodeKind(kind) {
     if (!maze || maze.running || maze.finished) return;
     if (countCards(maze.program) >= 40) { showToast('카드가 너무 많아요! (40장까지)'); return; }
+    var op = openPath();
+    var wantBlock = (kind === 'loop' || kind === 'if_blocked' || kind === 'if_open' || kind === 'if_right_open' || kind === 'if_left_open');
+    if (wantBlock && !canPlaceBlockAt(op.length)) { showToast('반복·조건 카드는 두 겹까지 넣을 수 있어요!'); return; }
     var node = newNode(kind); if (!node) return;
     var list = contextList();
-    if ((node.t === 'loop' || node.t === 'if') && maze.path.length >= 2) {
-      showToast('반복·조건 카드는 두 겹까지 넣을 수 있어요!');
-      return;
-    }
     list.push(node);
-    if (node.t === 'loop' || node.t === 'if') maze.path.push(list.length - 1);
+    if (isBlock(node)) maze.openId = node.__id; // 새 블록을 바로 열어 다음 카드를 그 안에 넣게 한다
+    ensureOpenValid();
     maze.resultMsg = null;
+    updateMazeEditor(true);
+  }
+  function selectBlock(pathStr) {
+    if (!maze || maze.running || maze.finished) return;
+    var p = parsePath(pathStr);
+    if (!p.length) { maze.openId = null; updateMazeEditor(); return; }
+    var nd = objAtPath(p);
+    if (!isBlock(nd) || p.length > 2) return;
+    maze.openId = (maze.openId === nd.__id) ? null : nd.__id; // 다시 누르면 밖으로 나온다
+    updateMazeEditor();
+  }
+  function exitBlock() { // ✔ 다 넣었어요 — 한 단계 바깥으로
+    if (!maze || maze.running || maze.finished) return;
+    var p = openPath();
+    if (!p.length) return;
+    if (p.length === 1) maze.openId = null;
+    else { var parent = objAtPath(p.slice(0, -1)); maze.openId = parent ? parent.__id : null; }
     updateMazeEditor();
   }
   function removeNode(pathStr) {
     if (!maze || maze.running || maze.finished) return;
     var fp = parsePath(pathStr); if (!fp.length) return;
-    var parent = maze.program, parentPath = fp.slice(0, -1);
-    for (var i = 0; i < parentPath.length; i++) parent = parent[parentPath[i]].body;
-    parent.splice(fp[fp.length - 1], 1);
-    var through = maze.path.length >= fp.length && fp.every(function (v, i) { return maze.path[i] === v; });
-    if (through) maze.path = fp.slice(0, -1);
-    clampMazePath();
+    var parent = listAtPath(fp.slice(0, -1)); if (!parent) return;
+    var idx = fp[fp.length - 1]; if (idx < 0 || idx >= parent.length) return;
+    var node = parent[idx];
+    var lifted = (node.body && node.body.length) ? node.body.slice() : [];
+    // 반복·조건을 지우면 안에 있던 카드는 사라지지 않고 그 자리에 밖으로 꺼내진다
+    Array.prototype.splice.apply(parent, [idx, 1].concat(lifted));
+    if (maze.openId === node.__id) maze.openId = null;
+    ensureOpenValid();
+    if (lifted.length) showToast((node.t === 'loop' ? '반복' : '조건') + '을 지우고 안에 있던 카드 ' + lifted.length + '장을 밖으로 꺼냈어요.');
     maze.resultMsg = null;
     updateMazeEditor();
+  }
+  /* 순서 바꾸기(▲/▼): 같은 목록 안에서 이웃과 자리만 맞바꾼다 */
+  function moveNodeStep(pathStr, dir) {
+    if (!maze || maze.running || maze.finished) return;
+    var fp = parsePath(pathStr); if (!fp.length) return;
+    var parent = listAtPath(fp.slice(0, -1)); if (!parent) return;
+    var idx = fp[fp.length - 1], j = idx + dir;
+    if (j < 0 || j >= parent.length) return;
+    var tmp = parent[idx]; parent[idx] = parent[j]; parent[j] = tmp;
+    ensureOpenValid();
+    maze.resultMsg = null;
+    updateMazeEditor();
+  }
+  /* ⬆ 밖으로: 블록 안 카드를 블록 바로 뒤(바깥)로 꺼낸다 */
+  function moveNodeOut(pathStr) {
+    if (!maze || maze.running || maze.finished) return;
+    var fp = parsePath(pathStr); if (fp.length < 2) return;
+    var blockParent = listAtPath(fp.slice(0, -2)); if (!blockParent) return;
+    var blockIdx = fp[fp.length - 2], innerIdx = fp[fp.length - 1];
+    var block = blockParent[blockIdx];
+    if (!block || !block.body || innerIdx < 0 || innerIdx >= block.body.length) return;
+    var node = block.body.splice(innerIdx, 1)[0];
+    blockParent.splice(blockIdx + 1, 0, node);
+    ensureOpenValid();
+    maze.resultMsg = null;
+    updateMazeEditor();
+    showToast('카드를 밖으로 꺼냈어요.');
+  }
+  /* 바로 앞/뒤에 있는 반복·조건 블록 → 어느 쪽이든 받을 수 있는지 */
+  function siblingBlockTarget(list, idx) {
+    var prev = idx > 0 ? list[idx - 1] : null;
+    if (isBlock(prev)) return { block: prev, where: 'end' };
+    var next = idx + 1 < list.length ? list[idx + 1] : null;
+    if (isBlock(next)) return { block: next, where: 'start' };
+    return null;
+  }
+  /* ⬇ 반복 안으로: 바깥 카드를 바로 앞/뒤 블록 안으로 옮긴다 */
+  function moveNodeInto(pathStr) {
+    if (!maze || maze.running || maze.finished) return;
+    var fp = parsePath(pathStr); if (!fp.length) return;
+    var parent = listAtPath(fp.slice(0, -1)); if (!parent) return;
+    var idx = fp[fp.length - 1];
+    var node = parent[idx]; if (!node) return;
+    var tgt = siblingBlockTarget(parent, idx);
+    if (!tgt) { showToast('바로 옆에 반복·조건 카드가 있어야 안으로 넣을 수 있어요.'); return; }
+    if (!canMoveNodeTo(node, fp.length)) { showToast('반복·조건 카드는 두 겹까지 넣을 수 있어요!'); return; }
+    parent.splice(idx, 1);
+    if (tgt.where === 'end') tgt.block.body.push(node);
+    else tgt.block.body.unshift(node);
+    ensureOpenValid();
+    maze.resultMsg = null;
+    updateMazeEditor();
+    showToast((tgt.block.t === 'loop' ? '반복' : '조건') + ' 안으로 넣었어요.');
   }
   function cloneSol(list) {
     return list.map(function (n) {
@@ -436,7 +571,7 @@
     });
   }
   var NODE_LABELS = {
-    fwd: { ico: '➡️', text: '앞으로' }, right: { ico: '↻', text: '오른쪽 돌기' }, left: { ico: '↺', text: '왼쪽 돌기' }
+    fwd: { ico: ICO_FWD, text: '앞으로' }, right: { ico: turnIcoSvg('right'), text: '오른쪽 돌기' }, left: { ico: turnIcoSvg('left'), text: '왼쪽 돌기' }
   };
   var COND_LABELS = {
     blocked: { ico: '🚧', text: '만약 앞이 막혔으면', short: '앞이 막히면' },
@@ -450,55 +585,85 @@
     for (var i = 0; i < prefix.length; i++) if (prefix[i] !== full[i]) return false;
     return true;
   }
-  function nodeHtml(node, fullPath, activePath) {
+  function opBtn(action, pathStr, label, cls, aria, disabled) {
+    return '<button type="button" class="n-btn ' + cls + '" data-action="' + action + '" data-path="' + pathStr + '"' +
+      (disabled ? ' disabled' : '') + ' aria-label="' + esc(aria || label) + '" title="' + esc(aria || label) + '">' + label + '</button>';
+  }
+  function nodeOpsHtml(node, fullPath, siblings) {
+    var idx = fullPath[fullPath.length - 1];
+    var fpStr = fullPath.join('.');
+    var inside = fullPath.length >= 2;
+    var html = '';
+    if (inside) {
+      html += opBtn('maze-lift', fpStr, '↑ 밖으로', 'n-out', '밖으로 꺼내기');
+    } else {
+      var tgt = siblingBlockTarget(siblings, idx);
+      if (tgt && canMoveNodeTo(node, fullPath.length)) {
+        var isLoop = tgt.block.t === 'loop';
+        html += opBtn('maze-into', fpStr, isLoop ? '↓ 반복 안으로' : '↓ 조건 안으로', 'n-into', isLoop ? '반복 안으로 넣기' : '조건 안으로 넣기');
+      }
+    }
+    html += opBtn('maze-up', fpStr, '▲', 'n-move', '위로 옮기기', idx === 0);
+    html += opBtn('maze-down', fpStr, '▼', 'n-move', '아래로 옮기기', idx === siblings.length - 1);
+    html += '<button type="button" class="n-btn n-del" data-action="maze-del" data-path="' + fpStr + '" aria-label="카드 지우기" title="카드 지우기">✕</button>';
+    return '<span class="n-ops">' + html + '</span>';
+  }
+  function nodeHtml(node, fullPath, activePath, siblings) {
     var fpStr = fullPath.join('.');
     if (node.t === 'fwd' || node.t === 'right' || node.t === 'left') {
       var lb = NODE_LABELS[node.t];
-      return '<div class="node-simple"><span class="n-ico">' + lb.ico + '</span><span>' + lb.text + '</span>' +
-        '<button type="button" class="n-del" data-action="maze-del" data-path="' + fpStr + '" aria-label="' + lb.text + ' 카드 지우기">✕</button></div>';
+      return '<div class="node-simple node-' + node.t + '"><span class="n-ico">' + lb.ico + '</span><span class="n-name">' + lb.text + '</span>' +
+        nodeOpsHtml(node, fullPath, siblings) + '</div>';
     }
     var isSelected = pathEq(activePath, fullPath) || (pathPrefix(fullPath, activePath) && activePath.length > fullPath.length);
     var bodyActive = pathPrefix(fullPath, activePath) && activePath.length > fullPath.length;
     var head, bodyCls = 'node-body' + (bodyActive ? ' is-active' : '');
     if (node.t === 'loop') {
-      head = '<button type="button" class="node-tap" data-action="maze-select" data-path="' + fpStr + '" aria-label="반복 카드 안에 넣기"><span>🔁</span><span class="node-title">반복</span></button>' +
+      head = '<button type="button" class="node-tap" data-action="maze-select" data-path="' + fpStr + '" aria-label="반복 카드 안에 카드 넣기"><span>' + ICO_LOOP + '</span><span class="node-title">반복</span></button>' +
         '<span class="stepper"><button type="button" class="step-btn" data-action="loop-dec" data-path="' + fpStr + '" aria-label="반복 횟수 줄이기">−</button>' +
         '<span class="step-num">' + node.n + '번</span>' +
         '<button type="button" class="step-btn" data-action="loop-inc" data-path="' + fpStr + '" aria-label="반복 횟수 늘리기">+</button></span>';
     } else {
       var cl = COND_LABELS[node.c] || COND_LABELS.blocked;
-      head = '<button type="button" class="node-tap" data-action="maze-select" data-path="' + fpStr + '" aria-label="조건 카드 안에 넣기"><span>' + cl.ico + '</span><span class="node-title">' + cl.text + '</span></button>';
+      head = '<button type="button" class="node-tap" data-action="maze-select" data-path="' + fpStr + '" aria-label="조건 카드 안에 카드 넣기"><span>' + cl.ico + '</span><span class="node-title">' + cl.text + '</span></button>';
     }
-    var body = (node.body || []).map(function (child, i) { return nodeHtml(child, fullPath.concat(i), activePath); }).join('');
-    if (!body) body = '<div class="node-body-empty">' + (bodyActive ? '👇 아래 버튼을 눌러 이 안에 카드를 넣어요' : '비어 있어요 — 카드를 넣어 보세요') + '</div>';
+    var body = (node.body || []).map(function (child, i) { return nodeHtml(child, fullPath.concat(i), activePath, node.body); }).join('');
+    if (!body) body = '<div class="node-body-empty">' + (bodyActive ? '👇 아래 카드 버튼을 눌러 이 안에 넣어요' : '비어 있어요 — 반복 제목을 눌러 안에 카드를 넣어 보세요') + '</div>';
     return '<div class="node-block' + (node.t === 'if' ? ' if-block' : '') + (isSelected ? ' is-selected' : '') + '">' +
-      '<div class="node-head">' + head +
-      '<button type="button" class="n-del" data-action="maze-del" data-path="' + fpStr + '" aria-label="카드 지우기">✕</button></div>' +
+      '<div class="node-head">' + head + nodeOpsHtml(node, fullPath, siblings) + '</div>' +
       '<div class="' + bodyCls + '">' + body + '</div></div>';
   }
   function renderProgramHtml() {
     if (!maze) return '';
-    var crumbs = '<button type="button" class="crumb' + (maze.path.length === 0 ? ' is-on' : '') + '" data-action="maze-select" data-path="">바깥</button>';
-    for (var i = 0; i < maze.path.length; i++) {
-      var nd = objAtPath(maze.path.slice(0, i + 1));
+    var op = openPath();
+    var inside = op.length > 0;
+    var bar = '<div class="ins-bar' + (inside ? ' is-inside' : '') + '"><span class="ins-where">' +
+      '<button type="button" class="crumb' + (!inside ? ' is-on' : '') + '" data-action="maze-select" data-path="">바깥</button>';
+    for (var i = 0; i < op.length; i++) {
+      var nd = objAtPath(op.slice(0, i + 1));
+      if (!nd) break;
       var name = nd.t === 'loop' ? ('반복 ' + nd.n + '번') : (COND_LABELS[nd.c] || COND_LABELS.blocked).short;
-      crumbs += '<span class="crumb-sep">›</span><button type="button" class="crumb' + (i === maze.path.length - 1 ? ' is-on' : '') + '" data-action="maze-select" data-path="' + maze.path.slice(0, i + 1).join('.') + '">' + esc(name) + '</button>';
+      bar += '<span class="crumb-sep">›</span><button type="button" class="crumb' + (i === op.length - 1 ? ' is-on' : '') + '" data-action="maze-select" data-path="' + op.slice(0, i + 1).join('.') + '">' + esc(name) + '</button>';
     }
-    var nodes = maze.program.map(function (n, i) { return nodeHtml(n, [i], maze.path); }).join('');
+    bar += '</span>';
+    if (inside) bar += '<button type="button" class="btn btn-primary btn-xs ins-done" data-action="maze-out">✔ 다 넣었어요</button>';
+    else bar += '<span class="ins-hint">새 카드는 바깥 맨 아래에 들어가요</span>';
+    bar += '</div>';
+    var nodes = maze.program.map(function (n, i) { return nodeHtml(n, [i], op, maze.program); }).join('');
     if (!nodes) nodes = '<div class="prog-empty">👇 아래 카드 버튼을 눌러 로봇에게 시킬 일을 만들어 보세요.</div>';
-    return '<div class="breadcrumb">' + crumbs + '</div>' +
-      '<div class="prog-list' + (maze.path.length ? ' is-active' : '') + '">' + nodes + '</div>';
+    return bar + '<div class="prog-list' + (inside ? ' is-active' : '') + '" id="progList">' + nodes + '</div>';
   }
   function curBlockLabel() {
-    if (!maze.path.length) return '';
-    var nd = objAtPath(maze.path);
+    var op = openPath();
+    if (!op.length) return '';
+    var nd = objAtPath(op);
     if (!nd) return '';
     return nd.t === 'loop' ? ('🔁 반복 ' + nd.n + '번') : (COND_LABELS[nd.c] || COND_LABELS.blocked).text;
   }
   function paletteButtonHtml(kind, dis) {
     var map = {
-      fwd: ['act-fwd', '➡️', '앞으로'], right: ['act-right', '↻', '오른쪽 돌기'], left: ['act-left', '↺', '왼쪽 돌기'],
-      loop: ['act-loop', '🔁', '반복'],
+      fwd: ['act-fwd', ICO_FWD, '앞으로'], right: ['act-right', turnIcoSvg('right'), '오른쪽 돌기'], left: ['act-left', turnIcoSvg('left'), '왼쪽 돌기'],
+      loop: ['act-loop', ICO_LOOP, '반복'],
       if_blocked: ['act-if', '🚧', '만약 앞이 막혔으면'], if_open: ['act-if', '🛣️', '만약 앞이 열렸으면'],
       if_right_open: ['act-if', '➡️', '만약 오른쪽이 열렸으면'], if_left_open: ['act-if', '⬅️', '만약 왼쪽이 열렸으면']
     };
@@ -508,14 +673,9 @@
   }
   function renderPaletteHtml() {
     if (!maze) return '';
-    if (maze.finished) return '<div class="inside-none" style="text-align:center;padding:10px">🎉 성공! 다음 문제에 도전하거나 [다시 하기]로 다시 풀어 봐요.</div>';
+    if (maze.finished) return '';
     var allow = maze.level.allow || [];
-    var inside = maze.path.length > 0;
-    var html = inside
-      ? '<div class="inside-banner"><span>🔽 <b>' + esc(curBlockLabel()) + '</b> 안에 넣는 중이에요</span><button type="button" class="btn btn-primary btn-sm" data-action="maze-out">✔ 다 넣었어요</button></div>'
-      : '<div class="inside-none">카드 버튼을 누르면 프로그램 맨 아래에 들어가요.</div>';
-    html += '<div class="palette">' + allow.map(function (k) { return paletteButtonHtml(k, maze.running); }).join('') + '</div>';
-    return html;
+    return '<div class="palette">' + allow.map(function (k) { return paletteButtonHtml(k, maze.running); }).join('') + '</div>';
   }
   function renderMazeHintHtml() {
     if (!maze || !maze.hintShown) return '';
@@ -524,9 +684,16 @@
   function renderMazeMsgHtml() {
     if (!maze) return '';
     if (maze.running) return '<div class="maze-msg">🤖 로봇이 카드를 따라 움직이는 중…</div>';
-    if (maze.finished) return '<div class="maze-msg ok">🎉 목표에 도착했어요! 별을 확인해 보세요.</div>';
-    if (maze.resultMsg) return '<div class="maze-msg ' + (maze.resultType === 'err' ? 'err' : '') + '">' + esc(maze.resultMsg) + '</div>';
-    return '<div class="maze-msg">카드를 조립하고 <b>▶ 실행!</b>을 눌러 로봇을 목표 🏁까지 데려가요.</div>';
+    if (maze.finished) return '<div class="maze-msg ok">🎉 목표에 도착했어요!</div>';
+    if (maze.resultMsg) {
+      var showSol = maze.fails >= 2 && !maze.solutionUsed;
+      return '<div class="maze-msg ' + (maze.resultType === 'err' ? 'err' : '') + '">' +
+        '<span class="mm-text">' + esc(maze.resultMsg) + '</span>' +
+        '<span class="mm-acts">' +
+        (showSol ? '<button type="button" class="btn btn-xs btn-ghost" data-action="maze-solution">💡 예시 카드</button>' : '') +
+        '<button type="button" class="btn btn-xs btn-soft" data-action="maze-again">↺ 다시 놓기</button></span></div>';
+    }
+    return '<div class="maze-msg">카드를 조립하고 <b>▶ 실행!</b>을 눌러 봐요.</div>';
   }
   function mazeNextLevel() { return nextInList(TRACK1, maze.level.id); }
   function renderMazeResultHtml() {
@@ -542,15 +709,9 @@
         '<div class="result-meta"><span class="meta-pill">⏱ 이번 학습 <b data-live-min>' + minutesForRecord() + '</b>분</span><span class="meta-pill">⭐ 최고 ' + f.best + '별</span><span class="meta-pill">🧩 카드 ' + f.cards + '장</span></div>' +
         '<div class="result-actions">' +
         (nx ? '<a class="btn btn-primary" href="#/play/' + nx.id + '">다음 문제 →</a>' : '<a class="btn btn-primary" href="#/track/1">트랙 1 목록</a>') +
-        '<button type="button" class="btn btn-ghost" data-action="maze-reset">다시 하기</button>' +
+        '<button type="button" class="btn btn-ghost" data-action="maze-reset">↺ 다시 하기</button>' +
         '<button type="button" class="btn btn-teal" data-action="open-record">📝 학습기록하기</button>' +
         '</div></div>';
-    }
-    if (maze.resultMsg) {
-      var showSol = maze.fails >= 2 && !maze.solutionUsed;
-      return '<div class="result-panel lose"><h3>한 번 더 해 볼까요?</h3><p>' + esc(maze.resultMsg) + '</p>' +
-        (showSol ? '<div class="result-actions"><button type="button" class="btn btn-soft" data-action="maze-solution">💡 예시 카드 보기</button></div>' : '') +
-        '</div>';
     }
     return '';
   }
@@ -565,30 +726,62 @@
         cells += '<div class="cell ' + cls + '" data-r="' + r + '" data-c="' + c + '" style="grid-row:' + (r + 1) + ';grid-column:' + (c + 1) + '">' + (ch === 'G' ? '🏁' : '') + '</div>';
       }
     }
-    var st = findStart(level), d = level.dir || 0;
+    var st = findStart(level), d = level.dir || 0, deg = dirBaseDeg(d);
+    maze.robotDir = d; maze.robotAngle = deg; maze.robotPos = { r: st.r, c: st.c };
     return '<div class="maze-grid" id="mazeGrid" style="--cols:' + C + ';--rows:' + R + '" role="img" aria-label="로봇 미로 ' + level.no + '번 (' + R + '행 ' + C + '열)">' + cells +
-      '<div class="robot d' + d + '" id="robotEl" style="grid-row:' + (st.r + 1) + ';grid-column:' + (st.c + 1) + '"><span class="bot-arrow" aria-hidden="true">▲</span><span class="bot-face" aria-hidden="true"></span></div></div>';
+      '<div class="robot d' + d + '" id="robotEl" data-dir="' + d + '" data-angle="' + deg + '" style="grid-row:' + (st.r + 1) + ';grid-column:' + (st.c + 1) + '">' +
+      '<div class="bot-body" style="transform:rotate(' + deg + 'deg)">' +
+      '<span class="bot-arrow" aria-hidden="true"></span>' +
+      '<span class="bot-eye e1" aria-hidden="true"></span><span class="bot-eye e2" aria-hidden="true"></span>' +
+      '<span class="bot-mouth" aria-hidden="true"></span>' +
+      '</div></div></div>';
   }
-  function updateMazeEditor() {
+  function updateMazeEditor(scrollEnd) {
     if (!maze) return;
-    var pw = $('#progWrap'); if (pw) pw.innerHTML = renderProgramHtml();
+    ensureOpenValid();
+    var pw = $('#progWrap');
+    var pl0 = $('#progList'), st0 = pl0 ? pl0.scrollTop : 0;
+    if (pw) pw.innerHTML = renderProgramHtml();
+    var pl1 = $('#progList');
+    if (pl1) pl1.scrollTop = scrollEnd ? pl1.scrollHeight : st0;
     var pc = $('#progCount'); if (pc) pc.textContent = '카드 ' + countCards(maze.program) + '장 · 목표 ' + maze.level.par + '장';
     var pal = $('#paletteWrap'); if (pal) pal.innerHTML = renderPaletteHtml();
     var mw = $('#mazeMsgWrap'); if (mw) mw.innerHTML = renderMazeMsgHtml();
     var hw = $('#mazeHintWrap'); if (hw) hw.innerHTML = renderMazeHintHtml();
     var res = $('#mazeResult'); if (res) res.innerHTML = renderMazeResultHtml();
     var rb = $('#runBtn'); if (rb) rb.disabled = maze.running || !!maze.finished;
+    var shell = $('.play-shell');
+    if (shell) shell.classList.toggle('has-result', !!(maze.finished || maze.resultMsg));
   }
+  /* 로봇을 (r,c) 칸으로, d 방향으로 옮긴다.
+     회전은 누적 각도에 최단 회전(±90·180)만 더하므로 반대 방향으로 270° 도는 일이 없다. */
   function updateRobotPosition(r, c, d) {
+    if (!maze) return;
     var robot = $('#robotEl'); if (!robot) return;
+    d = (((d || 0) % 4) + 4) % 4;
     robot.style.gridRow = String(r + 1); robot.style.gridColumn = String(c + 1);
-    robot.className = 'robot d' + (d || 0);
+    robot.className = 'robot d' + d;
+    robot.setAttribute('data-dir', String(d));
+    maze.robotAngle += turnDeltaDeg(maze.robotDir, d);
+    maze.robotDir = d;
+    maze.robotPos = { r: r, c: c };
+    robot.setAttribute('data-angle', String(maze.robotAngle));
+    var body = robot.querySelector('.bot-body');
+    if (body) body.style.transform = 'rotate(' + maze.robotAngle + 'deg)';
+  }
+  function robotHome() {
+    if (!maze) return;
+    var st = findStart(maze.level);
+    updateRobotPosition(st.r, st.c, maze.level.dir || 0);
+    var grid = $('#mazeGrid'); if (grid) $$('.cell.trail', grid).forEach(function (c) { c.classList.remove('trail'); });
   }
   function runMaze() {
     if (!maze || maze.running || maze.finished) return;
     if (countCards(maze.program) === 0) { showToast('카드를 먼저 넣어 주세요!'); return; }
     var sim = simulate(maze.level, maze.program);
     maze.running = true; maze.resultMsg = null;
+    // 이전 실행이 멈춘 자리에서 시작하지 않도록, 실행 전에 로봇을 시작 칸·처음 방향으로 되돌린다
+    robotHome();
     updateMazeEditor();
     var grid = $('#mazeGrid');
     if (grid) $$('.cell.trail', grid).forEach(function (c) { c.classList.remove('trail'); });
@@ -625,7 +818,7 @@
       maze.fails++;
       var msg;
       if (sim.err === 'bump') {
-        msg = '💥 벽에 부딪혔어요! ' + sim.trace.length + '번째 동작에서 멈췄어요. 카드를 고쳐 봐요.';
+        msg = '💥 벽에 부딪혔어요! ' + sim.trace.length + '번째 동작에서 멈췄어요.';
         maze.resultType = 'err';
       } else if (sim.err === 'too_long') {
         msg = '🌀 동작이 너무 많아요! 반복 횟수나 카드 수를 줄여 봐요.';
@@ -638,39 +831,56 @@
       }
       maze.resultMsg = msg;
       updateMazeEditor();
-      if (maze.fails >= 2 && !maze.solutionUsed) showToast('💡 막혔다면 [예시 카드 보기]를 눌러도 돼요!');
+      if (maze.fails >= 2 && !maze.solutionUsed) showToast('💡 막혔다면 [예시 카드]를 눌러도 돼요!');
     }
   }
+  /* ↺ 다시 놓기 / ↺ 처음부터 — 카드는 그대로 두고 로봇만 시작 자리·처음 방향으로 되돌린다 */
+  function mazeAgain() {
+    if (!maze || maze.running) return;
+    stopMazeTimer();
+    maze.resultMsg = null; maze.finished = null; maze.running = false;
+    robotHome();
+    updateMazeEditor();
+  }
+  /* ↺ 다시 하기(성공 화면) — 로봇도 되돌리고 카드도 비운다 */
   function resetMazeBoard() {
     if (!maze) return;
     stopMazeTimer();
-    maze.program = []; maze.path = []; maze.finished = null; maze.resultMsg = null; maze.running = false;
-    var st = findStart(maze.level);
-    updateRobotPosition(st.r, st.c, maze.level.dir || 0);
-    var grid = $('#mazeGrid'); if (grid) $$('.cell.trail', grid).forEach(function (c) { c.classList.remove('trail'); });
+    maze.program = []; maze.openId = null; maze.finished = null; maze.resultMsg = null; maze.running = false;
+    robotHome();
     updateMazeEditor();
+  }
+  /* 🗑 비우기 — 확인 한 번 뒤 카드만 전부 비운다 */
+  function clearMazeProgram() {
+    if (!maze || maze.running) return;
+    if (countCards(maze.program) === 0) { showToast('이미 카드가 비어 있어요.'); return; }
+    if (!window.confirm('카드를 모두 비울까요?')) return;
+    resetMazeBoard();
+    showToast('카드를 모두 비웠어요.');
   }
   function renderMazeView() {
     var lv = maze.level;
-    return '<div class="play-shell">' +
+    return '<div class="play-shell' + ((maze.finished || maze.resultMsg) ? ' has-result' : '') + '">' +
       '<div class="play-top">' +
       '<a class="back-link" href="#/track/1">← 트랙 1</a>' +
       '<span class="play-title">' + lv.no + '번 · ' + esc(lv.title) + '</span>' +
       '<span class="chip t1">' + esc(lv.concept) + '</span>' +
-      '<span class="play-sub">🤖 로봇을 목표 🏁까지 데려가요. 카드 수가 목표 ' + lv.par + '장 이하면 별 3개!</span>' +
+      '<span class="play-sub">🤖 로봇을 목표 🏁까지! 카드 ' + lv.par + '장 이하면 별 3개</span>' +
       '</div>' +
       '<div class="play-grid">' +
       '<div class="maze-col"><div class="card maze-card">' +
       '<div class="maze-wrap">' + renderMazeGridHtml() + '</div>' +
-      '<div class="maze-legend"><span>🤖 로봇</span><span>주황 화살표 = 보는 방향</span><span>🏁 목표</span><span>🟫 벽</span></div>' +
+      '<div class="maze-legend"><span>🤖 로봇</span><span>주황 삼각 코 = 보는 방향</span><span>🏁 목표</span><span>🟫 벽</span></div>' +
       '<div id="mazeMsgWrap">' + renderMazeMsgHtml() + '</div>' +
       '</div></div>' +
       '<div class="prog-col"><div class="card prog-card">' +
-      '<div class="prog-head"><h2>🧩 내 카드</h2><span class="prog-count" id="progCount">카드 ' + countCards(maze.program) + '장 · 목표 ' + lv.par + '장</span></div>' +
+      '<div class="prog-head"><h2>🧩 내 카드</h2><span class="prog-count" id="progCount">카드 ' + countCards(maze.program) + '장 · 목표 ' + lv.par + '장</span>' +
+      '<button type="button" class="btn btn-ghost btn-xs clear-btn" data-action="maze-clear" aria-label="카드 전체 비우기">🗑 비우기</button></div>' +
       '<div id="progWrap">' + renderProgramHtml() + '</div>' +
       '<div class="run-row">' +
       '<button type="button" class="btn btn-ghost" data-action="maze-hint">💡 힌트</button>' +
       '<button type="button" class="btn btn-primary btn-run" id="runBtn" data-action="maze-run">▶ 실행!</button>' +
+      '<button type="button" class="btn btn-soft" data-action="maze-again" title="로봇을 시작 자리·처음 방향으로">↺ 처음부터</button>' +
       '</div>' +
       '<div id="mazeHintWrap">' + renderMazeHintHtml() + '</div>' +
       '<div id="mazeResult">' + renderMazeResultHtml() + '</div>' +
@@ -1534,10 +1744,17 @@
     return { name: 'home' };
   }
   function findPlayItem(id) { return byId(TRACK1, id) || byId(TRACK2, id) || byId(TRACK3, id); }
+  /* 폰에서 미로 화면이 한 화면에 딱 들어오도록 헤더 실제 높이를 CSS 변수(--hdr-h)에 넣는다 */
+  function syncPlayLayout() {
+    var h = document.querySelector('.app-header');
+    if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px');
+  }
   function render() {
     ensureToday();
     stopMazeTimer();
     var r = currentRoute(), view = $('#view');
+    var mazePlay = (r.name === 'play' && r.id.indexOf('t1-') === 0);
+    document.body.classList.toggle('play-mode', mazePlay);
     if (r.name === 'home') {
       maze = null; quiz = null; planEdit = null;
       view.innerHTML = renderHome();
@@ -1550,6 +1767,7 @@
       if (!item) { location.hash = '#/'; return; }
       if (r.id.indexOf('t1-') === 0) {
         if (!maze || maze.level.id !== r.id) startMazeState(r.id);
+        else { maze.running = false; maze.openId = null; } // 화면을 다시 그리면 로봇은 renderMazeGridHtml에서 시작 칸·처음 방향으로 맞춰진다
         view.innerHTML = renderMazeView();
       } else {
         startQuizState(item, r.id.indexOf('t2-') === 0 ? 2 : 3);
@@ -1569,6 +1787,8 @@
     }
     updateHeaderStats();
     window.scrollTo(0, 0);
+    syncPlayLayout();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(syncPlayLayout);
   }
 
   /* ── 이벤트 ───────────────────────────── */
@@ -1588,18 +1808,15 @@
       case 'open-record': openRecord(); break;
       case 'rec-star': setRecStar(+el.getAttribute('data-v')); break;
       case 'rec-save': saveRecord(); break;
-      case 'maze-out':
-        if (maze && maze.path.length && !maze.running) { maze.path.pop(); updateMazeEditor(); }
-        break;
-      case 'maze-select':
-        if (maze && !maze.running && !maze.finished) {
-          var p = parsePath(el.getAttribute('data-path') || '');
-          if (p.length === 0) { maze.path = []; updateMazeEditor(); break; }
-          var nd = objAtPath(p);
-          if (nd && (nd.t === 'loop' || nd.t === 'if') && p.length <= 2) { maze.path = p; updateMazeEditor(); }
-        }
-        break;
+      case 'maze-out': exitBlock(); break;
+      case 'maze-select': selectBlock(el.getAttribute('data-path') || ''); break;
       case 'maze-del': removeNode(el.getAttribute('data-path') || ''); break;
+      case 'maze-lift': moveNodeOut(el.getAttribute('data-path') || ''); break;
+      case 'maze-into': moveNodeInto(el.getAttribute('data-path') || ''); break;
+      case 'maze-up': moveNodeStep(el.getAttribute('data-path') || '', -1); break;
+      case 'maze-down': moveNodeStep(el.getAttribute('data-path') || '', 1); break;
+      case 'maze-again': mazeAgain(); break;
+      case 'maze-clear': clearMazeProgram(); break;
       case 'loop-inc': case 'loop-dec':
         if (maze && !maze.running && !maze.finished) {
           var lp = parsePath(el.getAttribute('data-path') || '');
@@ -1620,7 +1837,8 @@
         break;
       case 'maze-solution':
         if (maze && !maze.running && !maze.finished && maze.fails >= 2) {
-          maze.program = cloneSol(maze.level.sol); maze.path = []; maze.solutionUsed = true; maze.finished = null; maze.resultMsg = null;
+          maze.program = cloneSol(maze.level.sol); maze.openId = null; maze.solutionUsed = true; maze.finished = null; maze.resultMsg = null;
+          robotHome();
           updateMazeEditor();
           showToast('💡 예시 카드를 넣었어요. ▶ 실행을 눌러 보세요!');
         }
@@ -1661,13 +1879,19 @@
     if (e.key === 'Escape') { var m = $('#recordModal'); if (m && !m.hidden) closeRecord(); }
   });
   window.addEventListener('hashchange', render);
+  window.addEventListener('resize', syncPlayLayout);
 
   /* 테스트·검증용 (화면에는 영향 없음) */
   window.AIPlayDebug = {
     getState: function () { return state; },
+    getMaze: function () { return maze; },
     simulate: simulate, countCards: countCards, featureAccuracy: featureAccuracy, thresholdEval: thresholdEval,
     buildPrompt: buildPrompt, minutesForRecord: minutesForRecord, dailyTotalMin: dailyTotalMin,
-    TRACK1: TRACK1, TRACK2: TRACK2, TRACK3: TRACK3, TPL: TPL
+    TRACK1: TRACK1, TRACK2: TRACK2, TRACK3: TRACK3, TPL: TPL,
+    DIRS: DIRS, dirBaseDeg: dirBaseDeg, turnDeltaDeg: turnDeltaDeg,
+    addNodeKind: addNodeKind, selectBlock: selectBlock, exitBlock: exitBlock, removeNode: removeNode,
+    moveNodeStep: moveNodeStep, moveNodeOut: moveNodeOut, moveNodeInto: moveNodeInto,
+    mazeAgain: mazeAgain, resetMazeBoard: resetMazeBoard, clearMazeProgram: clearMazeProgram
   };
 
   ensureToday();

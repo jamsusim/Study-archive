@@ -549,9 +549,9 @@ def main():
         sub_base = f"http://127.0.0.1:{sub_port}/ai-play/"
         page.goto(sub_base, wait_until="networkidle")
         page.wait_for_selector(".track-card")
-        ok("하위 경로 배포: 홈 정상 로드(CSS·JS·데이터·v=2 쿼리)",
+        ok("하위 경로 배포: 홈 정상 로드(CSS·JS·데이터·v=3 쿼리)",
            page.locator(".track-card").count() == 4 and page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(251, 246, 239)"
-           and page.evaluate("document.querySelector('script[src*=app]').getAttribute('src')") == "assets/app.js?v=2")
+           and page.evaluate("document.querySelector('script[src*=app]').getAttribute('src')") == "assets/app.js?v=3")
         page.goto(sub_base + "#/play/t1-109", wait_until="networkidle")
         page.wait_for_selector("#mazeGrid")
         g = maze_geometry(page)
