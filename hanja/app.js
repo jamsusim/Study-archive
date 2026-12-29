@@ -97,7 +97,7 @@
 
   /* ---------- 저장 상태 ---------- */
   function defaultState() {
-    return { mastered: {}, unknown: {}, daily: {}, records: [], wrongNotes: [], mockAttempts: [] };
+    return { mastered: {}, unknown: {}, daily: {}, records: [], wrongNotes: [], mockAttempts: [], wrongQueue: {} };
   }
   let state = readJSON(STATE_KEY, null);
   if (!state || typeof state !== 'object') state = defaultState();
@@ -105,6 +105,7 @@
     if (!state[k] || typeof state[k] !== 'object') state[k] = (k === 'mastered' || k === 'daily') ? {} : [];
   });
   if (!state.unknown || typeof state.unknown !== 'object' || Array.isArray(state.unknown)) state.unknown = {};
+  if (!state.wrongQueue || typeof state.wrongQueue !== 'object' || Array.isArray(state.wrongQueue)) state.wrongQueue = {};
   if (!state.writing || typeof state.writing !== 'object' || Array.isArray(state.writing)) state.writing = {};
   if (typeof state.writing.stars3 !== 'number') state.writing.stars3 = 0;
   if (typeof state.writing.total !== 'number') state.writing.total = 0;
@@ -131,10 +132,100 @@
     return HANJA.filter(function (h) { return state.unknown[h.id]; }).map(function (h) { return h.id; });
   }
 
+  /* ---------- 오답 복습 큐(Spaced / Mistake Review Queue) ---------- */
+  function wrongQueueEntries() {
+    const q = state.wrongQueue || {};
+    return Object.keys(q).map(function (k) {
+      const v = q[k];
+      if (!v || typeof v !== 'object') return null;
+      if (!v.id) v.id = k;
+      return v;
+    }).filter(Boolean);
+  }
+  function wrongQueueStats() {
+    const today = todayStr();
+    const entries = wrongQueueEntries();
+    const quiz = entries.filter(function (e) { return e.type === 'quiz'; });
+    const write = entries.filter(function (e) { return e.type === 'write'; });
+    const due = entries.filter(function (e) { return e.lastWrongDate && e.lastWrongDate < today; });
+    return { total: entries.length, due: due.length, entries: entries, quiz: quiz, write: write, dueEntries: due };
+  }
+  function wrongQueueBannerHtml(placement) {
+    const st = wrongQueueStats();
+    if (!st.total) {
+      if (placement === 'mock' || placement === 'write') return '<div class="wrong-queue-empty">밀린 오답 없음 🎉</div>';
+      return '';
+    }
+    return `<div class="wrong-queue-banner ${placement === 'write' ? 'compact' : ''}" data-count="${st.total}" data-due="${st.due}">
+      <span class="wrong-queue-icon" aria-hidden="true">🔁</span>
+      <span class="wrong-queue-copy"><b>복습할 틀린 문제 ${st.total}건</b>${st.due ? `<small>어제 이전 ${st.due}건은 오늘 퀴즈에 자동으로 섞여 나와요</small>` : '<small>맞히면 오답에서 졸업해요</small>'}</span>
+      <button type="button" class="btn btn-soft btn-small wrong-queue-btn" data-action="wrong-queue-review">오답 복습 바로 풀기</button>
+    </div>`;
+  }
+  function upsertWrongQueueQuiz(q, date) {
+    const meta = QZ.queueMetaForQuestion ? QZ.queueMetaForQuestion(q) : null;
+    if (!meta || !meta.key) return null;
+    const prev = state.wrongQueue[meta.key];
+    const entry = prev && typeof prev === 'object' ? prev : {
+      id: meta.id, type: 'quiz', mode: meta.mode, char: meta.char, hunum: meta.hunum,
+      wrongCount: 0, lastWrongDate: date, lastTriedDate: date, streak: 0
+    };
+    entry.id = entry.id || meta.id;
+    entry.type = 'quiz';
+    entry.mode = meta.mode || entry.mode;
+    entry.char = meta.char || entry.char || '';
+    entry.hunum = meta.hunum || entry.hunum || '';
+    entry.wrongCount = (entry.wrongCount || 0) + 1;
+    entry.lastWrongDate = date;
+    entry.lastTriedDate = date;
+    entry.streak = 0;
+    state.wrongQueue[meta.key] = entry;
+    return entry;
+  }
+  function upsertWrongQueueWrite(h, date) {
+    const key = 'write:' + h.id;
+    const prev = state.wrongQueue[key];
+    const entry = prev && typeof prev === 'object' ? prev : {
+      id: h.id, type: 'write', char: h.char, hunum: h.hunum,
+      wrongCount: 0, lastWrongDate: date, lastTriedDate: date, streak: 0
+    };
+    entry.id = h.id;
+    entry.type = 'write';
+    entry.char = h.char;
+    entry.hunum = h.hunum;
+    entry.wrongCount = (entry.wrongCount || 0) + 1;
+    entry.lastWrongDate = date;
+    entry.lastTriedDate = date;
+    entry.streak = 0;
+    state.wrongQueue[key] = entry;
+    return entry;
+  }
+  function graduateWrongQueue(q) {
+    const key = QZ.questionQueueKey ? QZ.questionQueueKey(q) : '';
+    if (key && state.wrongQueue[key]) {
+      delete state.wrongQueue[key];
+      return true;
+    }
+    return false;
+  }
+  function buildPlanForDate(date) {
+    const plan = QZ.buildDailyPlan(date);
+    const due = wrongQueueStats().dueEntries.filter(function (e) { return e.type === 'quiz'; });
+    if (!due.length) return plan;
+    const rng = QZ.mulberry32(QZ.hashStr(date + '|wrong-queue-plan-v1'));
+    const dueQs = QZ.makeQuestionsFromQueue(due, { max: 2, rng: rng, includeSubjective: false });
+    if (!dueQs.length) return plan;
+    const used = {};
+    dueQs.forEach(function (q) { const k = QZ.questionQueueKey(q); if (k) used[k] = true; });
+    const rest = plan.quiz.filter(function (q) { return !used[QZ.questionQueueKey(q)]; });
+    plan.quiz = dueQs.concat(rest).slice(0, plan.quiz.length);
+    return plan;
+  }
+
   function ensureDaily(date) {
     if (!state.daily[date]) {
       state.daily[date] = {
-        plan: QZ.buildDailyPlan(date),
+        plan: buildPlanForDate(date),
         learned: [],
         written: [],
         quizTotal: 0,
@@ -149,7 +240,7 @@
       saveState();
     }
     const d = state.daily[date];
-    if (!d.plan || !Array.isArray(d.plan.review)) d.plan = QZ.buildDailyPlan(date);
+    if (!d.plan || !Array.isArray(d.plan.review)) d.plan = buildPlanForDate(date);
     if (!Array.isArray(d.learned)) d.learned = [];
     if (!Array.isArray(d.written)) d.written = [];
     if (!d.missionProgress) d.missionProgress = { review: 0, new: 0, quiz: 0, write: 0 };
@@ -434,6 +525,7 @@
         </div>
       </div>
 
+      ${wrongQueueBannerHtml('home')}
       ${renderBattleBanner()}
 
       <div class="home-grid">
@@ -811,6 +903,7 @@
         <p class="eyebrow">기출유형 실전 모의고사</p>
         <h1 class="display-title">실제 시험처럼 풀고,<br>틀린 곳만 다시 붙잡아요</h1>
         <p class="lead">객관식(훈·음, 뜻풀이, 반의자·유의자, 부수, 장단음, 동음이의어)에 실제 시험처럼 <b>주관식</b> — 훈·음 쓰기, 한자어 독음 쓰기, 두 글자 손쓰기 — 를 더했어요. 70% 이상 맞히면 합격 기준이에요.</p>
+        ${wrongQueueBannerHtml('mock')}
       </div>
       <div class="mock-intro">
         <div class="mock-size-grid">
@@ -875,9 +968,25 @@
   function startExam(size, opts) {
     const options = opts || {};
     const mode = options.mode || (options.questions ? 'mixed' : 'objective');
-    const questions = options.questions && options.questions.length
+    let questions = options.questions && options.questions.length
       ? options.questions
       : QZ.makeExamQuestions(size, { mode: mode === 'mixed' ? 'mixed' : 'objective' });
+    if (!options.questions || !options.questions.length) {
+      const due = wrongQueueStats().dueEntries.filter(function (e) { return e.type === 'quiz'; });
+      if (due.length) {
+        const dueQs = QZ.makeQuestionsFromQueue(due, {
+          max: Math.min(3, size),
+          rng: Math.random,
+          includeSubjective: mode === 'mixed'
+        });
+        if (dueQs.length) {
+          const used = {};
+          dueQs.forEach(function (q) { const k = QZ.questionQueueKey(q); if (k) used[k] = true; });
+          const rest = questions.filter(function (q) { return !used[QZ.questionQueueKey(q)]; });
+          questions = QZ.shuffle(dueQs.concat(rest), Math.random).slice(0, size);
+        }
+      }
+    }
     const counts = examCounts(questions);
     const hasSubj = counts.subjective > 0;
     const limitSec = options.limitSec != null ? options.limitSec : ((mode === 'mixed' && !options.questions && questions.length >= 100) ? 50 * 60 : null);
@@ -897,6 +1006,7 @@
       mode: mode,
       hasSubj: hasSubj,
       fromWrong: !!options.fromWrong,
+      fromWrongQueue: !!options.fromWrongQueue,
       title: title,
       result: null,
       exitArmed: false,
@@ -1120,6 +1230,14 @@
     d.quizCorrect += correctCount;
     d.mockAttempts = (d.mockAttempts || 0) + 1;
     d.mockBest = Math.max(d.mockBest || 0, percent);
+    let graduatedCount = 0;
+    exam.questions.forEach(function (q, i) {
+      if (isAnswerCorrect(q, exam.answers[i])) {
+        if (graduateWrongQueue(q)) graduatedCount += 1;
+      } else if (QZ.questionQueueKey(q)) {
+        upsertWrongQueueQuiz(q, date);
+      }
+    });
     wrong.forEach(function (w) {
       const q = w.question;
       const yourText = answerText(q, w.yourIndex);
@@ -1156,6 +1274,7 @@
     };
     render();
     window.scrollTo(0, 0);
+    if (graduatedCount) showToast(`🎓 오답 졸업! 복습 큐에서 ${graduatedCount}문제를 뺐어요.`);
   }
 
   function renderExamResult() {
@@ -1928,13 +2047,60 @@
 
   /* ---------- 쓰기 ---------- */
   let writeFilter = { level: '전체', q: '' };
-  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free', strokeStep: 0, strokePlaying: false, round: 1, overlayGuide: false, lastRating: null };
+  let writeState = { charId: null, queue: [], strokes: [], drawing: null, guide: true, mode: 'free', strokeStep: 0, strokePlaying: false, strokeSpeed: 1, strokeAnim: null, round: 1, overlayGuide: false, lastRating: null, hintOpen: false, hintUsed: false, testGraded: false };
   let canvasRedrawRequest = null;
   let strokeTimer = null;
+  let strokeRaf = null;
+  const writeRefMaskCache = {};
 
   function strokeDataFor(h) {
     const all = window.HANJA_STROKES || {};
     return all[h.char] || null;
+  }
+
+  function strokeMedianPoints(m) {
+    return (m || []).map(function (p) { return [p[0], 900 - p[1]]; });
+  }
+  function strokeMedianPath(points) {
+    if (!points || !points.length) return '';
+    return points.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
+  }
+  function strokeMedianPointAt(points, progress) {
+    if (!points || !points.length) return null;
+    if (points.length === 1) return points[0];
+    let total = 0;
+    for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    if (total <= 0) return points[0];
+    let target = Math.max(0, Math.min(1, progress)) * total;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (target <= seg || i === points.length - 1) {
+        const t = seg > 0 ? Math.max(0, Math.min(1, target / seg)) : 0;
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      }
+      target -= seg;
+    }
+    return points[points.length - 1];
+  }
+  function strokeAnimOverlayHtml(data) {
+    return (data.medians || []).map(function (m, i) {
+      const pts = strokeMedianPoints(m);
+      if (!pts.length) return '';
+      const d = strokeMedianPath(pts);
+      return `<g class="so-anim-group" data-anim="${i}" aria-hidden="true">
+        <path class="so-anim-line" data-anim="${i}" d="${d}" pathLength="1"></path>
+        <circle class="so-anim-start" data-anim="${i}" cx="${pts[0][0]}" cy="${pts[0][1]}" r="30"></circle>
+        <circle class="so-anim-tip" data-anim="${i}" cx="${pts[0][0]}" cy="${pts[0][1]}" r="26"></circle>
+      </g>`;
+    }).join('');
+  }
+  function strokeSpeedHtml() {
+    const sp = writeState.strokeSpeed === 0.5 ? 0.5 : 1;
+    return `<div class="stroke-speed-group" role="group" aria-label="획순 재생 속도">
+      <button type="button" class="stroke-speed-btn ${sp === 0.5 ? 'active' : ''}" data-action="stroke-speed" data-speed="0.5" aria-pressed="${sp === 0.5 ? 'true' : 'false'}">0.5× 천천히</button>
+      <button type="button" class="stroke-speed-btn ${sp === 1 ? 'active' : ''}" data-action="stroke-speed" data-speed="1" aria-pressed="${sp === 1 ? 'true' : 'false'}">1× 보통</button>
+    </div>`;
   }
 
   function strokeOrderPanelHtml(h) {
@@ -1960,6 +2126,7 @@
         <svg class="stroke-svg stroke-live" id="strokeSvg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 그림">
           <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
           <g transform="scale(1,-1) translate(0,-900)" class="so-strokes">${strokesSvg}</g>
+          <g class="so-anim" aria-hidden="true">${strokeAnimOverlayHtml(data)}</g>
           <g class="so-nums">${numbersSvg}</g>
         </svg>
       </div>
@@ -1968,7 +2135,8 @@
         <button type="button" class="btn btn-primary btn-small stroke-play-btn" data-action="stroke-play">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
         <button type="button" class="btn btn-soft btn-small" data-action="stroke-next" aria-label="다음 획">다음 ▶</button>
       </div>
-      <p class="stroke-note">1번부터 번호를 따라가며 순서대로 써 보세요. (전체 ${total}획)</p>
+      ${strokeSpeedHtml()}
+      <p class="stroke-note">1번 점에서 시작해 화살표 방향으로 따라가요. 천천히 보고 싶으면 0.5×를 눌러 보세요.</p>
     </div>`;
   }
 
@@ -1986,6 +2154,7 @@
         <svg class="stroke-svg-live stroke-mini-svg" viewBox="0 0 1024 1024" role="img" aria-label="${escapeHtml(h.char)} 획순 미니 보기">
           <g class="so-grid" aria-hidden="true"><line x1="512" y1="30" x2="512" y2="994"/><line x1="30" y1="512" x2="994" y2="512"/></g>
           <g transform="scale(1,-1) translate(0,-900)" class="so-strokes">${strokesSvg}</g>
+          <g class="so-anim" aria-hidden="true">${strokeAnimOverlayHtml(data)}</g>
         </svg>
       </div>
       <div class="stroke-mini-info">
@@ -1995,6 +2164,7 @@
           <button type="button" class="btn btn-primary btn-small stroke-play-btn" data-action="stroke-play">${writeState.strokePlaying ? '⏸ 멈춤' : '▶ 재생'}</button>
           <button type="button" class="btn btn-soft btn-small" data-action="stroke-next" aria-label="다음 획">▶</button>
         </div>
+        ${strokeSpeedHtml()}
       </div>
     </div>`;
   }
@@ -2006,51 +2176,123 @@
     return `<div class="write-words-strip" aria-label="활용 한자어">${rows}</div>`;
   }
 
+  function paintStrokeObjects(completed, activeIndex, progress) {
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (!data) return;
+    const total = data.strokes.length;
+    const done = Math.max(0, Math.min(total, completed || 0));
+    const active = activeIndex == null ? -1 : activeIndex;
+    const p = progress == null ? 0 : Math.max(0, Math.min(1, progress));
+    document.querySelectorAll('.stroke-live, .stroke-svg-live').forEach(function (svg) {
+      svg.querySelectorAll('.so-stroke').forEach(function (path) {
+        const i = Number(path.getAttribute('data-stroke'));
+        path.classList.toggle('done', i < done);
+        path.classList.toggle('current', i === active);
+      });
+      svg.querySelectorAll('.so-num').forEach(function (g) {
+        const i = Number(g.getAttribute('data-num'));
+        g.classList.toggle('done', i < done);
+        g.classList.toggle('current', i === active);
+      });
+      svg.querySelectorAll('.so-anim-group').forEach(function (g) {
+        const i = Number(g.getAttribute('data-anim'));
+        const on = i === active;
+        g.classList.toggle('active', on);
+        if (!on) return;
+        const line = g.querySelector('.so-anim-line');
+        const tip = g.querySelector('.so-anim-tip');
+        if (line) line.style.strokeDashoffset = String(1 - p);
+        if (tip) {
+          const pts = strokeMedianPoints((data.medians || [])[i] || []);
+          const pt = strokeMedianPointAt(pts, p);
+          if (pt) { tip.setAttribute('cx', pt[0]); tip.setAttribute('cy', pt[1]); }
+        }
+      });
+    });
+    const shown = active >= 0 ? active + 1 : done;
+    const label = shown <= 0 ? '번호 순서대로' : shown + ' / ' + total + '획';
+    document.querySelectorAll('.stroke-step-label').forEach(function (el) { el.textContent = label; });
+  }
+
   function paintStrokeStep() {
     const h = BY_ID[writeState.charId];
     const data = h ? strokeDataFor(h) : null;
     if (!data) return;
     const total = data.strokes.length;
     const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
-    document.querySelectorAll('.stroke-live, .stroke-svg-live').forEach(function (svg) {
-      svg.querySelectorAll('.so-stroke').forEach(function (p) {
-        const i = Number(p.getAttribute('data-stroke'));
-        p.classList.toggle('done', i < step);
-        p.classList.toggle('current', i === step);
-      });
-      svg.querySelectorAll('.so-num').forEach(function (g) {
-        const i = Number(g.getAttribute('data-num'));
-        g.classList.toggle('done', i < step);
-        g.classList.toggle('current', i === step);
-      });
-    });
-    document.querySelectorAll('.stroke-step-label').forEach(function (label) {
-      label.textContent = step === 0 ? '번호 순서대로' : step + ' / ' + total + '획';
-    });
+    paintStrokeObjects(step, step < total ? step : -1, 0);
+  }
+
+  function strokeDurations() {
+    const speed = writeState.strokeSpeed === 0.5 ? 0.5 : 1;
+    return { stroke: 1100 / speed, gap: 420 / speed };
   }
 
   function stopStrokePlay() {
     if (strokeTimer) { clearInterval(strokeTimer); strokeTimer = null; }
+    if (strokeRaf) { cancelAnimationFrame(strokeRaf); strokeRaf = null; }
     writeState.strokePlaying = false;
+    writeState.strokeAnim = null;
     document.querySelectorAll('.stroke-play-btn').forEach(function (b) { b.textContent = '▶ 재생'; });
+    document.querySelectorAll('.so-anim-group').forEach(function (g) { g.classList.remove('active'); });
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (data && document.querySelector('.stroke-live, .stroke-svg-live')) {
+      const total = data.strokes.length;
+      const step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
+      paintStrokeObjects(step, -1, 0);
+    }
+  }
+
+  function strokeAnimFrame(ts) {
+    if (!writeState.strokePlaying || !writeState.strokeAnim) return;
+    const anim = writeState.strokeAnim;
+    const h = BY_ID[writeState.charId];
+    const data = h ? strokeDataFor(h) : null;
+    if (!data) { stopStrokePlay(); return; }
+    const total = data.strokes.length;
+    const dur = strokeDurations();
+    if (!anim.lastTs) anim.lastTs = ts;
+    const dt = Math.min(90, Math.max(0, ts - anim.lastTs));
+    anim.lastTs = ts;
+    if (anim.phase === 'stroke') {
+      anim.progress += dt / dur.stroke;
+      if (anim.progress >= 1) {
+        anim.progress = 1;
+        paintStrokeObjects(anim.index, anim.index, 1);
+        writeState.strokeStep = anim.index + 1;
+        anim.phase = 'gap';
+        anim.gapUntil = ts + dur.gap;
+        paintStrokeObjects(writeState.strokeStep, -1, 0);
+      } else {
+        paintStrokeObjects(anim.index, anim.index, anim.progress);
+      }
+    } else if (anim.phase === 'gap') {
+      if (ts >= anim.gapUntil) {
+        if (writeState.strokeStep >= total) { stopStrokePlay(); return; }
+        anim.index = writeState.strokeStep;
+        anim.progress = 0;
+        anim.phase = 'stroke';
+        paintStrokeObjects(anim.index, anim.index, 0);
+      }
+    }
+    if (writeState.strokePlaying) strokeRaf = requestAnimationFrame(strokeAnimFrame);
   }
 
   function startStrokePlay() {
     const h = BY_ID[writeState.charId];
     const data = h ? strokeDataFor(h) : null;
     if (!data) return;
-    if (strokeTimer) { stopStrokePlay(); return; }
+    if (writeState.strokePlaying) { stopStrokePlay(); return; }
     const total = data.strokes.length;
-    if ((writeState.strokeStep || 0) >= total) { writeState.strokeStep = 0; paintStrokeStep(); }
+    let step = Math.max(0, Math.min(total, writeState.strokeStep || 0));
+    if (step >= total) { step = 0; writeState.strokeStep = 0; }
     writeState.strokePlaying = true;
     document.querySelectorAll('.stroke-play-btn').forEach(function (b) { b.textContent = '⏸ 멈춤'; });
-    strokeTimer = setInterval(function () {
-      writeState.strokeStep = Math.min(total, (writeState.strokeStep || 0) + 1);
-      paintStrokeStep();
-      if (writeState.strokeStep >= total) stopStrokePlay();
-    }, 620);
-    writeState.strokeStep = Math.min(total, (writeState.strokeStep || 0) + 1);
-    paintStrokeStep();
+    writeState.strokeAnim = { index: step, progress: 0, phase: 'stroke', lastTs: 0, gapUntil: 0 };
+    paintStrokeObjects(step, step, 0);
+    strokeRaf = requestAnimationFrame(strokeAnimFrame);
   }
 
   function stepStroke(dir) {
@@ -2060,6 +2302,16 @@
     stopStrokePlay();
     writeState.strokeStep = Math.max(0, Math.min(data.strokes.length, (writeState.strokeStep || 0) + dir));
     paintStrokeStep();
+  }
+
+  function setStrokeSpeed(speed) {
+    writeState.strokeSpeed = Number(speed) === 0.5 ? 0.5 : 1;
+    document.querySelectorAll('.stroke-speed-btn').forEach(function (b) {
+      const on = Number(b.getAttribute('data-speed')) === writeState.strokeSpeed;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (writeState.strokeAnim) writeState.strokeAnim.lastTs = 0;
   }
 
   function writePool() {
@@ -2081,7 +2333,9 @@
       return `<option value="${lv}" ${writeFilter.level === lv ? 'selected' : ''}>${lv} (${count}자)</option>`;
     }).join('');
     const chips = pool.map(function (h) {
-      return `<button type="button" class="write-chip ${writeState.charId === h.id ? 'active' : ''} ${state.mastered[h.id] ? 'mastered' : ''}" data-action="write-pick" data-id="${h.id}" title="${escapeHtml(h.hunum)}">${escapeHtml(h.char)}</button>`;
+      const active = writeState.charId === h.id;
+      const hidden = active && (writeState.round || 1) >= 3 && !writeState.testGraded;
+      return `<button type="button" class="write-chip ${active ? 'active' : ''} ${state.mastered[h.id] ? 'mastered' : ''}" data-action="write-pick" data-id="${h.id}" title="${hidden ? '' : escapeHtml(h.hunum)}">${escapeHtml(hidden ? '?' : h.char)}</button>`;
     }).join('');
     return `
       <div class="write-filters">
@@ -2106,7 +2360,9 @@
     if (!el) return;
     const pool = writePool();
     el.innerHTML = pool.map(function (h) {
-      return `<button type="button" class="write-chip ${writeState.charId === h.id ? 'active' : ''} ${state.mastered[h.id] ? 'mastered' : ''}" data-action="write-pick" data-id="${h.id}" title="${escapeHtml(h.hunum)}">${escapeHtml(h.char)}</button>`;
+      const active = writeState.charId === h.id;
+      const hidden = active && (writeState.round || 1) >= 3 && !writeState.testGraded;
+      return `<button type="button" class="write-chip ${active ? 'active' : ''} ${state.mastered[h.id] ? 'mastered' : ''}" data-action="write-pick" data-id="${h.id}" title="${hidden ? '' : escapeHtml(h.hunum)}">${escapeHtml(hidden ? '?' : h.char)}</button>`;
     }).join('') || '<span class="canvas-help">찾는 글자가 없어요.</span>';
     if (writeState.mode === 'free') writeState.queue = pool.map(function (h) { return h.id; });
     const note = document.querySelector('.write-progress-note');
@@ -2131,7 +2387,8 @@
       <div>
         <p class="eyebrow">한자 쓰기 연습</p>
         <h1 class="display-title">십자 격자 위에 직접 써 봐요</h1>
-        <p class="lead">준6급까지 225자가 쓰기 대상이에요. 연한 가이드 글자를 손가락이나 애플펜슬로 따라 써 보세요.</p>
+        <p class="lead">준6급까지 225자가 쓰기 대상이에요. 연한 가이드 글자를 손가락이나 애플펜슬로 따라 쓰고, 3/3은 정답 없이 기억으로 도전해요.</p>
+        ${wrongQueueBannerHtml('write')}
       </div>
       <div class="card write-picker">
         ${writePickerHtml()}
@@ -2142,50 +2399,215 @@
     </section>`;
   }
 
-  function rateWriting(h) {
-    const strokes = writeState.strokes || [];
-    let drawn = 0, minX = 1, minY = 1, maxX = 0, maxY = 0;
-    strokes.forEach(function (st) {
+  /* ---------- 까칠한 실제 모양 비교 채점 ---------- */
+  const WRITE_MASK_SIZE = 160;
+  const WRITE_MASK_TOLERANCE = 7;
+  const WRITE_STAR3_RECALL = 0.70;
+  const WRITE_STAR3_PRECISION = 0.72;
+  const WRITE_STAR3_F1 = 0.73;
+  const WRITE_STAR2_RECALL = 0.65;
+  const WRITE_STAR2_PRECISION = 0.80;
+  const WRITE_STAR2_F1 = 0.72;
+
+  function writeReferenceMask(h) {
+    const W = WRITE_MASK_SIZE;
+    const key = h.char || h.id;
+    if (writeRefMaskCache[key]) return writeRefMaskCache[key];
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = W;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, W, W);
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + Math.round(W * 0.75) + 'px "Noto Serif CJK KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
+    ctx.fillText(h.char, W / 2, W / 2 + W * 0.025);
+    const data = ctx.getImageData(0, 0, W, W).data;
+    const mask = new Uint8Array(W * W);
+    let count = 0;
+    for (let i = 0; i < mask.length; i++) {
+      if (data[i * 4 + 3] > 40) { mask[i] = 1; count++; }
+    }
+    const out = { mask: mask, count: count };
+    writeRefMaskCache[key] = out;
+    return out;
+  }
+
+  function drawWritingMasks(ctx, strokes, W) {
+    ctx.clearRect(0, 0, W, W);
+    ctx.strokeStyle = '#000';
+    ctx.fillStyle = '#000';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.8, W * 0.022);
+    (strokes || []).forEach(function (st) {
+      if (!st || !st.length) return;
+      if (st.length === 1) {
+        ctx.beginPath();
+        ctx.arc(st[0].x * W, st[0].y * W, Math.max(1.5, ctx.lineWidth * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(st[0].x * W, st[0].y * W);
+      for (let i = 1; i < st.length - 1; i++) {
+        const p = st[i], n = st[i + 1];
+        ctx.quadraticCurveTo(p.x * W, p.y * W, ((p.x + n.x) / 2) * W, ((p.y + n.y) / 2) * W);
+      }
+      const last = st[st.length - 1];
+      ctx.lineTo(last.x * W, last.y * W);
+      ctx.stroke();
+    });
+  }
+
+  function buildWriteUserMask(strokes) {
+    const W = WRITE_MASK_SIZE;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = W;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    drawWritingMasks(ctx, strokes, W);
+    const data = ctx.getImageData(0, 0, W, W).data;
+    const mask = new Uint8Array(W * W);
+    let count = 0;
+    for (let i = 0; i < mask.length; i++) {
+      if (data[i * 4 + 3] > 40) { mask[i] = 1; count++; }
+    }
+    return { mask: mask, count: count };
+  }
+
+  function maskPrefix(mask, W) {
+    const stride = W + 1;
+    const P = new Int32Array(stride * stride);
+    for (let y = 0; y < W; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) {
+        row += mask[y * W + x] ? 1 : 0;
+        P[(y + 1) * stride + (x + 1)] = P[y * stride + (x + 1)] + row;
+      }
+    }
+    return P;
+  }
+
+  function boxSum(P, W, x, y, r) {
+    const stride = W + 1;
+    const x0 = Math.max(0, x - r), x1 = Math.min(W - 1, x + r);
+    const y0 = Math.max(0, y - r), y1 = Math.min(W - 1, y + r);
+    return P[(y1 + 1) * stride + (x1 + 1)] - P[y0 * stride + (x1 + 1)] - P[(y1 + 1) * stride + x0] + P[y0 * stride + x0];
+  }
+
+  function maskCoverage(sourceMask, sourceCount, targetPrefix, W, r) {
+    if (!sourceCount) return 0;
+    let covered = 0;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        if (!sourceMask[y * W + x]) continue;
+        if (boxSum(targetPrefix, W, x, y, r) > 0) covered++;
+      }
+    }
+    return covered / sourceCount;
+  }
+
+  function countWriteStrokes(strokes) {
+    let drawn = 0;
+    let prevEnd = null;
+    (strokes || []).forEach(function (st) {
       if (!st || !st.length) return;
       let len = 0;
       for (let i = 1; i < st.length; i++) len += Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
-      if (st.length >= 3 || len >= 0.025) drawn += 1;
+      if (len < 0.008 && st.length < 2) return;
+      const start = st[0], end = st[st.length - 1];
+      if (len < 0.022 && prevEnd && Math.hypot(start.x - prevEnd.x, start.y - prevEnd.y) < 0.018) return;
+      drawn++;
+      prevEnd = end;
+    });
+    return drawn;
+  }
+
+  function rateWriting(h) {
+    const strokes = writeState.strokes || [];
+    let minX = 1, minY = 1, maxX = 0, maxY = 0, any = false;
+    strokes.forEach(function (st) {
+      if (!st || !st.length) return;
       st.forEach(function (p) {
+        any = true;
         if (p.x < minX) minX = p.x;
         if (p.x > maxX) maxX = p.x;
         if (p.y < minY) minY = p.y;
         if (p.y > maxY) maxY = p.y;
       });
     });
-    if (!drawn) return null;
+    const drawn = countWriteStrokes(strokes);
+    if (!drawn || !any) return null;
     const w = maxX - minX, hgt = maxY - minY;
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     const offset = Math.hypot(cx - 0.5, cy - 0.5);
     const size = Math.max(w, hgt);
     const expect = Math.max(1, h.strokes || 1);
-    const strokeOk = drawn >= Math.max(1, Math.round(expect * 0.6));
-    const centerOk = offset <= 0.14;
-    const sizeOk = size >= 0.36 && size <= 0.96;
+    const W = WRITE_MASK_SIZE;
+    const ref = writeReferenceMask(h);
+    const usr = buildWriteUserMask(strokes);
+    const refP = maskPrefix(ref.mask, W);
+    const usrP = maskPrefix(usr.mask, W);
+    const recall = maskCoverage(ref.mask, ref.count, usrP, W, WRITE_MASK_TOLERANCE);
+    const precision = maskCoverage(usr.mask, usr.count, refP, W, WRITE_MASK_TOLERANCE);
+    const f1 = (recall + precision) > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+    const match = Math.round(f1 * 100);
+    const tolerance3 = expect >= 6 ? 1 : 0;
+    const tolerance2 = expect >= 6 ? 2 : 1;
+    const strokeOk = Math.abs(drawn - expect) <= tolerance3;
+    const strokeNear = Math.abs(drawn - expect) <= tolerance2;
+    const centerOk = offset <= 0.10;
+    const sizeOk = size >= 0.48 && size <= 0.88;
+    const shapeStrong = recall >= WRITE_STAR3_RECALL && precision >= WRITE_STAR3_PRECISION && f1 >= WRITE_STAR3_F1;
+    const shapeDecent = recall >= WRITE_STAR2_RECALL && precision >= WRITE_STAR2_PRECISION && f1 >= WRITE_STAR2_F1;
     let stars = 1;
-    if (strokeOk && centerOk && sizeOk) stars = 3;
-    else if ((strokeOk && centerOk) || (strokeOk && sizeOk) || (centerOk && sizeOk)) stars = 2;
+    if (shapeStrong && strokeOk && centerOk && sizeOk) stars = 3;
+    else if (shapeDecent && strokeNear && (centerOk || sizeOk || shapeStrong)) stars = 2;
     const tips = [];
-    if (!sizeOk) tips.push(size < 0.36 ? '조금 더 크게' : '격자 안에 맞게');
+    if (recall < WRITE_STAR3_RECALL) tips.push('모양이 원본 한자와 많이 달라요');
+    if (precision < WRITE_STAR3_PRECISION) tips.push('글자 밖으로 삐져나온 획이 많아요');
+    if (drawn < expect - tolerance3) tips.push(`빠진 획이 있어요 (${drawn}획/${expect}획)`);
+    else if (drawn > expect + tolerance3) tips.push(`획이 너무 많아요 (${drawn}획/${expect}획)`);
+    else if (!strokeOk) tips.push(`획 수를 확인해요 (${drawn}획/${expect}획)`);
     if (!centerOk) tips.push('가운데로');
-    if (!strokeOk) tips.push('획을 더 꼼꼼히');
+    if (size < 0.48) tips.push('조금 더 크게');
+    else if (size > 0.88) tips.push('격자 안에 맞게');
+    if (!tips.length && stars < 3) tips.push('모양을 조금 더 또박또박');
+    const isMemorizeTest = (writeState.round || 1) >= 3;
     let msg;
-    if (stars === 3) msg = '균형 완벽! 한자 명필이야!';
-    else if (stars === 2) msg = '아주 잘 썼어!' + (tips.length ? ' (' + tips.join(', ') + ')' : '');
-    else msg = '쓰느라 수고했어! ' + (tips.length ? tips.join(', ') + ' 해 보자!' : '한 번 더 써 보자!');
-    return { stars: stars, starsText: '★'.repeat(stars) + '☆'.repeat(3 - stars), msg: msg, drawn: drawn, offset: offset, size: size, strokeOk: strokeOk, centerOk: centerOk, sizeOk: sizeOk };
+    if (stars === 3) {
+      msg = '균형 완벽! 한자 명필이야!';
+      if (isMemorizeTest && !writeState.hintUsed) msg += ' · 노힌트 통과!';
+    } else if (stars === 2) {
+      msg = '아주 잘 썼어! ' + (tips.length ? tips.join(', ') + ' 하면 3별!' : '한 번 더 다듬어 보자!');
+    } else {
+      msg = '쓰느라 수고했어! ' + (tips.length ? tips.slice(0, 2).join(', ') + ' 해 보자!' : '한 번 더 써 보자!');
+    }
+    return {
+      stars: stars, starsText: '★'.repeat(stars) + '☆'.repeat(3 - stars), msg: msg,
+      drawn: drawn, expect: expect, offset: offset, size: size,
+      recall: recall, precision: precision, f1: f1, match: match,
+      strokeOk: strokeOk, strokeNear: strokeNear, centerOk: centerOk, sizeOk: sizeOk,
+      shapeStrong: shapeStrong, shapeDecent: shapeDecent, tips: tips
+    };
   }
 
   function writeRatingHtml() {
     const r = writeState.lastRating;
     if (!r) return '';
-    return `<div class="write-rating-banner stars-${r.stars}" data-stars="${r.stars}" role="status">
+    return `<div class="write-rating-banner stars-${r.stars}" data-stars="${r.stars}" data-match="${r.match}" data-recall="${Math.round(r.recall * 100)}" data-precision="${Math.round(r.precision * 100)}" data-f1="${Math.round(r.f1 * 100)}" data-drawn="${r.drawn}" data-expect="${r.expect}" data-offset="${r.offset.toFixed(3)}" data-size="${r.size.toFixed(3)}" role="status">
       <span class="rating-stars" aria-hidden="true">${r.starsText}</span>
       <span class="rating-msg">${escapeHtml(r.msg)}</span>
+      <span class="rating-score">일치율 ${r.match}% · ${r.drawn}/${r.expect}획</span>
+    </div>`;
+  }
+
+  function writeHintBoxHtml(h) {
+    return `<div class="write-hint-box" role="note">
+      <b>💡 힌트</b>
+      <span>한자 <strong class="write-hint-hanja">${escapeHtml(h.char)}</strong></span>
+      <span>부수 ${escapeHtml(h.radical)}(${escapeHtml(h.radicalKr)}) · ${escapeHtml(h.compRaw)}</span>
+      <p>${escapeHtml(h.story)}</p>
     </div>`;
   }
 
@@ -2195,53 +2617,83 @@
     const mastered = !!state.mastered[h.id];
     const round = Math.max(1, Math.min(3, writeState.round || 1));
     const isFinalRound = round >= 3;
+    const testHidden = isFinalRound && !writeState.testGraded;
+    const showAnswer = !testHidden;
     const guideOn = isFinalRound ? !!writeState.overlayGuide : !!writeState.guide;
     const pips = [1, 2, 3].map(function (n) {
       return `<i class="round-pip ${n < round ? 'done' : (n === round ? 'on' : '')}"></i>`;
     }).join('');
     const roundBadge = isFinalRound
-      ? `<span class="round-badge final">3/3 · 가이드 없이 직접 쓰기!</span>`
+      ? (testHidden
+        ? '<span class="round-badge final">3/3 · 암기 테스트 (가이드·정답 가림)</span>'
+        : '<span class="round-badge final">3/3 · 암기 테스트 결과</span>')
       : `<span class="round-badge">${round}/3 · 따라쓰기</span>`;
-    const doneLabel = round === 1 ? '다음 (2/3) →' : (round === 2 ? '다음 (3/3 실전) →' : '이 글자 완료! →');
-    const info = `
-      <div class="write-char-heading">
-        <div class="char-cross small mini-cross" aria-hidden="true"><span class="char-xl">${escapeHtml(h.char)}</span></div>
-        <div>
-          <h2>${escapeHtml(h.hunum)}</h2>
-          <p>${escapeHtml(h.level)} · ${escapeHtml(h.radical)}(${escapeHtml(h.radicalKr)}) · ${h.strokes}획${mastered ? ' · ✓ 외운 한자' : ''}</p>
-        </div>
-      </div>
-      <div class="progress-line">
-        <div class="progress-track"><div class="progress-fill" style="width:${Math.round((d.written.length / 3) * 100)}%"></div></div>
-        <span class="progress-text">오늘 쓴 글자 ${d.written.length}자${writtenToday ? ' · 이 글자 완료' : ''}</span>
-      </div>
-      ${compBoxHtml(h)}
-      ${storyBoxHtml(h)}
-      ${wordsBoxHtml(h)}`;
+    const doneLabel = round === 1 ? '다음 (2/3) →' : (round === 2 ? '다음 (3/3 실전) →' : '채점하기');
+    const miniChar = showAnswer ? h.char : '?';
+    const headingSub = testHidden
+      ? `${escapeHtml(h.level)} · ${h.strokes}획 · 정답 가림`
+      : `${escapeHtml(h.level)} · ${escapeHtml(h.radical)}(${escapeHtml(h.radicalKr)}) · ${h.strokes}획${mastered ? ' · ✓ 외운 한자' : ''}`;
+    const infoBoxes = showAnswer
+      ? `${compBoxHtml(h)}${storyBoxHtml(h)}${wordsBoxHtml(h)}`
+      : `<div class="write-secret-box">🔒 정답은 채점 후에 공개돼요. 훈음과 획 수를 떠올리며 직접 써 보세요.</div>`;
+    const wordsStrip = showAnswer ? writeWordsStripHtml(h) : '';
+    const strokeMini = showAnswer ? strokeMiniHtml(h) : '';
+    const strokePanel = showAnswer ? strokeOrderPanelHtml(h) : '';
+    const hintButton = testHidden
+      ? `<button type="button" class="btn btn-soft btn-small write-hint-btn" data-action="write-hint" aria-pressed="${writeState.hintOpen ? 'true' : 'false'}">${writeState.hintOpen ? '💡 힌트 숨기기' : '💡 힌트 보기'}</button>`
+      : '';
+    const overlayButton = isFinalRound && writeState.testGraded
+      ? `<button type="button" class="btn btn-soft btn-small overlay-btn ${writeState.overlayGuide ? 'active' : ''}" data-action="write-overlay-guide" aria-pressed="${writeState.overlayGuide ? 'true' : 'false'}">${writeState.overlayGuide ? '✓ ' : ''}정답 겹쳐보기</button>`
+      : '';
+    const canvasHelp = testHidden
+      ? '3/3 암기 테스트! 가이드와 정답 없이 기억으로 써 보고, 다 쓴 뒤 [채점하기]를 눌러 보세요.'
+      : (isFinalRound
+        ? '정답과 겹쳐 보며 내 글씨와 비교해 보세요. 잘 외웠으면 [외운 한자로 표시], 다시 연습하려면 [다시 써 보기]를 누르세요.'
+        : '십자(+) 격자 안의 연한 글자를 따라 써 보세요. 손가락과 애플펜슬 모두 좋아요.');
+    const actionHtml = isFinalRound && writeState.testGraded
+      ? `<div class="canvas-tools write-result-actions">
+          <button type="button" class="btn btn-gold" data-action="write-mastered">✓ 외운 한자로 표시</button>
+          <button type="button" class="btn btn-soft" data-action="write-retry">↻ 다시 써 보기</button>
+        </div>`
+      : `<div class="canvas-tools">
+          <button type="button" class="btn ${isFinalRound ? 'btn-gold' : 'btn-primary'} ${opts.mission ? 'btn-wide' : ''}" data-action="write-done">${doneLabel}</button>
+        </div>`;
     return `
-      <div class="canvas-card" data-round="${round}" data-guide="${guideOn ? 'on' : 'off'}">
-        ${writeWordsStripHtml(h)}
+      <div class="canvas-card" data-round="${round}" data-guide="${guideOn ? 'on' : 'off'}" data-test-hidden="${testHidden ? 'true' : 'false'}" data-test-graded="${isFinalRound && writeState.testGraded ? 'true' : 'false'}">
+        ${wordsStrip}
         <div class="write-round-bar">
           <span class="round-pips" aria-hidden="true">${pips}</span>
           ${roundBadge}
-          ${isFinalRound ? `<button type="button" class="btn btn-soft btn-small overlay-btn ${writeState.overlayGuide ? 'active' : ''}" data-action="write-overlay-guide" aria-pressed="${writeState.overlayGuide ? 'true' : 'false'}">${writeState.overlayGuide ? '✓ ' : ''}정답 겹쳐보기</button>` : ''}
+          ${overlayButton}
         </div>
-        ${strokeMiniHtml(h)}
-        <div class="canvas-wrap" data-guide="${guideOn ? 'on' : 'off'}"><canvas id="writeCanvas" width="440" height="440" aria-label="${escapeHtml(h.char + ' 쓰기 연습 십자 격자')}"></canvas></div>
+        ${strokeMini}
+        ${testHidden && writeState.hintOpen ? writeHintBoxHtml(h) : ''}
+        <div class="canvas-wrap" data-guide="${guideOn ? 'on' : 'off'}"><canvas id="writeCanvas" width="440" height="440" aria-label="${testHidden ? '암기 테스트 쓰기 십자 격자' : escapeHtml(h.char + ' 쓰기 연습 십자 격자')}"></canvas></div>
         ${writeRatingHtml()}
-        <p class="canvas-help">${isFinalRound ? '3/3 백지 실전! 가이드 없이 기억으로 써 보고, 다 쓴 뒤 [정답 겹쳐보기]로 확인해 보세요.' : '십자(+) 격자 안의 연한 글자를 따라 써 보세요. 손가락과 애플펜슬 모두 좋아요.'}</p>
-        <div class="canvas-tools">
+        <p class="canvas-help">${canvasHelp}</p>
+        ${isFinalRound && writeState.testGraded ? '' : `<div class="canvas-tools">
           <button type="button" class="btn btn-soft btn-small" data-action="write-undo">↶ 되돌리기</button>
           <button type="button" class="btn btn-soft btn-small" data-action="write-clear">전체 지우기</button>
-          ${isFinalRound ? '' : `<label class="toggle-label"><input type="checkbox" id="writeGuideToggle" ${writeState.guide ? 'checked' : ''}> 따라쓰기 가이드</label>`}
-        </div>
-        <div class="canvas-tools">
-          <button type="button" class="btn ${isFinalRound ? 'btn-gold' : 'btn-primary'} ${opts.mission ? 'btn-wide' : ''}" data-action="write-done">${doneLabel}</button>
-        </div>
+          ${isFinalRound ? hintButton : `<label class="toggle-label"><input type="checkbox" id="writeGuideToggle" ${writeState.guide ? 'checked' : ''}> 따라쓰기 가이드</label>`}
+        </div>`}
+        ${actionHtml}
         ${opts.mission ? '' : `<div class="canvas-tools"><button type="button" class="btn btn-soft btn-small" data-action="write-prev">← 이전 글자</button><button type="button" class="btn btn-soft btn-small" data-action="write-next">다음 글자 →</button></div>`}
       </div>
-      ${strokeOrderPanelHtml(h)}
-      <div class="write-info">${info}</div>`;
+      ${strokePanel}
+      <div class="write-info">
+        <div class="write-char-heading">
+          <div class="char-cross small mini-cross" aria-hidden="true"><span class="char-xl">${escapeHtml(miniChar)}</span></div>
+          <div>
+            <h2>${escapeHtml(h.hunum)}</h2>
+            <p>${headingSub}</p>
+          </div>
+        </div>
+        <div class="progress-line">
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.round((d.written.length / 3) * 100)}%"></div></div>
+          <span class="progress-text">오늘 쓴 글자 ${d.written.length}자${writtenToday ? ' · 이 글자 완료' : ''}</span>
+        </div>
+        ${infoBoxes}
+      </div>`;
   }
 
   function setWriteChar(id, opts) {
@@ -2253,9 +2705,13 @@
       writeState.strokes = [];
       writeState.drawing = null;
       writeState.strokeStep = 0;
+      writeState.strokeAnim = null;
       writeState.round = 1;
       writeState.overlayGuide = false;
       writeState.lastRating = null;
+      writeState.hintOpen = false;
+      writeState.hintUsed = false;
+      writeState.testGraded = false;
     }
     if (opts && Array.isArray(opts.queue)) writeState.queue = opts.queue.slice();
     if (opts && opts.mode) writeState.mode = opts.mode;
@@ -3094,8 +3550,18 @@
     d.missionAnswers[qi] = { chosen: index, correct: correct };
     d.quizTotal += 1;
     if (correct) d.quizCorrect += 1;
+    let toastMsg = '';
+    if (q) {
+      if (correct) {
+        if (graduateWrongQueue(q)) toastMsg = '🎓 오답 졸업! 맞혀서 복습 큐에서 뺐어요.';
+      } else {
+        upsertWrongQueueQuiz(q, todayStr());
+        toastMsg = '오답을 복습 큐에 담아 뒀어요. 내일 다시 나와요.';
+      }
+    }
     saveState();
     render();
+    if (toastMsg) showToast(toastMsg);
   }
 
   function nextMissionQuiz() {
@@ -3109,6 +3575,19 @@
     window.scrollTo(0, 0);
   }
 
+  function resetWriteAfterFinish() {
+    writeState.round = 1;
+    writeState.overlayGuide = false;
+    writeState.lastRating = null;
+    writeState.strokes = [];
+    writeState.hintOpen = false;
+    writeState.hintUsed = false;
+    writeState.testGraded = false;
+    writeState.strokeStep = 0;
+    writeState.strokeAnim = null;
+    stopStrokePlay();
+  }
+
   function writingDoneAction() {
     const h = BY_ID[writeState.charId];
     if (!h) return;
@@ -3116,6 +3595,8 @@
       showToast('먼저 격자 안에 한자를 써 보세요.');
       return;
     }
+    const round = Math.max(1, Math.min(3, writeState.round || 1));
+    if (round >= 3 && writeState.testGraded) return;
     const rating = rateWriting(h);
     if (!rating) {
       showToast('먼저 격자 안에 한자를 써 보세요.');
@@ -3124,22 +3605,49 @@
     writeState.lastRating = rating;
     state.writing.total = (state.writing.total || 0) + 1;
     if (rating.stars === 3) state.writing.stars3 = (state.writing.stars3 || 0) + 1;
-    saveState();
-    const newBadges = syncBadgeDates();
-    if (newBadges.length) { updateTitleState(); saveState(); }
-    showToast(`${rating.starsText} ${rating.msg}${newBadges.length ? ' · 🏅 새 뱃지: ' + newBadges.map(function (b) { return b.name; }).join(', ') : ''}`);
-    const round = Math.max(1, Math.min(3, writeState.round || 1));
+    let extraMsg = '';
     if (round < 3) {
       writeState.round = round + 1;
       writeState.strokes = [];
       writeState.overlayGuide = false;
       writeState.strokeStep = 0;
+      writeState.strokeAnim = null;
+      writeState.lastRating = null;
+      writeState.hintOpen = false;
+      writeState.hintUsed = false;
+      writeState.testGraded = false;
+      if (round + 1 >= 3) writeState.lastRating = null;
       stopStrokePlay();
-      render();
-      window.scrollTo(0, 0);
-      return;
+    } else {
+      // 3/3 암기 테스트: 까칠한 모양 비교 결과를 먼저 보여 주고, 외운 한자 표시/다시 쓰기는 버튼으로 선택합니다.
+      const today = todayStr();
+      const key = 'write:' + h.id;
+      if (rating.stars === 1) {
+        upsertWrongQueueWrite(h, today);
+        extraMsg = ' · 다시 쓸 문제로 담아 뒀어요.';
+      } else if (state.wrongQueue[key]) {
+        delete state.wrongQueue[key];
+        extraMsg = ' · 🎓 오답 졸업!';
+      }
+      writeState.testGraded = true;
+      writeState.overlayGuide = true;
     }
-    // 3/3회차 완료 → 글자 완료 처리
+    saveState();
+    const newBadges = syncBadgeDates();
+    if (newBadges.length) { updateTitleState(); saveState(); }
+    showToast(`${rating.starsText} ${rating.msg}${extraMsg}${newBadges.length ? ' · 🏅 새 뱃지: ' + newBadges.map(function (b) { return b.name; }).join(', ') : ''}`);
+    if (round < 3) { render(); window.scrollTo(0, 0); return; }
+    render();
+    const banner = document.querySelector('.write-rating-banner');
+    if (banner && banner.scrollIntoView) banner.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function markWriteMastered() {
+    const h = BY_ID[writeState.charId];
+    if (!h) return;
+    if (!writeState.testGraded) return;
+    const rating = writeState.lastRating || rateWriting(h);
+    if (!rating) { showToast('먼저 채점하기를 눌러 보세요.'); return; }
     const d = ensureDaily(todayStr());
     const already = d.written.indexOf(h.id) !== -1;
     state.mastered[h.id] = true;
@@ -3147,7 +3655,7 @@
     if (view === 'mission' && writeState.mode === 'mission') {
       d.missionProgress.write = Math.min(d.plan.writing.length, d.missionProgress.write + 1);
       if (d.missionProgress.write >= d.plan.writing.length) d.missionDone = true;
-      writeState.round = 1; writeState.overlayGuide = false; writeState.lastRating = null; writeState.strokes = [];
+      resetWriteAfterFinish();
       saveState();
       const mb = syncBadgeDates();
       if (mb.length) { updateTitleState(); saveState(); }
@@ -3163,12 +3671,31 @@
     let pos = pool.indexOf(h.id);
     if (pos === -1) pos = 0;
     const nextId = pool[(pos + 1) % pool.length];
-    writeState.round = 1; writeState.overlayGuide = false; writeState.lastRating = null; writeState.strokes = [];
     saveState();
-    setWriteChar(nextId, { queue: pool, mode: writeState.mode });
+    const mode = writeState.mode;
+    resetWriteAfterFinish();
+    setWriteChar(nextId, { queue: pool, mode: mode });
     render();
     window.scrollTo(0, 0);
     showToast(`${rating.starsText} ${rating.msg}${already ? ' · 한 번 더 완성했어요!' : ' · 다음 글자로 넘어가요!'}`);
+  }
+
+  function retryWriteTest() {
+    if (!writeState.testGraded) return;
+    writeState.testGraded = false;
+    writeState.lastRating = null;
+    writeState.strokes = [];
+    writeState.overlayGuide = false;
+    writeState.hintOpen = false;
+    writeState.hintUsed = false;
+    writeState.round = 3;
+    writeState.strokeStep = 0;
+    writeState.strokeAnim = null;
+    stopStrokePlay();
+    render();
+    const cv = document.getElementById('writeCanvas');
+    if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    showToast('3/3 암기 테스트를 다시 시작해요.');
   }
 
   function stepWriting(dir) {
@@ -3188,6 +3715,43 @@
     const qs = QZ.makePracticeFromWrong(notes);
     if (!qs.length) { showToast('다시 풀 오답 문제가 없어요.'); return; }
     startExam(qs.length, { questions: qs, fromWrong: true, title: '오답 다시 풀기' });
+  }
+
+  function startWrongQueueReview() {
+    const entries = wrongQueueEntries().slice().sort(function (a, b) {
+      return String(a.lastWrongDate || '').localeCompare(String(b.lastWrongDate || ''));
+    });
+    if (!entries.length) { showToast('복습할 틀린 문제가 없어요. 🎉'); return; }
+    const quizEntries = entries.filter(function (e) { return e.type === 'quiz'; });
+    const qs = QZ.makeQuestionsFromQueue(quizEntries, { max: 25, rng: Math.random, includeSubjective: true });
+    if (qs.length) {
+      startExam(qs.length, {
+        questions: qs, mode: 'mixed', fromWrong: true, fromWrongQueue: true,
+        title: '오답 복습 바로 풀기'
+      });
+      return;
+    }
+    const we = entries.filter(function (e) { return e.type === 'write'; })[0];
+    if (we) {
+      const h = BY_ID[we.id] || BY_CHAR[we.char] || null;
+      if (!h) { showToast('복습할 글자를 찾지 못했어요.'); return; }
+      const pool = writePool().map(function (x) { return x.id; });
+      setWriteChar(h.id, { queue: pool.length ? pool : WRITING.map(function (x) { return x.id; }), mode: 'free', reset: true });
+      writeState.round = 3;
+      writeState.testGraded = false;
+      writeState.overlayGuide = false;
+      writeState.hintOpen = false;
+      writeState.hintUsed = false;
+      writeState.strokes = [];
+      writeState.lastRating = null;
+      stopStrokePlay();
+      view = 'write';
+      render();
+      window.scrollTo(0, 0);
+      showToast(`🔁 ${h.char} 쓰기 3/3 암기 테스트로 복습해요.`);
+      return;
+    }
+    showToast('복습할 틀린 문제가 없어요. 🎉');
   }
 
   document.addEventListener('click', function (e) {
@@ -3465,6 +4029,22 @@
         writingDoneAction();
         break;
       }
+      case 'write-mastered': {
+        markWriteMastered();
+        break;
+      }
+      case 'write-retry': {
+        retryWriteTest();
+        break;
+      }
+      case 'write-hint': {
+        const rnd = writeState.round || 1;
+        if (rnd < 3 || writeState.testGraded) break;
+        writeState.hintOpen = !writeState.hintOpen;
+        if (writeState.hintOpen) writeState.hintUsed = true;
+        render();
+        break;
+      }
       case 'write-overlay-guide': {
         writeState.overlayGuide = !writeState.overlayGuide;
         render();
@@ -3617,6 +4197,14 @@
       }
       case 'stroke-play': {
         startStrokePlay();
+        break;
+      }
+      case 'stroke-speed': {
+        setStrokeSpeed(Number(btn.getAttribute('data-speed')));
+        break;
+      }
+      case 'wrong-queue-review': {
+        startWrongQueueReview();
         break;
       }
       default:

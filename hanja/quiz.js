@@ -361,12 +361,198 @@
     return out;
   }
 
+  /* ---------- 보기 난이도 개편: 글자 수 일치 + 유사 오답 우선 + 상위 풀 랜덤 샘플 ---------- */
+  const WORD_READING_MAP = {};
+  WORDS.forEach(function (w) {
+    if (!WORD_READING_MAP[w.reading]) WORD_READING_MAP[w.reading] = { text: w.reading, reading: w.reading, hanjas: [] };
+    if (WORD_READING_MAP[w.reading].hanjas.indexOf(w.hanja) === -1) WORD_READING_MAP[w.reading].hanjas.push(w.hanja);
+  });
+  const READING_CANDIDATES = Object.keys(WORD_READING_MAP).map(function (k) { return WORD_READING_MAP[k]; });
+
+  const WORD_HANJA_MAP = {};
+  WORDS.forEach(function (w) {
+    if (!WORD_HANJA_MAP[w.hanja]) WORD_HANJA_MAP[w.hanja] = { text: w.hanja, hanja: w.hanja, reading: w.reading };
+  });
+  MEANING_QUESTIONS.forEach(function (m) {
+    if (!WORD_HANJA_MAP[m[0]]) WORD_HANJA_MAP[m[0]] = { text: m[0], hanja: m[0], reading: m[1] };
+  });
+  const HANJA_WORD_CANDIDATES = Object.keys(WORD_HANJA_MAP).map(function (k) { return WORD_HANJA_MAP[k]; });
+
+  const HUNUM_CANDIDATES = ALL.map(function (h) {
+    return { text: h.hunum, hanja: h.char, sound: h.sound, meaning: h.meaning, radical: h.radical, strokes: h.strokes, level: h.level, id: h.id };
+  });
+  const CHAR_CANDIDATES = ALL.map(function (h) {
+    return { text: h.char, hanja: h.char, sound: h.sound, meaning: h.meaning, radical: h.radical, strokes: h.strokes, level: h.level, id: h.id };
+  });
+  const RADICAL_MAP = {};
+  ALL.forEach(function (h) {
+    const text = h.radical + ' (' + h.radicalKr + ')';
+    if (!RADICAL_MAP[text]) {
+      const rh = BY_CHAR[h.radical] || null;
+      RADICAL_MAP[text] = { text: text, radical: h.radical, radicalKr: h.radicalKr, strokes: rh ? rh.strokes : 0, level: h.level };
+    }
+  });
+  const RADICAL_CANDIDATES = Object.keys(RADICAL_MAP).map(function (k) { return RADICAL_MAP[k]; });
+
+  function pureLen(s) {
+    return (String(s == null ? '' : s).match(/[\uac00-\ud7a3\u4e00-\u9fff]/g) || []).length;
+  }
+  function lengthCounts(list) {
+    const counts = {};
+    list.forEach(function (item) { const k = pureLen(typeof item === 'object' ? item.text : item); counts[k] = (counts[k] || 0) + 1; });
+    return counts;
+  }
+  const HUNUM_LEN_COUNTS = lengthCounts(HUNUM_CANDIDATES);
+  const RADICAL_LEN_COUNTS = lengthCounts(RADICAL_CANDIDATES);
+  function poolWithLengthSupport(pool, counts, textFn) {
+    const safe = (pool || []).filter(function (h) { return (counts[pureLen(textFn(h))] || 0) >= 4; });
+    return safe.length ? safe : pool;
+  }
+
+  function optionKey(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+  function charSet(s) {
+    const set = {};
+    (String(s == null ? '' : s).match(/[\uac00-\ud7a3\u4e00-\u9fff]/g) || []).forEach(function (c) { set[c] = true; });
+    return set;
+  }
+  function sharedUnique(a, b) {
+    const sa = charSet(a), sb = charSet(b);
+    let n = 0;
+    Object.keys(sa).forEach(function (c) { if (sb[c]) n += 1; });
+    return n;
+  }
+  function initialOf(ch) {
+    const code = String(ch || '').charCodeAt(0) - 0xAC00;
+    return (code >= 0 && code < 11172) ? Math.floor(code / 588) : -1;
+  }
+  function sameFirstInitial(a, b) {
+    const aa = (String(a == null ? '' : a).match(/[\uac00-\ud7a3]/) || [])[0];
+    const bb = (String(b == null ? '' : b).match(/[\uac00-\ud7a3]/) || [])[0];
+    return aa && bb && initialOf(aa) === initialOf(bb) ? 1 : 0;
+  }
+  function scoreWordReading(item, text, correctReading, correctHanja) {
+    let score = sharedUnique(text, correctReading) * 18;
+    if (text.charAt(0) === correctReading.charAt(0)) score += 5;
+    if (text.charAt(text.length - 1) === correctReading.charAt(correctReading.length - 1)) score += 5;
+    score += sameFirstInitial(text, correctReading) * 2;
+    let maxHanja = 0;
+    (item.hanjas || [item.hanja || '']).forEach(function (hj) { maxHanja = Math.max(maxHanja, sharedUnique(hj, correctHanja)); });
+    score += maxHanja * 20;
+    return score;
+  }
+  function scoreHanjaWord(item, text, correctHanja, correctReading) {
+    let score = sharedUnique(text, correctHanja) * 22;
+    score += sharedUnique(item.reading || '', correctReading || '') * 12;
+    if (text.charAt(0) === correctHanja.charAt(0)) score += 5;
+    if (text.charAt(text.length - 1) === correctHanja.charAt(correctHanja.length - 1)) score += 5;
+    return score;
+  }
+  function scoreCharItem(item, targetChar, targetH) {
+    const h = targetH || BY_CHAR[targetChar] || {};
+    const sound = h.sound || '';
+    let score = 0;
+    if (item.radical === h.radical) score += 18;
+    if (item.sound === sound) score += 26;
+    else score += sameFirstInitial(item.sound, sound) * 4;
+    const diff = Math.abs((item.strokes || 0) - (h.strokes || 0));
+    if (diff <= 2) score += 12;
+    else if (diff <= 4) score += 4;
+    if (item.level === h.level) score += 5;
+    score += sharedUnique(item.meaning || '', h.meaning || '') * 5;
+    return score;
+  }
+  function scoreHunumItem(item, targetH) {
+    let score = 0;
+    if (item.sound === targetH.sound) score += 32;
+    else score += sameFirstInitial(item.sound, targetH.sound) * 6;
+    score += sharedUnique(item.meaning || '', targetH.meaning || '') * 8;
+    if (item.radical === targetH.radical) score += 14;
+    const diff = Math.abs((item.strokes || 0) - (targetH.strokes || 0));
+    if (diff <= 2) score += 12;
+    else if (diff <= 4) score += 4;
+    if (item.level === targetH.level) score += 5;
+    return score;
+  }
+  function scoreRadicalItem(item, target) {
+    let score = 0;
+    if (item.radicalKr && target.radicalKr) {
+      score += sharedUnique(item.radicalKr, target.radicalKr) * 8;
+      if (item.radicalKr.charAt(0) === target.radicalKr.charAt(0)) score += 5;
+    }
+    const diff = Math.abs((item.strokes || 0) - (target.strokes || 0));
+    if (diff <= 2) score += 14;
+    else if (diff <= 4) score += 5;
+    if (item.level === target.level) score += 3;
+    return score;
+  }
+  function pickDistractors(correct, candidates, rng, opts) {
+    opts = opts || {};
+    const need = opts.need == null ? 3 : opts.need;
+    const correctKey = optionKey(correct);
+    const used = {};
+    used[correctKey] = true;
+    (opts.exclude || []).forEach(function (x) { const k = optionKey(x); if (k) used[k] = true; });
+    const exact = [], other = [], seen = {};
+    (candidates || []).forEach(function (item) {
+      if (item == null) return;
+      let text = (typeof item === 'object') ? item.text : item;
+      if (text == null) return;
+      text = String(text);
+      const key = optionKey(text);
+      if (!key || used[key] || seen[key]) return;
+      seen[key] = true;
+      const rec = { text: text, item: item };
+      if (opts.length === false || pureLen(text) === pureLen(correct)) exact.push(rec);
+      else other.push(rec);
+    });
+    function ranked(list) {
+      return list.map(function (rec) {
+        const sc = (opts.score ? opts.score(rec.item, rec.text) : 0) + rng() * 0.35;
+        return { rec: rec, s: sc };
+      }).sort(function (a, b) { return b.s - a.s; });
+    }
+    const chosen = [];
+    function takeFrom(list, count) {
+      if (count <= 0 || !list.length) return;
+      const r = ranked(list);
+      const poolSize = Math.max(count * 4, 12);
+      const positive = r.filter(function (x) { return x.s > 0.5; });
+      let mixed;
+      if (positive.length >= count) {
+        mixed = shuffle(positive.slice(0, Math.min(positive.length, Math.max(poolSize, count))).map(function (x) { return x.rec; }), rng);
+      } else {
+        const rest = r.filter(function (x) { return x.s <= 0.5; });
+        const topRest = rest.slice(0, Math.min(rest.length, Math.max(poolSize, count))).map(function (x) { return x.rec; });
+        mixed = positive.map(function (x) { return x.rec; }).concat(shuffle(topRest, rng));
+      }
+      for (let i = 0; i < mixed.length && chosen.length < need && count > 0; i++) {
+        const key = optionKey(mixed[i].text);
+        if (used[key]) continue;
+        used[key] = true;
+        chosen.push(mixed[i].text);
+        count -= 1;
+      }
+    }
+    if (exact.length >= need) {
+      takeFrom(exact, need);
+    } else {
+      takeFrom(exact, exact.length);
+      if (chosen.length < need) takeFrom(other, need - chosen.length);
+    }
+    return chosen;
+  }
+  function pickOptions(correct, candidates, rng, opts) {
+    return makeOptions(correct, pickDistractors(correct, candidates, rng, opts), rng);
+  }
+
   function qHunum(rng, pool) {
     pool = pool || FOCUS;
+    pool = poolWithLengthSupport(pool, HUNUM_LEN_COUNTS, function (h) { return h.hunum; });
     const h = pickOne(pool, rng);
-    const ds = shuffle(ALL.filter(function (x) { return x.id !== h.id && x.hunum !== h.hunum; }), rng)
-      .slice(0, 4).map(function (x) { return x.hunum; });
-    const opt = makeOptions(h.hunum, ds, rng);
+    const opt = pickOptions(h.hunum, HUNUM_CANDIDATES, rng, {
+      score: function (item) { return scoreHunumItem(item, h); },
+      exclude: [h.hunum]
+    });
     return {
       type: 'hunum', typeLabel: TYPE_LABELS.hunum, charId: h.id, char: h.char,
       prompt: '다음 한자의 훈음으로 알맞은 것은?', displayHtml: `<span class="q-hanja big">${escapeHtml(h.char)}</span>`,
@@ -375,26 +561,32 @@
     };
   }
 
-  function qReading(rng) {
-    if (rng() < 0.58) {
+  function qReading(rng, opts) {
+    opts = opts || {};
+    const useSentence = !opts.forceWord && opts.variant !== 'word' && (opts.variant === 'sentence' || rng() < 0.58);
+    if (useSentence) {
       const s = pickOne(SENTENCES, rng);
-      const ds = shuffle(uniqueValues(WORDS.map(function (w) { return w.reading; }).filter(function (r) { return r !== s[2]; })), rng).slice(0, 4);
-      const opt = makeOptions(s[2], ds, rng);
+      const opt = pickOptions(s[2], READING_CANDIDATES, rng, {
+        score: function (item, text) { return scoreWordReading(item, text, s[2], s[1]); }
+      });
       const marker = '@@TARGET@@';
       const safe = escapeHtml(s[0].replace(s[1], marker));
       const marked = safe.replace(marker, `<mark class="q-mark">${escapeHtml(s[1])}</mark>`);
       return {
         type: 'reading', typeLabel: TYPE_LABELS.reading, variant: 'sentence',
+        wordHanja: s[1], wordReading: s[2],
         prompt: '글 속에서 강조한 한자어의 독음으로 알맞은 것은?',
         passageHtml: marked, options: opt.options, answer: opt.answer, optionClass: '',
         explain: `‘${s[1]}’은(는) ‘${s[2]}’으로 읽어요.`
       };
     }
-    const w = pickOne(WORDS, rng);
-    const ds = shuffle(uniqueValues(WORDS.map(function (x) { return x.reading; }).filter(function (r) { return r !== w.reading; })), rng).slice(0, 4);
-    const opt = makeOptions(w.reading, ds, rng);
+    const w = opts.forceWord || pickOne(WORDS, rng);
+    const opt = pickOptions(w.reading, READING_CANDIDATES, rng, {
+      score: function (item, text) { return scoreWordReading(item, text, w.reading, w.hanja); }
+    });
     return {
       type: 'reading', typeLabel: TYPE_LABELS.reading, variant: 'word',
+      wordHanja: w.hanja, wordReading: w.reading,
       prompt: '다음 한자어의 독음으로 알맞은 것은?',
       displayHtml: `<span class="q-hanja big">${escapeHtml(w.hanja)}</span>`,
       options: opt.options, answer: opt.answer, optionClass: '',
@@ -402,13 +594,16 @@
     };
   }
 
-  function qMeaning(rng) {
-    const item = pickOne(MEANING_QUESTIONS, rng);
-    const ds = shuffle(MEANING_QUESTIONS.filter(function (x) { return x[0] !== item[0]; }), rng).slice(0, 4)
-      .map(function (x) { return x[0]; });
-    const opt = makeOptions(item[0], ds, rng);
+  function qMeaning(rng, forcedHanja) {
+    let item = null;
+    if (forcedHanja) item = MEANING_QUESTIONS.filter(function (x) { return x[0] === forcedHanja; })[0] || null;
+    if (!item) item = pickOne(MEANING_QUESTIONS, rng);
+    const opt = pickOptions(item[0], HANJA_WORD_CANDIDATES, rng, {
+      score: function (it, text) { return scoreHanjaWord(it, text, item[0], item[1]); }
+    });
     return {
       type: 'meaning', typeLabel: TYPE_LABELS.meaning,
+      wordHanja: item[0], wordReading: item[1],
       prompt: `‘${item[2]}’에 알맞은 한자어는?`,
       displayHtml: `<div class="q-passage">${escapeHtml(item[2])}</div>`,
       options: opt.options, answer: opt.answer, optionClass: 'hanja',
@@ -416,18 +611,34 @@
     };
   }
 
-  function qRelation(rng, kind, pool) {
+  function qRelation(rng, kind, pool, forcedChar) {
     // 실제 시험처럼 문제와 보기 모두 한자만 보여 주고, 훈음은 고른 뒤 해설에서만 보여 줍니다.
     const pairs = kind === 'opposite' ? ANTONYM_PAIRS : SYNONYM_PAIRS;
-    const pair = pickOne(pairs, rng);
-    const forward = rng() < 0.5;
-    const a = BY_CHAR[forward ? pair[0] : pair[1]];
-    const b = BY_CHAR[forward ? pair[1] : pair[0]];
-    const correct = b.char;
-    const ds = shuffle(ALL.filter(function (x) {
-      return x.char !== a.char && x.char !== b.char && x.hunum !== b.hunum;
-    }), rng).slice(0, 4).map(function (x) { return x.char; });
-    const opt = makeOptions(correct, ds, rng);
+    let pair = null;
+    if (forcedChar) {
+      const matching = pairs.filter(function (p) { return p[0] === forcedChar || p[1] === forcedChar; });
+      if (matching.length) pair = pickOne(matching, rng);
+    }
+    if (!pair) pair = pickOne(pairs, rng);
+    let aChar, bChar;
+    if (forcedChar && (pair[0] === forcedChar || pair[1] === forcedChar)) {
+      aChar = forcedChar;
+      bChar = pair[0] === forcedChar ? pair[1] : pair[0];
+    } else {
+      const forward = rng() < 0.5;
+      aChar = forward ? pair[0] : pair[1];
+      bChar = forward ? pair[1] : pair[0];
+    }
+    const a = BY_CHAR[aChar], b = BY_CHAR[bChar];
+    const forbidden = [a.char, b.char];
+    pairs.forEach(function (p) {
+      if (p[0] === a.char) forbidden.push(p[1]);
+      if (p[1] === a.char) forbidden.push(p[0]);
+    });
+    const opt = pickOptions(b.char, CHAR_CANDIDATES, rng, {
+      score: function (item) { return scoreCharItem(item, b.char, b); },
+      exclude: forbidden
+    });
     return {
       type: kind, typeLabel: TYPE_LABELS[kind], charId: a.id, char: a.char,
       prompt: kind === 'opposite'
@@ -443,12 +654,15 @@
 
   function qRadical(rng, pool) {
     pool = pool || FOCUS;
+    pool = poolWithLengthSupport(pool, RADICAL_LEN_COUNTS, function (h) { return h.radical + ' (' + h.radicalKr + ')'; });
     const h = pickOne(pool, rng);
     const correct = `${h.radical} (${h.radicalKr})`;
-    const ds = shuffle(uniqueValues(ALL.map(function (x) {
-      return x.radical + ' (' + x.radicalKr + ')';
-    }).filter(function (v) { return v !== correct; })), rng).slice(0, 4);
-    const opt = makeOptions(correct, ds, rng);
+    const rh = BY_CHAR[h.radical] || null;
+    const target = { radicalKr: h.radicalKr, strokes: rh ? rh.strokes : 0, level: h.level };
+    const opt = pickOptions(correct, RADICAL_CANDIDATES, rng, {
+      score: function (item) { return scoreRadicalItem(item, target); },
+      exclude: [correct]
+    });
     return {
       type: 'radical', typeLabel: TYPE_LABELS.radical, charId: h.id, char: h.char,
       prompt: '다음 한자의 부수로 알맞은 것은?',
@@ -461,26 +675,30 @@
   function lengthWordText(x) {
     return x.h ? `${x.w}(${x.h})` : x.w;
   }
-  function qLongSound(rng, pool) {
+  function qLongSound(rng, pool, forcedWord) {
     // 장단음은 낱말의 첫소리 길이로 판단합니다. 국어사전에서 장음(:)이 확인된 낱말만 사용해요.
     const LEN = window.HANJA_LENGTH;
     if (!LEN || !LEN.longWords || !LEN.longWords.length) {
       return qHunum(rng, pool);
     }
-    const t = pickOne(LEN.longWords, rng);
-    const used = {};
-    used[t.w.charAt(0)] = true;
-    const ds = [];
-    shuffle(LEN.shortWords, rng).forEach(function (x) {
-      if (ds.length < 3 && !used[x.w.charAt(0)]) {
-        used[x.w.charAt(0)] = true;
-        ds.push(lengthWordText(x));
-      }
-    });
+    let t = null;
+    if (forcedWord) {
+      t = LEN.longWords.filter(function (x) { return x.w === forcedWord || x.h === forcedWord; })[0] || null;
+    }
+    if (!t) t = pickOne(LEN.longWords, rng);
     const correct = lengthWordText(t);
-    const opt = makeOptions(correct, ds, rng);
+    const cands = LEN.shortWords.map(function (x) {
+      return { text: lengthWordText(x), word: x.w, hanja: x.h };
+    });
+    const opt = pickOptions(correct, cands, rng, {
+      score: function (item, text) {
+        return sharedUnique(text, correct) * 10 + sharedUnique(item.hanja || '', t.h || '') * 8;
+      },
+      exclude: [correct]
+    });
     return {
       type: 'longsound', typeLabel: TYPE_LABELS.longsound, charId: '', char: '',
+      wordReading: t.w, wordHanja: t.h,
       prompt: '다음 중 첫소리를 길게 읽는 낱말은?',
       displayHtml: `<div class="q-passage">첫음절(첫소리)을 길게 읽는 낱말을 골라 보세요.</div>`,
       options: opt.options, answer: opt.answer, optionClass: 'word',
@@ -496,11 +714,15 @@
     const t = pickOne(cands, rng);
     const partners = BY_SOUND[t.sound].filter(function (x) { return x.id !== t.id; });
     const p = pickOne(partners, rng);
-    const correct = p.char;
-    const ds = shuffle(ALL.filter(function (x) {
-      return x.sound !== t.sound && x.id !== t.id && x.id !== p.id && x.hunum !== p.hunum;
-    }), rng).slice(0, 4).map(function (x) { return x.char; });
-    const opt = makeOptions(correct, ds, rng);
+    const forbidden = [t.char, p.char];
+    ALL.forEach(function (x) { if (x.sound === t.sound) forbidden.push(x.char); });
+    const opt = pickOptions(p.char, CHAR_CANDIDATES, rng, {
+      score: function (item) {
+        return scoreCharItem(item, p.char, p) * 0.65 + scoreCharItem(item, t.char, t) * 0.35
+          + sameFirstInitial(item.sound, p.sound) * 5;
+      },
+      exclude: forbidden
+    });
     return {
       type: 'homophone', typeLabel: TYPE_LABELS.homophone, charId: t.id, char: t.char,
       prompt: `‘${t.char}’와 음(소리)이 같은 한자는?`,
@@ -573,8 +795,8 @@
     const jong = code % 28;
     return (jong === 0 || jong === 8) ? '로' : '으로';
   }
-  function qReadingWrite(rng) {
-    const w = pickOne(WORDS, rng);
+  function qReadingWrite(rng, forcedWord) {
+    const w = forcedWord || pickOne(WORDS, rng);
     return {
       type: 'readingWrite', typeLabel: TYPE_LABELS.readingWrite, subjective: 'text', inputMode: 'reading',
       prompt: '다음 한자어를 한글로 어떻게 읽는지 직접 써 보세요.',
@@ -586,8 +808,8 @@
     };
   }
 
-  function qWordWrite(rng) {
-    const w = pickOne(WORD_WRITE, rng);
+  function qWordWrite(rng, forcedWord) {
+    const w = forcedWord || pickOne(WORD_WRITE, rng);
     const a = BY_CHAR[w.hanja.charAt(0)], b = BY_CHAR[w.hanja.charAt(1)];
     return {
       type: 'wordWrite', typeLabel: TYPE_LABELS.wordWrite, subjective: 'write',
@@ -714,13 +936,16 @@
       };
     }
     const t = pickOne(LEN.longWords, rng);
-    const used = {}; used[t.w.charAt(0)] = true;
-    const ds = [];
-    shuffle(LEN.shortWords, rng).forEach(function (x) {
-      if (ds.length < 3 && !used[x.w.charAt(0)]) { used[x.w.charAt(0)] = true; ds.push(lengthWordText(x)); }
-    });
     const correct = lengthWordText(t);
-    const opt = makeOptions(correct, ds, rng);
+    const cands = LEN.shortWords.map(function (x) {
+      return { text: lengthWordText(x), word: x.w, hanja: x.h };
+    });
+    const opt = pickOptions(correct, cands, rng, {
+      score: function (item, text) {
+        return sharedUnique(text, correct) * 10 + sharedUnique(item.hanja || '', t.h || '') * 8;
+      },
+      exclude: [correct]
+    });
     return {
       kind: 'one', typeLabel: '장음 고르기 · 네 낱말',
       prompt: '다음 중 첫소리를 길게 읽는 낱말은?',
@@ -755,9 +980,12 @@
   }
 
   function qBattleHunum(rng, pool) {
+    pool = poolWithLengthSupport(pool, HUNUM_LEN_COUNTS, function (h) { return h.hunum; });
     const h = pickOne(pool, rng);
-    const ds = shuffle(ALL.filter(function (x) { return x.id !== h.id && x.hunum !== h.hunum; }), rng).slice(0, 4).map(function (x) { return x.hunum; });
-    const opt = makeOptions(h.hunum, ds, rng);
+    const opt = pickOptions(h.hunum, HUNUM_CANDIDATES, rng, {
+      score: function (item) { return scoreHunumItem(item, h) + (item.level === h.level ? 5 : 0); },
+      exclude: [h.hunum]
+    });
     return {
       type: 'hunum', typeLabel: '훈음 맞히기', charId: h.id, char: h.char,
       prompt: '다음 한자의 훈음으로 알맞은 것은?',
@@ -771,10 +999,12 @@
     const h = pickOne(pool, rng);
     const inPool = {};
     pool.forEach(function (x) { inPool[x.id] = true; });
-    const same = shuffle(pool.filter(function (x) { return x.id !== h.id && x.char !== h.char && x.hunum !== h.hunum; }), rng);
-    const other = shuffle(ALL.filter(function (x) { return x.id !== h.id && x.char !== h.char && x.hunum !== h.hunum && !inPool[x.id]; }), rng);
-    const ds = same.slice(0, 2).concat(other.slice(0, 2), same.slice(2), other.slice(2)).slice(0, 4).map(function (x) { return x.char; });
-    const opt = makeOptions(h.char, ds, rng);
+    const opt = pickOptions(h.char, CHAR_CANDIDATES, rng, {
+      score: function (item) {
+        return scoreCharItem(item, h.char, h) + (inPool[item.id] ? 10 : 0);
+      },
+      exclude: [h.char]
+    });
     return {
       type: 'pickhanja', typeLabel: '한자 고르기', charId: h.id, char: h.char,
       prompt: '훈음에 알맞은 한자를 고르세요.',
@@ -786,8 +1016,9 @@
 
   function qBattleMeaning(rng) {
     const item = pickOne(MEANING_QUESTIONS, rng);
-    const ds = shuffle(MEANING_QUESTIONS.filter(function (x) { return x[0] !== item[0]; }), rng).slice(0, 4).map(function (x) { return x[0]; });
-    const opt = makeOptions(item[0], ds, rng);
+    const opt = pickOptions(item[0], HANJA_WORD_CANDIDATES, rng, {
+      score: function (it, text) { return scoreHanjaWord(it, text, item[0], item[1]); }
+    });
     const ids = [];
     for (let i = 0; i < item[0].length; i++) {
       const h = BY_CHAR[item[0].charAt(i)];
@@ -795,6 +1026,7 @@
     }
     return {
       type: 'meaning', typeLabel: '뜻풀이 한자어', charId: ids[0] || '', answerCharId: ids[1] || '', char: item[0].charAt(0),
+      wordHanja: item[0], wordReading: item[1],
       prompt: `‘${item[2]}’에 알맞은 한자어는?`,
       displayHtml: `<div class="q-passage">${escapeHtml(item[2])}</div>`,
       options: opt.options, answer: opt.answer, optionClass: 'hanja',
@@ -816,8 +1048,15 @@
     else if (aIn) { aChar = pair[0]; bChar = pair[1]; }
     else { aChar = pair[1]; bChar = pair[0]; }
     const a = BY_CHAR[aChar], b = BY_CHAR[bChar];
-    const ds = shuffle(ALL.filter(function (x) { return x.char !== a.char && x.char !== b.char && x.hunum !== b.hunum; }), rng).slice(0, 4).map(function (x) { return x.char; });
-    const opt = makeOptions(b.char, ds, rng);
+    const forbidden = [a.char, b.char];
+    pairs.forEach(function (p) {
+      if (p[0] === a.char) forbidden.push(p[1]);
+      if (p[1] === a.char) forbidden.push(p[0]);
+    });
+    const opt = pickOptions(b.char, CHAR_CANDIDATES, rng, {
+      score: function (item) { return scoreCharItem(item, b.char, b); },
+      exclude: forbidden
+    });
     return {
       type: kind, typeLabel: kind === 'opposite' ? '반의자' : '유의자', charId: a.id, answerCharId: b.id, char: a.char,
       prompt: kind === 'opposite' ? `‘${a.char}’의 반대 뜻을 가진 한자는?` : `‘${a.char}’와 뜻이 비슷한 한자는?`,
@@ -833,8 +1072,15 @@
     const t = pickOne(cands, rng);
     const partners = BY_SOUND[t.sound].filter(function (x) { return x.id !== t.id; });
     const p = pickOne(partners, rng);
-    const ds = shuffle(ALL.filter(function (x) { return x.sound !== t.sound && x.id !== t.id && x.id !== p.id && x.hunum !== p.hunum; }), rng).slice(0, 4).map(function (x) { return x.char; });
-    const opt = makeOptions(p.char, ds, rng);
+    const forbidden = [t.char, p.char];
+    ALL.forEach(function (x) { if (x.sound === t.sound) forbidden.push(x.char); });
+    const opt = pickOptions(p.char, CHAR_CANDIDATES, rng, {
+      score: function (item) {
+        return scoreCharItem(item, p.char, p) * 0.65 + scoreCharItem(item, t.char, t) * 0.35
+          + sameFirstInitial(item.sound, p.sound) * 5;
+      },
+      exclude: forbidden
+    });
     return {
       type: 'homophone', typeLabel: '동음이의어', charId: t.id, answerCharId: p.id, char: t.char,
       prompt: `‘${t.char}’와 음(소리)이 같은 한자는?`,
@@ -845,10 +1091,15 @@
   }
 
   function qBattleRadical(rng, pool) {
+    pool = poolWithLengthSupport(pool, RADICAL_LEN_COUNTS, function (h) { return h.radical + ' (' + h.radicalKr + ')'; });
     const h = pickOne(pool, rng);
     const correct = `${h.radical} (${h.radicalKr})`;
-    const ds = shuffle(uniqueValues(ALL.map(function (x) { return x.radical + ' (' + x.radicalKr + ')'; }).filter(function (v) { return v !== correct; })), rng).slice(0, 4);
-    const opt = makeOptions(correct, ds, rng);
+    const rh = BY_CHAR[h.radical] || null;
+    const target = { radicalKr: h.radicalKr, strokes: rh ? rh.strokes : 0, level: h.level };
+    const opt = pickOptions(correct, RADICAL_CANDIDATES, rng, {
+      score: function (item) { return scoreRadicalItem(item, target); },
+      exclude: [correct]
+    });
     return {
       type: 'radical', typeLabel: '부수 맞히기', charId: h.id, char: h.char,
       prompt: '다음 한자의 부수로 알맞은 것은?',
@@ -878,6 +1129,92 @@
     }
   }
 
+  /* ---------- 오답 복습 큐(Spaced / Mistake Review Queue) ---------- */
+  function questionQueueId(q) {
+    if (!q) return '';
+    if (q.type === 'reading') return q.wordHanja || q.char || '';
+    if (q.type === 'meaning') return q.wordHanja || q.char || '';
+    if (q.type === 'longsound') return q.wordReading || q.wordHanja || '';
+    if (q.type === 'readingWrite') return q.wordHanja || '';
+    if (q.type === 'wordWrite') return q.hanja || '';
+    if (q.charId) return q.charId;
+    if (q.wordHanja) return q.wordHanja;
+    if (q.hanja) return q.hanja;
+    if (q.char) return q.char;
+    return '';
+  }
+  function questionQueueKey(q) {
+    const id = questionQueueId(q);
+    if (!id) return '';
+    return 'quiz:' + (q.type || 'q') + ':' + id;
+  }
+  function queueMetaForQuestion(q) {
+    const key = questionQueueKey(q);
+    if (!key) return null;
+    const id = questionQueueId(q);
+    const h = q.charId ? BY_ID[q.charId] : (q.char ? BY_CHAR[q.char] : null);
+    let char = q.char || (h ? h.char : '');
+    if (!char && (q.type === 'reading' || q.type === 'meaning' || q.type === 'readingWrite' || q.type === 'wordWrite')) {
+      char = q.wordHanja || q.hanja || '';
+    }
+    const hunum = h ? h.hunum : (q.answerText || q.wordReading || '');
+    return { id: id, type: 'quiz', mode: q.type, char: char, hunum: hunum, key: key };
+  }
+  function makeQuestionFromQueueEntry(entry, rng) {
+    if (!entry || entry.type !== 'quiz') return null;
+    const mode = entry.mode;
+    const id = entry.id;
+    const h = BY_ID[id] || BY_CHAR[id] || BY_CHAR[entry.char] || null;
+    switch (mode) {
+      case 'hunum': return h ? qHunum(rng, [h]) : null;
+      case 'radical': return h ? qRadical(rng, [h]) : null;
+      case 'opposite':
+      case 'synonym': {
+        const aChar = h ? h.char : entry.char;
+        return aChar ? qRelation(rng, mode, FOCUS, aChar) : null;
+      }
+      case 'homophone': return h ? qHomophone(rng, [h]) : null;
+      case 'reading': {
+        let w = WORDS.filter(function (x) { return x.hanja === id || x.hanja === entry.char; })[0];
+        if (!w) w = WORDS.filter(function (x) { return x.reading === id || x.reading === entry.hunum; })[0];
+        return w ? qReading(rng, { forceWord: w, variant: 'word' }) : null;
+      }
+      case 'meaning': {
+        const item = MEANING_QUESTIONS.filter(function (x) { return x[0] === id || x[0] === entry.char; })[0];
+        return qMeaning(rng, item ? item[0] : id);
+      }
+      case 'longsound': return qLongSound(rng, FOCUS, id || entry.char);
+      case 'hunumWrite': return h ? qHunumWrite(rng, [h]) : null;
+      case 'readingWrite': {
+        const w = WORDS.filter(function (x) { return x.hanja === id || x.reading === id; })[0];
+        return w ? qReadingWrite(rng, w) : null;
+      }
+      case 'wordWrite': {
+        const w = WORD_WRITE.filter(function (x) { return x.hanja === id || x.reading === id; })[0];
+        return w ? qWordWrite(rng, w) : null;
+      }
+      default: return null;
+    }
+  }
+  function makeQuestionsFromQueue(entries, opts) {
+    opts = opts || {};
+    const rng = opts.rng || Math.random;
+    const max = opts.max || 25;
+    const includeSubjective = opts.includeSubjective !== false;
+    const out = [], seen = {};
+    (entries || []).forEach(function (e) {
+      if (!e || out.length >= max) return;
+      if (!includeSubjective && (e.mode === 'hunumWrite' || e.mode === 'readingWrite' || e.mode === 'wordWrite')) return;
+      const q = makeQuestionFromQueueEntry(e, rng);
+      if (!q) return;
+      const k = questionQueueKey(q);
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push(q);
+    });
+    return out;
+  }
+
   window.HANJA_QUIZ = {
     TYPE_LABELS: TYPE_LABELS,
     battlePoolFor: battlePoolFor,
@@ -897,8 +1234,20 @@
     normalizeKo: normalizeKo,
     WORD_WRITE: WORD_WRITE,
     makePracticeFromWrong: makePracticeFromWrong,
+    questionQueueKey: questionQueueKey,
+    queueMetaForQuestion: queueMetaForQuestion,
+    makeQuestionsFromQueue: makeQuestionsFromQueue,
     hashStr: hashStr,
     mulberry32: mulberry32,
-    shuffle: shuffle
+    shuffle: shuffle,
+    _internals: {
+      pureLen: pureLen,
+      pickDistractors: pickDistractors,
+      pickOptions: pickOptions,
+      qReading: qReading,
+      qMeaning: qMeaning,
+      qHunum: qHunum,
+      makeQuestionFromQueueEntry: makeQuestionFromQueueEntry
+    }
   };
 })();
